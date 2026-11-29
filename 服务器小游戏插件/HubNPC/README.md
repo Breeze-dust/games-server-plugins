@@ -70,11 +70,17 @@ NPC 名字、副标题（`/npc desc`）、`/npc rename`、提示消息共用 `Te
 - 默认以**玩家身份**执行；以 `console:` 开头则由后台执行。
 - 也可以显式写 `player:` 前缀。
 - 占位符：`{player}` 玩家名、`{npc}` NPC 的 id、`{world}` 玩家所在世界。
+- **`server <子服名>` 走代理端切服**：本服命令表里没有 `/server`，`dispatchCommand` 永远找不到它。
+  这条指令由 HubNPC 直接向代理端发 `BungeeCord` 插件消息的 `Connect`，Velocity / BungeeCord 收到后切服；
+  前缀可写 `server` 或 `player:server`，`console:server` 无效（后台没有对应玩家）。
+  要求代理端开着 bungee 插件消息通道（Velocity 的 `bungee-plugin-message-channel`，默认 `true`），
+  `<子服名>` 必须是代理端注册过的服务器名（Velocity 的 `velocity.toml` → `[servers]`）。
 
 ```
 /npc command add shop console: say 欢迎来到杂货店
 /npc command add shop shop open
 /npc command add guide tell {player} 你好，我是新手向导
+/npc command add arena server minigame
 ```
 
 NPC 右键有 400ms 防连点冷却；只处理主手。
@@ -147,6 +153,7 @@ textures 值+签名，异步请求后回主线程写入 `Mannequin#setProfile`�
 
 未验证：真实客户端右键执行（本地无玩家客户端接入），逻辑走标准 `PlayerInteractAtEntityEvent`；
 朝向玩家同理，只做了编译与配置自检，没在客户端里实际看转身效果。
+`server <子服名>` 的切服消息本地没有代理端，只验证了编译与消息格式，需在 Velocity 环境实测一次。
 
 ## 注意
 

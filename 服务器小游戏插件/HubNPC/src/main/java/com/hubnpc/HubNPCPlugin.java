@@ -23,6 +23,9 @@ public final class HubNPCPlugin extends JavaPlugin {
         manager = new NpcManager(this);
         manager.load();
 
+        // 代理端命令（server 等）走插件消息，发往 Velocity/BungeeCord 的 BungeeCord 通道。
+        getServer().getMessenger().registerOutgoingPluginChannel(this, "BungeeCord");
+
         NpcCommand command = new NpcCommand(this, manager);
         PluginCommand pluginCommand = getCommand("npc");
         if (pluginCommand != null) {
@@ -56,6 +59,7 @@ public final class HubNPCPlugin extends JavaPlugin {
         if (manager != null) {
             manager.save();
         }
+        getServer().getMessenger().unregisterOutgoingPluginChannel(this, "BungeeCord");
     }
 
     SkinService skins() {

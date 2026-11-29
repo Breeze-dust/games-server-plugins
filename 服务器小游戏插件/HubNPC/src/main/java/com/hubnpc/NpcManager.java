@@ -16,6 +16,8 @@ import org.bukkit.event.entity.CreatureSpawnEvent;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.scheduler.BukkitTask;
 
+import java.io.ByteArrayOutputStream;
+import java.io.DataOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -30,6 +32,7 @@ import java.util.UUID;
 final class NpcManager {
 
     private static final long CLICK_COOLDOWN_MS = 400L;
+    private static final String PROXY_CHANNEL = "BungeeCord";
 
     private final HubNPCPlugin plugin;
     private final NamespacedKey keyId;
@@ -451,26 +454,70 @@ final class NpcManager {
                 .replace("{npc}", data.id)
                 .replace("{world}", player.getWorld().getName());
         if (command.regionMatches(true, 0, "console:", 0, "console:".length())) {
-            dispatch(Bukkit.getConsoleSender(), command.substring("console:".length()));
-        } else if (command.regionMatches(true, 0, "player:", 0, "player:".length())) {
-            dispatch(player, command.substring("player:".length()));
-        } else {
-            dispatch(player, command);
+            String body = clean(command.substring("console:".length()));
+            if (serverTarget(body) != null) {
+                plugin.getLogger().warning("NPC 指令 server 需要玩家身份，console: 下无法切服");
+                return;
+            }
+            dispatch(Bukkit.getConsoleSender(), body);
+            return;
         }
+        String body = clean(command.regionMatches(true, 0, "player:", 0, "player:".length())
+                ? command.substring("player:".length())
+                : command);
+        if (body.isEmpty()) {
+            return;
+        }
+        String server = serverTarget(body);
+        if (server != null) {
+            sendConnect(player, server);
+            return;
+        }
+        dispatch(player, body);
+    }
+
+    /** `server <子服名>` → 子服名；其他指令返回 null。 */
+    private static String serverTarget(String command) {
+        String[] parts = command.split("\\s+");
+        if (parts.length != 2 || !parts[0].equalsIgnoreCase("server")) {
+            return null;
+        }
+        return parts[1];
+    }
+
+    /**
+     * /server 是代理端（Velocity/BungeeCord）的命令，本服命令表里没有，
+     * 用 dispatchCommand 永远执行不到；改发 BungeeCord 通道的 Connect，让代理端切服。
+     */
+    private void sendConnect(Player player, String server) {
+        ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+        try (DataOutputStream out = new DataOutputStream(buffer)) {
+            out.writeUTF("Connect");
+            out.writeUTF(player.getName());
+            out.writeUTF(server);
+        } catch (IOException ex) {
+            plugin.getLogger().warning("发送切服消息失败：" + ex.getMessage());
+            return;
+        }
+        player.sendPluginMessage(plugin, PROXY_CHANNEL, buffer.toByteArray());
+    }
+
+    private static String clean(String command) {
+        String clean = command.trim();
+        if (clean.startsWith("/")) {
+            clean = clean.substring(1).trim();
+        }
+        return clean;
     }
 
     private void dispatch(CommandSender sender, String command) {
-        String clean = command.trim();
-        if (clean.startsWith("/")) {
-            clean = clean.substring(1);
-        }
-        if (clean.isEmpty()) {
+        if (command.isEmpty()) {
             return;
         }
         try {
-            Bukkit.dispatchCommand(sender, clean);
+            Bukkit.dispatchCommand(sender, command);
         } catch (Throwable t) {
-            plugin.getLogger().warning("NPC 指令执行失败：/" + clean + " - " + t.getMessage());
+            plugin.getLogger().warning("NPC 指令执行失败：/" + command + " - " + t.getMessage());
         }
     }
 
