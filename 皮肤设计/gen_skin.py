@@ -179,14 +179,14 @@ face(24, 8, 8, 8, head_back)
 
 # ---------------------------------------------------------------- 帽子 + 发量（外层，不规则蕾丝边）
 def hat_top(u, v):
-    # 斜戴：前沿整排留空，露出前额头发
-    if v <= 1:
+    # v=7 朝前、v=0 朝后；前沿整排留空，露出前额发顶
+    if v == 7:
         return None
-    if v == 2:
+    if v == 6:
         return HAT_W if u <= 4 else None          # 前沿左低右高 → 斜戴
-    if u in (0, 7) or v == 7:
+    if u in (0, 7) or v == 0:
         return None if (u * 3 + v * 5) % 4 == 0 else HAT_W
-    dx, dy = u - 3.5, v - 4.6
+    dx, dy = u - 3.5, v - 2.8
     d = (dx * dx + dy * dy) ** 0.5
     if 1.2 < d < 2.6 and (u + v) % 2 == 0:
         return HAT_SH
@@ -219,11 +219,6 @@ def hat_back(u, v):
         return HAT_W
     if v == 3:
         return HAT_W if u in (0, 2, 3, 6) else None
-    if v == 6:                       # 脑后珊瑚色发带
-        if u in (3, 4):
-            return CORAL
-        if u in (2, 5):
-            return PINK
     shine = 0.28 if v in (3, 4) else 0.0
     return hair_color(u, v, 0.20 + (v - 2) * 0.022, 45, shine=shine)
 
@@ -239,16 +234,16 @@ face(56, 8, 8, 8, hat_back)
 # ---------------------------------------------------------------- 身体
 def body_front(u, v):
     # 两侧垂下的长发：左右长度不同、宽窄不一
-    if u == 0 and v <= 8:
+    if u == 0 and v <= 10:
         shine = 0.3 if v == 1 else 0.0
-        return hair_color(u, v + 8, 0.34 + v * 0.05, 33, shine=shine)
-    if u == 1 and v in (0, 1, 3, 6, 7):
-        return hair_color(u, v + 8, 0.37 + v * 0.05, 34)
-    if u == 7 and v <= 9:
+        return hair_color(u, v + 8, 0.32 + v * 0.042, 33, shine=shine)
+    if u == 1 and v in (0, 1, 3, 6, 7, 9):
+        return hair_color(u, v + 8, 0.35 + v * 0.042, 34)
+    if u == 7 and v <= 11:
         shine = 0.3 if v == 1 else 0.0
-        return hair_color(u, v + 8, 0.34 + v * 0.05, 35, shine=shine)
-    if u == 6 and v in (1, 2, 4, 8):
-        return hair_color(u, v + 8, 0.37 + v * 0.05, 36)
+        return hair_color(u, v + 8, 0.32 + v * 0.042, 35, shine=shine)
+    if u == 6 and v in (1, 2, 4, 8, 10):
+        return hair_color(u, v + 8, 0.35 + v * 0.042, 36)
     if v == 0:
         return WHITE_BL if u % 2 == 0 else WHITE
     if v == 1:
@@ -272,21 +267,17 @@ def body_front(u, v):
     return WHITE
 
 
-BACK_END = [7, 5, 7, 6, 7, 5, 7, 6]      # 每列长发结束行，参差不齐
+BACK_END = [11, 9, 11, 10, 11, 9, 11, 10]   # 每列长发结束行，参差不齐
 
 
 def body_back(u, v):
     if v <= BACK_END[u]:
         shine = 0.30 if v in (1, 2) else 0.0
-        return hair_color(u, v, 0.26 + v * 0.06, 23, shine=shine)
+        return hair_color(u, v, 0.26 + v * 0.050, 23, shine=shine)
     if v <= 7:                       # 发束之间露出裙背
         return WHITE
-    if v == 8:                       # 背后珊瑚色蝴蝶结
-        if u in (3, 4):
-            return CORAL
-        if u in (2, 5):
-            return PINK
-        return WHITE
+    if v == 8:
+        return NAVY_LT if u in (3, 4) else WHITE
     if v == 9:
         return WHITE_SH if u in (0, 7) else (WHITE_SH if u % 2 == 1 else WHITE_BL)
     return NAVY if u % 2 == 0 else NAVY_LT
@@ -479,7 +470,9 @@ face(24, 48, 4, 4, lambda u, v: SHOE)
 
 
 # 腿外层：正面白围裙罩在裙子上，侧面/后面是外扩的裙褶
-def leg_ov_front(u, v):
+def leg_ov_front(u, v, outer):
+    if v <= 1 and u == outer:                         # 垂到腿上的发梢
+        return hair_color(u, v + 20, 0.78 + v * 0.02, 51)
     if v == 0:
         return WHITE
     if v == 1:
@@ -495,13 +488,13 @@ def leg_ov_side(u, v):
     return None
 
 
-face(4, 36, 4, 12, leg_ov_front)
+face(4, 36, 4, 12, lambda u, v: leg_ov_front(u, v, 0))
 face(0, 36, 4, 12, leg_ov_side)
 face(8, 36, 4, 12, leg_ov_side)
 face(12, 36, 4, 12, leg_ov_side)
 face(4, 32, 4, 4, lambda u, v: NAVY)
 
-face(4, 52, 4, 12, leg_ov_front)
+face(4, 52, 4, 12, lambda u, v: leg_ov_front(u, v, 3))
 face(0, 52, 4, 12, leg_ov_side)
 face(8, 52, 4, 12, leg_ov_side)
 face(12, 52, 4, 12, leg_ov_side)
