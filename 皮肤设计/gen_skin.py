@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """生成 64x64 Minecraft 皮肤（1.8 格式，Alex 纤细手臂）——二次元风格。"""
 import os
+import shutil
+import time
 from PIL import Image
 
 OUT = os.path.dirname(os.path.abspath(__file__))
@@ -418,8 +420,21 @@ def arm_overlay_side(u, v):
     return WHITE if v <= 1 else None
 
 
+def arm_hair_side(u, v):
+    # 长发披到手臂外侧：越往下越收
+    if v == 0:
+        return smooth_hair(u, v + 4, 0.79, 0.0, boost=1.04)
+    if v == 1:
+        return smooth_hair(u, v + 4, 0.78, 0.0, boost=1.04)
+    if v == 2:
+        return smooth_hair(u, v + 4, 0.77, 0.0, boost=1.04) if u in (0, 1, 3) else None
+    if v == 3:
+        return smooth_hair(u, v + 4, 0.76, 0.0, boost=1.04) if u == 0 else None
+    return None
+
+
 face(44, 36, 4, 12, arm_overlay_front)
-face(40, 36, 4, 12, arm_overlay_side)
+face(40, 36, 4, 12, arm_hair_side)          # 右臂外侧：披发
 face(48, 36, 4, 12, arm_overlay_side)
 face(52, 36, 4, 12, arm_overlay_side)
 face(44, 32, 4, 4, lambda u, v: WHITE)
@@ -427,7 +442,7 @@ face(48, 32, 4, 4, lambda u, v: None)
 
 face(52, 52, 4, 12, arm_overlay_front)
 face(48, 52, 4, 12, arm_overlay_side)
-face(56, 52, 4, 12, arm_overlay_side)
+face(56, 52, 4, 12, arm_hair_side)          # 左臂外侧：披发
 face(60, 52, 4, 12, arm_overlay_side)
 face(52, 48, 4, 4, lambda u, v: WHITE)
 face(56, 48, 4, 4, lambda u, v: None)
@@ -548,6 +563,18 @@ face(4, 48, 4, 4, lambda u, v: NAVY)
 
 # ---------------------------------------------------------------- 输出
 skin_path = os.path.join(OUT, "skin.png")
+
+# 覆盖前先备份旧文件，永远不丢上一版（保留最近 20 份）
+if os.path.exists(skin_path):
+    bak_dir = os.path.join(OUT, "备份")
+    os.makedirs(bak_dir, exist_ok=True)
+    stamp = time.strftime("%Y%m%d_%H%M%S")
+    shutil.copy2(skin_path, os.path.join(bak_dir, "skin_%s.png" % stamp))
+    olds = sorted(f for f in os.listdir(bak_dir) if f.startswith("skin_") and f.endswith(".png"))
+    for f in olds[:-20]:
+        os.remove(os.path.join(bak_dir, f))
+    print("backup ->", os.path.join("备份", "skin_%s.png" % stamp))
+
 img.save(skin_path)
 
 
