@@ -75,8 +75,8 @@ def _hash(x, y, s):
     return ((n ^ (n >> 16)) & 0xFFFFFF) / 0xFFFFFF
 
 
-def smooth_hair(u, v, t0, tstep, boost=1.0, shine=0.0, tip=False):
-    # 头后与背部共用的连续渐变：纵向 t，横向中间亮两侧暗
+def smooth_hair(u, v, t0, tstep, boost=1.0, shine=0.0, tip=False, grain=13.0):
+    # 头后与背部共用的连续渐变：纵向 t，横向中间亮两侧暗，再叠细颗粒
     cx = (u - 3.5) / 3.5
     t = t0 + v * tstep + 0.02 * cx
     c = list(grad(HAIR_STOPS, max(0.0, min(1.0, t))))
@@ -85,6 +85,9 @@ def smooth_hair(u, v, t0, tstep, boost=1.0, shine=0.0, tip=False):
         c = [x * (1 - shine) + 255 * shine for x in c]
     if tip:
         k *= 0.84
+    if grain:
+        g = (_hash(u, v, 7) - 0.5) * grain + (_hash(u // 2, v, 11) - 0.5) * grain * 0.6
+        c = [x + g for x in c]
     return tuple(min(255, max(0, int(x * k))) for x in c)
 
 
@@ -200,30 +203,33 @@ def hat_top(u, v):
     return HAT_W
 
 
+FRONT_HAIR = [".######.", "##.##.##", "###..###", "##....##", "#......#", "#......."]
+
+
 def hat_front(u, v):
-    # 外层刘海：与帽子前沿相接，顶部一道高光，发梢分层
-    if v == 0:
-        return smooth_hair(u, v, 0.245, 0.0, shine=0.32)
-    if v == 1:
-        if u in (2, 5):
-            return None                              # 缺口露出底层刘海
-        return smooth_hair(u, v, 0.235, 0.0, shine=0.16)
-    if v == 2:
-        return smooth_hair(u, v, 0.235, 0.0, shine=0.08) if u in (1, 2, 5, 6) else None
-    if v == 3:
-        return smooth_hair(u, v, 0.245, 0.0) if u in (1, 6) else None
-    return None
+    if v >= len(FRONT_HAIR) or FRONT_HAIR[v][u] != '#':
+        return None
+    shine = {0: 0.32, 1: 0.16, 2: 0.06}.get(v, 0.0)
+    return smooth_hair(u, v, 0.235 + min(v, 3) * 0.005, 0.0, shine=shine)
+
+
+SIDE_HAIR = ["##.##.##", "##.##.##", "##.#..#.", "##.#....", "#.......", "#......."]
 
 
 def hat_side(u, v, mirror=False):
     rows = 2 if mirror else 1                 # 一侧多压一行 → 斜戴
+    x = (7 - u) if mirror else u              # x=0 是后沿
+    if v == 0:
+        return None if x == 7 else HAT_W
+    if v == 1 and x <= 3:
+        return HAT_W                          # 靠后一侧帽檐加厚
     if v < rows:
         return HAT_W
     if v == rows:
-        return HAT_W if u in (0, 1, 4, 6) else None
-    x = (7 - u) if mirror else u
-    if u in (2, 5):
-        return None                                  # 露出底层头发，做层次
+        return HAT_W if x in (0, 1, 4, 6) else None
+    k = v - rows - 1
+    if k >= len(SIDE_HAIR) or SIDE_HAIR[k][x] != '#':
+        return None                           # 斜化缺口，露出底层头发
     return smooth_hair(x, v, 0.05, 0.026, boost=1.07)
 
 
@@ -235,8 +241,10 @@ def hat_back(u, v):
     if v == 2:
         return HAT_W
     if v == 3:
-        return HAT_W if u in (0, 2, 3, 6) else None
-    if v >= 4 and u in (2, 5):
+        return HAT_W
+    if v == 4:
+        return HAT_W if u in (0, 2, 4, 6) else None
+    if u in (2, 5):
         return None                                  # 露出底层头发，做层次
     return smooth_hair(u, v, 0.02, 0.0307, boost=1.07)   # v=7 与背部顶部对齐
 
@@ -285,11 +293,11 @@ def body_front(u, v):
     return WHITE
 
 
-BACK_END = [11, 9, 11, 10, 11, 8, 11, 10]     # 底层长发长度也有错落
+BACK_END = [11, 10, 11, 11, 11, 9, 11, 10]    # 底层长发基本到腰、略有错落
 
 
 def back_hair_color(u, v, boost=1.0, tip=False):
-    return smooth_hair(u, v, 0.235, 0.046, boost=boost, tip=tip)
+    return smooth_hair(u, v, 0.235, 0.046, boost=boost, tip=tip, grain=20)
 
 
 def body_back(u, v):
@@ -461,6 +469,8 @@ def leg_side(u, v):
 
 
 def leg_back(u, v):
+    if v <= 1:
+        return back_hair_color(u, v + 12)        # 头发垂到腿后上方
     if v <= 4:
         return leg_front(u, v)
     if v <= 6:
@@ -511,13 +521,13 @@ def leg_ov_side(u, v):
 face(4, 36, 4, 12, lambda u, v: leg_ov_front(u, v, 0))
 face(0, 36, 4, 12, leg_ov_side)
 face(8, 36, 4, 12, leg_ov_side)
-face(12, 36, 4, 12, leg_ov_side)
+face(12, 36, 4, 12, lambda u, v: back_hair_color(u, v + 12, 1.07) if v <= 1 else leg_ov_side(u, v))
 face(4, 32, 4, 4, lambda u, v: NAVY)
 
 face(4, 52, 4, 12, lambda u, v: leg_ov_front(u, v, 3))
 face(0, 52, 4, 12, leg_ov_side)
 face(8, 52, 4, 12, leg_ov_side)
-face(12, 52, 4, 12, leg_ov_side)
+face(12, 52, 4, 12, lambda u, v: back_hair_color(u, v + 12, 1.07) if v <= 1 else leg_ov_side(u, v))
 face(4, 48, 4, 4, lambda u, v: NAVY)
 
 
