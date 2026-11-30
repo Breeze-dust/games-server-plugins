@@ -12,10 +12,14 @@ SKIN_SH   = (240, 200, 190)
 BLUSH     = (255, 205, 205)
 MOUTH     = (242, 178, 178)
 
+BROW      = (66, 70, 100)
+BROW_LT   = (98, 102, 138)
+EYE_W     = (242, 255, 255)
+
 LASH      = (44, 54, 86)
-IRIS      = (68, 214, 214)
-IRIS_DK   = (34, 130, 152)
-IRIS_LT   = (176, 250, 246)
+IRIS      = (48, 208, 220)
+IRIS_DK   = (20, 138, 178)
+IRIS_LT   = (198, 254, 250)
 
 WHITE     = (255, 251, 238)
 WHITE_L   = (255, 254, 248)
@@ -113,22 +117,22 @@ def head_front(u, v):
         return hair_color(u, v, 0.235, 6, shine=0.15)
     if v == 3:
         return hair_color(u, v, 0.25, 7) if u in (0, 7) else SKIN
-    if v == 4:
+    if v == 4:                       # 眉毛
         if u in (0, 7):
             return hair_color(u, v, 0.26, 7)
-        return {1: IRIS_DK, 2: IRIS, 5: IRIS, 6: IRIS_DK}.get(u, SKIN)
-    if v == 5:
+        return {1: BROW_LT, 2: BROW, 5: BROW, 6: BROW_LT}.get(u, SKIN)
+    if v == 5:                       # 眼上排：外侧眼白 + 内侧瞳孔
         if u in (0, 7):
             return hair_color(u, v, 0.275, 8)
-        return {1: IRIS, 2: IRIS_LT, 5: IRIS_LT, 6: IRIS}.get(u, SKIN)
-    if v == 6:
+        return {1: EYE_W, 2: IRIS, 5: IRIS, 6: EYE_W}.get(u, SKIN)
+    if v == 6:                       # 眼下排
         if u in (0, 7):
             return hair_color(u, v, 0.29, 8)
-        return {1: BLUSH, 6: BLUSH}.get(u, SKIN)
-    if v == 7:
+        return {1: EYE_W, 2: IRIS_DK, 5: IRIS_DK, 6: EYE_W}.get(u, SKIN)
+    if v == 7:                       # 腮红，不画嘴
         if u in (0, 7):
             return hair_color(u, v, 0.305, 9)
-        return {1: SKIN_SH, 3: MOUTH, 4: MOUTH}.get(u, SKIN_LT)
+        return {1: BLUSH, 6: BLUSH}.get(u, SKIN_LT)
 
 
 def head_top(u, v):
