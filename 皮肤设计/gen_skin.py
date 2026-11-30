@@ -237,12 +237,12 @@ def body_front(u, v):
     if u == 0 and v <= 10:
         shine = 0.3 if v == 1 else 0.0
         return hair_color(u, v + 8, 0.32 + v * 0.042, 33, shine=shine)
-    if u == 1 and v in (0, 1, 3, 6, 7, 9):
+    if u == 1 and v in (0, 1, 2, 6, 7, 9, 10):        # 加粗的发束段
         return hair_color(u, v + 8, 0.35 + v * 0.042, 34)
     if u == 7 and v <= 11:
         shine = 0.3 if v == 1 else 0.0
         return hair_color(u, v + 8, 0.32 + v * 0.042, 35, shine=shine)
-    if u == 6 and v in (1, 2, 4, 8, 10):
+    if u == 6 and v in (1, 2, 3, 5, 8, 9):
         return hair_color(u, v + 8, 0.35 + v * 0.042, 36)
     if v == 0:
         return WHITE_BL if u % 2 == 0 else WHITE
@@ -267,7 +267,7 @@ def body_front(u, v):
     return WHITE
 
 
-BACK_END = [11, 9, 11, 10, 11, 9, 11, 10]   # 每列长发结束行，参差不齐
+BACK_END = [11, 8, 10, 11, 7, 11, 9, 11]     # 每列长发结束行，参差不齐
 
 
 def body_back(u, v):
