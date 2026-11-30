@@ -75,6 +75,10 @@ NPC 名字、副标题（`/npc desc`）、`/npc rename`、提示消息共用 `Te
   前缀可写 `server` 或 `player:server`，`console:server` 无效（后台没有对应玩家）。
   要求代理端开着 bungee 插件消息通道（Velocity 的 `bungee-plugin-message-channel`，默认 `true`），
   `<子服名>` 必须是代理端注册过的服务器名（Velocity 的 `velocity.toml` → `[servers]`）。
+  点完没反应时看 Paper 控制台：发送成功打 `NPC 切服：<玩家> -> <子服>`；
+  通道不存在会打 warning 并列出该玩家连接上已注册的全部通道——说明代理端没开这个通道
+  （或者玩家是直连 Paper 服、没走代理）。注意：玩家自己输入 `/server` 是代理端直接处理的，
+  能成功并不代表插件消息通道可用。
 
 ```
 /npc command add shop console: say 欢迎来到杂货店

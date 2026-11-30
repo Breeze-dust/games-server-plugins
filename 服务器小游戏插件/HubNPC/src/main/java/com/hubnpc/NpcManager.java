@@ -26,6 +26,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /** NPC 的生成、持久化、皮肤与右键指令。 */
@@ -490,6 +491,14 @@ final class NpcManager {
      * 用 dispatchCommand 永远执行不到；改发 BungeeCord 通道的 Connect，让代理端切服。
      */
     private void sendConnect(Player player, String server) {
+        Set<String> channels = player.getListeningPluginChannels();
+        if (!channels.contains(PROXY_CHANNEL)) {
+            plugin.getLogger().warning("切服失败：" + player.getName() + " -> " + server
+                    + "，该玩家的连接上没有 BungeeCord 插件消息通道。已注册通道：" + channels
+                    + "。请确认玩家是经代理（Velocity）进服，且 velocity.toml 的 "
+                    + "bungee-plugin-message-channel = true（改完要重启代理）。");
+            return;
+        }
         ByteArrayOutputStream buffer = new ByteArrayOutputStream();
         try (DataOutputStream out = new DataOutputStream(buffer)) {
             out.writeUTF("Connect");
@@ -500,6 +509,7 @@ final class NpcManager {
             return;
         }
         player.sendPluginMessage(plugin, PROXY_CHANNEL, buffer.toByteArray());
+        plugin.getLogger().info("NPC 切服：" + player.getName() + " -> " + server);
     }
 
     private static String clean(String command) {
