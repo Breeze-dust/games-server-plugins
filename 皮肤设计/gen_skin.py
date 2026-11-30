@@ -468,9 +468,22 @@ def leg_side(u, v):
     return SHOE
 
 
-def leg_back(u, v):
-    if v <= 1:
-        return back_hair_color(u, v + 12)        # 头发垂到腿后上方
+# 腿后垂发：每列长度和明暗都不同，做出水平差异
+LEG_R = ((1, 0, 2, 2), (1.03, 1.12, 0.92, 1.07))   # 右腿后（u=3 在外侧）
+LEG_L = ((2, 2, 0, 1), (0.95, 1.06, 1.02, 0.90))   # 左腿后（u=0 在外侧）
+
+
+def leg_hair_tip(u, v, ends, tones, boost=1.0):
+    if v > ends[u]:
+        return None
+    c = back_hair_color(u, v + 12, boost)
+    return tuple(min(255, int(x * tones[u])) for x in c)
+
+
+def leg_back(u, v, ends=LEG_R[0], tones=LEG_R[1]):
+    tip = leg_hair_tip(u, v, ends, tones)
+    if tip:
+        return tip
     if v <= 4:
         return leg_front(u, v)
     if v <= 6:
@@ -487,14 +500,14 @@ def leg_back(u, v):
 face(4, 20, 4, 12, leg_front)
 face(0, 20, 4, 12, leg_side)
 face(8, 20, 4, 12, leg_side)
-face(12, 20, 4, 12, leg_back)
+face(12, 20, 4, 12, lambda u, v: leg_back(u, v, *LEG_R))
 face(4, 16, 4, 4, lambda u, v: NAVY)
 face(8, 16, 4, 4, lambda u, v: SHOE)
 
 face(20, 52, 4, 12, leg_front)
 face(16, 52, 4, 12, leg_side)
 face(24, 52, 4, 12, leg_side)
-face(28, 52, 4, 12, leg_back)
+face(28, 52, 4, 12, lambda u, v: leg_back(u, v, *LEG_L))
 face(20, 48, 4, 4, lambda u, v: NAVY)
 face(24, 48, 4, 4, lambda u, v: SHOE)
 
@@ -521,13 +534,13 @@ def leg_ov_side(u, v):
 face(4, 36, 4, 12, lambda u, v: leg_ov_front(u, v, 0))
 face(0, 36, 4, 12, leg_ov_side)
 face(8, 36, 4, 12, leg_ov_side)
-face(12, 36, 4, 12, lambda u, v: back_hair_color(u, v + 12, 1.07) if v <= 1 else leg_ov_side(u, v))
+face(12, 36, 4, 12, lambda u, v: leg_hair_tip(u, v, *LEG_R, boost=1.07) or leg_ov_side(u, v))
 face(4, 32, 4, 4, lambda u, v: NAVY)
 
 face(4, 52, 4, 12, lambda u, v: leg_ov_front(u, v, 3))
 face(0, 52, 4, 12, leg_ov_side)
 face(8, 52, 4, 12, leg_ov_side)
-face(12, 52, 4, 12, lambda u, v: back_hair_color(u, v + 12, 1.07) if v <= 1 else leg_ov_side(u, v))
+face(12, 52, 4, 12, lambda u, v: leg_hair_tip(u, v, *LEG_L, boost=1.07) or leg_ov_side(u, v))
 face(4, 48, 4, 4, lambda u, v: NAVY)
 
 
