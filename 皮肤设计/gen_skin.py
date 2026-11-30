@@ -75,6 +75,19 @@ def _hash(x, y, s):
     return ((n ^ (n >> 16)) & 0xFFFFFF) / 0xFFFFFF
 
 
+def smooth_hair(u, v, t0, tstep, boost=1.0, shine=0.0, tip=False):
+    # 头后与背部共用的连续渐变：纵向 t，横向中间亮两侧暗
+    cx = (u - 3.5) / 3.5
+    t = t0 + v * tstep + 0.02 * cx
+    c = list(grad(HAIR_STOPS, max(0.0, min(1.0, t))))
+    k = (1.06 - 0.13 * cx * cx) * boost
+    if shine > 0:
+        c = [x * (1 - shine) + 255 * shine for x in c]
+    if tip:
+        k *= 0.84
+    return tuple(min(255, max(0, int(x * k))) for x in c)
+
+
 def hair_color(x, y, t, seed=0, shine=0.0):
     c = list(grad(HAIR_STOPS, t))
     colv = _hash(x // 2, 0, seed + 31)          # 两像素一束的发丝
@@ -162,12 +175,10 @@ def head_right_side(u, v):           # (16,8)-(23,15)
 
 
 def head_back(u, v):
-    shine = 0.30 if v in (1, 2) else 0.0
-    tone = [1.00, 1.14, 0.82, 1.16, 1.00, 0.84, 1.12, 0.92][u]
-    c = hair_color(u, v, 0.19 + v * 0.020, 17, shine=shine)
-    c = tuple(min(255, int(x * tone)) for x in c)
+    shine = 0.26 if v in (1, 2) else 0.0
+    c = smooth_hair(u, v, 0.085, 0.0215, shine=shine)   # v=7 时 0.235，与背部顶部对齐
     if u in (3, 4):
-        c = tuple(int(c[i] * 0.6 + 255 * 0.4) for i in range(3))
+        c = tuple(int(c[i] * 0.7 + 255 * 0.3) for i in range(3))
     return c
 
 
@@ -221,8 +232,8 @@ def hat_back(u, v):
         return HAT_W
     if v == 3:
         return HAT_W if u in (0, 2, 3, 6) else None
-    shine = 0.28 if v in (3, 4) else 0.0
-    return hair_color(u, v, 0.20 + (v - 2) * 0.022, 45, shine=shine)
+    shine = 0.26 if v in (4, 5) else 0.0
+    return smooth_hair(u, v, 0.12, 0.029, shine=shine)   # v=7 时 0.236，与背部对齐
 
 
 face(40, 0, 8, 8, hat_top)
@@ -273,17 +284,8 @@ BACK_END = [11, 9, 11, 10, 11, 8, 11, 10]     # 底层长发长度也有错落
 
 
 def back_hair_color(u, v, boost=1.0, tip=False):
-    # 上深下浅 + 左右中间亮两侧暗，两个方向都是连续过渡
-    tv = 0.24 + v * 0.046
-    cx = (u - 3.5) / 3.5
-    c = list(grad(HAIR_STOPS, max(0.0, min(1.0, tv + 0.02 * cx))))
-    k = (1.06 - 0.13 * cx * cx) * boost
-    if v in (1, 2):
-        s = 0.26
-        c = [x * (1 - s) + 255 * s for x in c]
-    if tip:
-        k *= 0.84
-    return tuple(min(255, max(0, int(x * k))) for x in c)
+    return smooth_hair(u, v, 0.235, 0.046, boost=boost,
+                       shine=0.26 if v in (1, 2) else 0.0, tip=tip)
 
 
 def body_back(u, v):
