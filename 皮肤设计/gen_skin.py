@@ -201,8 +201,17 @@ def hat_top(u, v):
 
 
 def hat_front(u, v):
-    if v >= 2 and u in (0, 7):
-        return hair_color(u, v, 0.265 + (v - 3) * 0.014, 41)
+    # 外层刘海：与帽子前沿相接，顶部一道高光，发梢分层
+    if v == 0:
+        return smooth_hair(u, v, 0.245, 0.0, shine=0.32)
+    if v == 1:
+        if u in (2, 5):
+            return None                              # 缺口露出底层刘海
+        return smooth_hair(u, v, 0.235, 0.0, shine=0.16)
+    if v == 2:
+        return smooth_hair(u, v, 0.235, 0.0, shine=0.08) if u in (1, 2, 5, 6) else None
+    if v == 3:
+        return smooth_hair(u, v, 0.245, 0.0) if u in (1, 6) else None
     return None
 
 
@@ -213,7 +222,9 @@ def hat_side(u, v, mirror=False):
     if v == rows:
         return HAT_W if u in (0, 1, 4, 6) else None
     x = (7 - u) if mirror else u
-    return smooth_hair(x, v, 0.05, 0.026)
+    if u in (2, 5):
+        return None                                  # 露出底层头发，做层次
+    return smooth_hair(x, v, 0.05, 0.026, boost=1.07)
 
 
 def hat_back(u, v):
@@ -225,7 +236,9 @@ def hat_back(u, v):
         return HAT_W
     if v == 3:
         return HAT_W if u in (0, 2, 3, 6) else None
-    return smooth_hair(u, v, 0.02, 0.0307)             # v=7 时 0.235，与背部对齐
+    if v >= 4 and u in (2, 5):
+        return None                                  # 露出底层头发，做层次
+    return smooth_hair(u, v, 0.02, 0.0307, boost=1.07)   # v=7 与背部顶部对齐
 
 
 face(40, 0, 8, 8, hat_top)
