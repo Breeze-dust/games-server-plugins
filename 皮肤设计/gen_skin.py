@@ -165,21 +165,15 @@ def head_top(u, v):
 
 
 def head_left_side(u, v):            # (0,8)-(7,15)
-    shine = 0.30 if v in (1, 2) else 0.0
-    return hair_color(7 - u, v, 0.19 + v * 0.018, 11, shine=shine)
+    return smooth_hair(7 - u, v, 0.05, 0.026)
 
 
 def head_right_side(u, v):           # (16,8)-(23,15)
-    shine = 0.30 if v in (1, 2) else 0.0
-    return hair_color(u, v, 0.19 + v * 0.018, 11, shine=shine)
+    return smooth_hair(u, v, 0.05, 0.026)
 
 
 def head_back(u, v):
-    shine = 0.26 if v in (1, 2) else 0.0
-    c = smooth_hair(u, v, 0.085, 0.0215, shine=shine)   # v=7 时 0.235，与背部顶部对齐
-    if u in (3, 4):
-        c = tuple(int(c[i] * 0.7 + 255 * 0.3) for i in range(3))
-    return c
+    return smooth_hair(u, v, 0.02, 0.0307)             # v=7 时 0.235，与背部顶部对齐
 
 
 face(8, 8, 8, 8, head_front)
@@ -218,9 +212,8 @@ def hat_side(u, v, mirror=False):
         return HAT_W
     if v == rows:
         return HAT_W if u in (0, 1, 4, 6) else None
-    shine = 0.28 if v in (2, 3) else 0.0
     x = (7 - u) if mirror else u
-    return hair_color(x, v, 0.20 + (v - 2) * 0.020, 43, shine=shine)
+    return smooth_hair(x, v, 0.05, 0.026)
 
 
 def hat_back(u, v):
@@ -232,8 +225,7 @@ def hat_back(u, v):
         return HAT_W
     if v == 3:
         return HAT_W if u in (0, 2, 3, 6) else None
-    shine = 0.26 if v in (4, 5) else 0.0
-    return smooth_hair(u, v, 0.12, 0.029, shine=shine)   # v=7 时 0.236，与背部对齐
+    return smooth_hair(u, v, 0.02, 0.0307)             # v=7 时 0.235，与背部对齐
 
 
 face(40, 0, 8, 8, hat_top)
@@ -284,8 +276,7 @@ BACK_END = [11, 9, 11, 10, 11, 8, 11, 10]     # 底层长发长度也有错落
 
 
 def back_hair_color(u, v, boost=1.0, tip=False):
-    return smooth_hair(u, v, 0.235, 0.046, boost=boost,
-                       shine=0.26 if v in (1, 2) else 0.0, tip=tip)
+    return smooth_hair(u, v, 0.235, 0.046, boost=boost, tip=tip)
 
 
 def body_back(u, v):
