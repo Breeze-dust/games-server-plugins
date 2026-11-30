@@ -81,9 +81,9 @@ def hair_color(x, y, t, seed=0, shine=0.0):
     if colv > 0.86:                              # 淡紫挑染
         c = [c[i] * 0.55 + (160, 170, 240)[i] * 0.45 for i in range(3)]
     elif colv > 0.62:                            # 亮发束
-        c = [min(255, v * 1.24) for v in c]
+        c = [min(255, v * 1.12) for v in c]
     elif colv < 0.30:                            # 暗发束
-        c = [v * 0.78 for v in c]
+        c = [v * 0.88 for v in c]
     if shine > 0:                                # 动漫发型的高光带
         c = [v * (1 - shine) + 255 * shine for v in c]
     n = (_hash(x, y, seed) - 0.5) * 8
@@ -269,16 +269,26 @@ def body_front(u, v):
     return WHITE
 
 
-BACK_END = [11, 11, 10, 11, 11, 10, 11, 11]   # 底层长发基本及腰
-BACK_TONE = [1.00, 1.18, 0.80, 1.10, 0.76, 1.16, 0.86, 1.04]   # 每绺的明暗
-BACK_TOFF = [0.00, 0.05, -0.04, 0.03, -0.06, 0.04, -0.03, 0.02]
+BACK_END = [11, 9, 11, 10, 11, 8, 11, 10]     # 底层长发长度也有错落
+
+
+def back_hair_color(u, v, boost=1.0, tip=False):
+    # 上深下浅 + 左右中间亮两侧暗，两个方向都是连续过渡
+    tv = 0.24 + v * 0.046
+    cx = (u - 3.5) / 3.5
+    c = list(grad(HAIR_STOPS, max(0.0, min(1.0, tv + 0.02 * cx))))
+    k = (1.06 - 0.13 * cx * cx) * boost
+    if v in (1, 2):
+        s = 0.26
+        c = [x * (1 - s) + 255 * s for x in c]
+    if tip:
+        k *= 0.84
+    return tuple(min(255, max(0, int(x * k))) for x in c)
 
 
 def body_back(u, v):
     if v <= BACK_END[u]:
-        shine = 0.30 if v in (1, 2) else 0.0
-        c = hair_color(u, v, 0.26 + v * 0.050 + BACK_TOFF[u], 23, shine=shine)
-        return tuple(min(255, int(x * BACK_TONE[u])) for x in c)
+        return back_hair_color(u, v)
     if v <= 7:                       # 发束之间露出裙背
         return WHITE
     if v == 8:
@@ -339,11 +349,7 @@ OV_END = [5, 8, 3, 7, 4, 9, 6, 8]        # 外层短发的长度，长短不一
 
 def body_overlay_back(u, v):
     if v <= OV_END[u]:
-        c = hair_color(u, v, 0.30 + v * 0.05 + BACK_TOFF[u], 31)
-        c = tuple(min(255, int(x * 1.10)) for x in c)
-        if v == OV_END[u]:                     # 发绺末端压暗，层次才看得出来
-            c = tuple(int(x * 0.74) for x in c)
-        return c
+        return back_hair_color(u, v, boost=1.09, tip=(v == OV_END[u]))
     return None
 
 
