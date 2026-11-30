@@ -204,7 +204,7 @@ def hat_side(u, v, mirror=False):
     if v < rows:
         return HAT_W
     if v == rows:
-        return HAT_W if u % 2 == 0 else None
+        return HAT_W if u in (0, 1, 4, 6) else None
     shine = 0.28 if v in (2, 3) else 0.0
     x = (7 - u) if mirror else u
     return hair_color(x, v, 0.20 + (v - 2) * 0.020, 43, shine=shine)
@@ -214,11 +214,11 @@ def hat_back(u, v):
     if v == 0:
         return HAT_W
     if v == 1:
-        return HAT_W if u % 2 == 1 else HAT_SH
+        return HAT_W if u in (0, 1, 3, 5, 7) else HAT_SH
     if v == 2:
         return HAT_W
     if v == 3:
-        return HAT_W if u % 2 == 0 else None
+        return HAT_W if u in (0, 2, 3, 6) else None
     if v == 6:                       # 脑后珊瑚色发带
         if u in (3, 4):
             return CORAL
@@ -238,9 +238,17 @@ face(56, 8, 8, 8, hat_back)
 
 # ---------------------------------------------------------------- 身体
 def body_front(u, v):
-    if v <= 8 and u in (0, 7):
+    # 两侧垂下的长发：左右长度不同、宽窄不一
+    if u == 0 and v <= 8:
         shine = 0.3 if v == 1 else 0.0
-        return hair_color(u, v + 8, 0.34 + v * 0.055, 33, shine=shine)
+        return hair_color(u, v + 8, 0.34 + v * 0.05, 33, shine=shine)
+    if u == 1 and v in (0, 1, 3, 6, 7):
+        return hair_color(u, v + 8, 0.37 + v * 0.05, 34)
+    if u == 7 and v <= 9:
+        shine = 0.3 if v == 1 else 0.0
+        return hair_color(u, v + 8, 0.34 + v * 0.05, 35, shine=shine)
+    if u == 6 and v in (1, 2, 4, 8):
+        return hair_color(u, v + 8, 0.37 + v * 0.05, 36)
     if v == 0:
         return WHITE_BL if u % 2 == 0 else WHITE
     if v == 1:
@@ -264,14 +272,15 @@ def body_front(u, v):
     return WHITE
 
 
+BACK_END = [7, 5, 7, 6, 7, 5, 7, 6]      # 每列长发结束行，参差不齐
+
+
 def body_back(u, v):
-    if v <= 6:
+    if v <= BACK_END[u]:
         shine = 0.30 if v in (1, 2) else 0.0
-        return hair_color(u, v, 0.26 + v * 0.055, 23, shine=shine)
-    if v == 7:                       # 不规则发梢
-        if u % 2 == 0:
-            return hair_color(u, v, 0.65, 23)
-        return hair_color(u, v, 0.58, 23, shine=0.25)
+        return hair_color(u, v, 0.26 + v * 0.06, 23, shine=shine)
+    if v <= 7:                       # 发束之间露出裙背
+        return WHITE
     if v == 8:                       # 背后珊瑚色蝴蝶结
         if u in (3, 4):
             return CORAL
