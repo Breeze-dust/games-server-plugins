@@ -180,9 +180,9 @@ face(24, 8, 8, 8, head_back)
 # ---------------------------------------------------------------- 帽子 + 发量（外层，不规则蕾丝边）
 def hat_top(u, v):
     # 斜戴：前沿整排留空，露出前额头发
-    if v == 0:
+    if v <= 1:
         return None
-    if v == 1:
+    if v == 2:
         return HAT_W if u <= 4 else None          # 前沿左低右高 → 斜戴
     if u in (0, 7) or v == 7:
         return None if (u * 3 + v * 5) % 4 == 0 else HAT_W
@@ -216,7 +216,9 @@ def hat_back(u, v):
     if v == 1:
         return HAT_W if u % 2 == 1 else HAT_SH
     if v == 2:
-        return HAT_W if u in (0, 2, 4, 6) else None
+        return HAT_W
+    if v == 3:
+        return HAT_W if u % 2 == 0 else None
     if v == 6:                       # 脑后珊瑚色发带
         if u in (3, 4):
             return CORAL
@@ -236,9 +238,9 @@ face(56, 8, 8, 8, hat_back)
 
 # ---------------------------------------------------------------- 身体
 def body_front(u, v):
-    if v <= 4 and u in (0, 7):
+    if v <= 8 and u in (0, 7):
         shine = 0.3 if v == 1 else 0.0
-        return hair_color(u, v + 8, 0.34 + v * 0.06, 33, shine=shine)
+        return hair_color(u, v + 8, 0.34 + v * 0.055, 33, shine=shine)
     if v == 0:
         return WHITE_BL if u % 2 == 0 else WHITE
     if v == 1:
@@ -263,24 +265,19 @@ def body_front(u, v):
 
 
 def body_back(u, v):
-    if v <= 2:
-        return hair_color(u, v, 0.26 + v * 0.05, 23, shine=0.30 if v in (1,) else 0.0)
-    if v == 3:                       # 发梢
-        return hair_color(u, v, 0.62, 23, shine=0.15)
-    if v == 4:
-        return NAVY_LT if u in (3, 4) else WHITE
-    if v == 5:
-        return WHITE
-    if v == 6:                       # 背后珊瑚色蝴蝶结
+    if v <= 6:
+        shine = 0.30 if v in (1, 2) else 0.0
+        return hair_color(u, v, 0.26 + v * 0.055, 23, shine=shine)
+    if v == 7:                       # 不规则发梢
+        if u % 2 == 0:
+            return hair_color(u, v, 0.65, 23)
+        return hair_color(u, v, 0.58, 23, shine=0.25)
+    if v == 8:                       # 背后珊瑚色蝴蝶结
         if u in (3, 4):
             return CORAL
         if u in (2, 5):
             return PINK
         return WHITE
-    if v == 7:
-        return NAVY if u in (0, 1, 6, 7) else WHITE
-    if v == 8:
-        return NAVY_LT if u in (3, 4) else (NAVY if u in (0, 7) else WHITE)
     if v == 9:
         return WHITE_SH if u in (0, 7) else (WHITE_SH if u % 2 == 1 else WHITE_BL)
     return NAVY if u % 2 == 0 else NAVY_LT
