@@ -72,6 +72,8 @@ NPC 名字、副标题（`/npc desc`）、`/npc rename`、提示消息共用 `Te
 - 占位符：`{player}` 玩家名、`{npc}` NPC 的 id、`{world}` 玩家所在世界。
 - **`server <子服名>` 走代理端切服**：本服命令表里没有 `/server`，`dispatchCommand` 永远找不到它。
   这条指令由 HubNPC 直接向代理端发 `BungeeCord` 插件消息的 `Connect`，Velocity / BungeeCord 收到后切服；
+  payload 只有两个字段：`Connect` + 目标服名（**不能带玩家名**，多了 Velocity 会把玩家名当服名静默忽略；
+  要指定其他玩家才用 `ConnectOther`）；
   前缀可写 `server` 或 `player:server`，`console:server` 无效（后台没有对应玩家）。
   要求代理端开着 bungee 插件消息通道（Velocity 的 `bungee-plugin-message-channel`，默认 `true`），
   `<子服名>` 必须是代理端注册过的服务器名（Velocity 的 `velocity.toml` → `[servers]`）。
@@ -157,7 +159,8 @@ textures 值+签名，异步请求后回主线程写入 `Mannequin#setProfile`�
 
 未验证：真实客户端右键执行（本地无玩家客户端接入），逻辑走标准 `PlayerInteractAtEntityEvent`；
 朝向玩家同理，只做了编译与配置自检，没在客户端里实际看转身效果。
-`server <子服名>` 的切服消息本地没有代理端，只验证了编译与消息格式，需在 Velocity 环境实测一次。
+`server <子服名>` 的 payload 已对照 Velocity v4.3.1 源码（`BungeeCordMessageResponder#processConnect`）核对：
+`Connect` 只读目标服名一个字段；线上实际切服待验证。
 
 ## 注意
 

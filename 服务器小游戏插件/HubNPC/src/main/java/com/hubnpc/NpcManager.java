@@ -489,6 +489,8 @@ final class NpcManager {
     /**
      * /server 是代理端（Velocity/BungeeCord）的命令，本服命令表里没有，
      * 用 dispatchCommand 永远执行不到；改发 BungeeCord 通道的 Connect，让代理端切服。
+     * Velocity 的 Connect 只读一个字段（目标服名），玩家名要带就得用 ConnectOther，
+     * 多写一个玩家名会让它把玩家名当服名、静默忽略。
      */
     private void sendConnect(Player player, String server) {
         Set<String> channels = player.getListeningPluginChannels();
@@ -502,7 +504,6 @@ final class NpcManager {
         ByteArrayOutputStream buffer = new ByteArrayOutputStream();
         try (DataOutputStream out = new DataOutputStream(buffer)) {
             out.writeUTF("Connect");
-            out.writeUTF(player.getName());
             out.writeUTF(server);
         } catch (IOException ex) {
             plugin.getLogger().warning("发送切服消息失败：" + ex.getMessage());
