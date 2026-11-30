@@ -163,7 +163,9 @@ def head_right_side(u, v):           # (16,8)-(23,15)
 
 def head_back(u, v):
     shine = 0.30 if v in (1, 2) else 0.0
+    tone = [1.00, 1.14, 0.82, 1.16, 1.00, 0.84, 1.12, 0.92][u]
     c = hair_color(u, v, 0.19 + v * 0.020, 17, shine=shine)
+    c = tuple(min(255, int(x * tone)) for x in c)
     if u in (3, 4):
         c = tuple(int(c[i] * 0.6 + 255 * 0.4) for i in range(3))
     return c
@@ -268,12 +270,15 @@ def body_front(u, v):
 
 
 BACK_END = [11, 8, 10, 11, 7, 11, 9, 11]     # 每列长发结束行，参差不齐
+BACK_TONE = [1.00, 1.18, 0.80, 1.10, 0.76, 1.16, 0.86, 1.04]   # 每绺的明暗
+BACK_TOFF = [0.00, 0.05, -0.04, 0.03, -0.06, 0.04, -0.03, 0.02]
 
 
 def body_back(u, v):
     if v <= BACK_END[u]:
         shine = 0.30 if v in (1, 2) else 0.0
-        return hair_color(u, v, 0.26 + v * 0.050, 23, shine=shine)
+        c = hair_color(u, v, 0.26 + v * 0.050 + BACK_TOFF[u], 23, shine=shine)
+        return tuple(min(255, int(x * BACK_TONE[u])) for x in c)
     if v <= 7:                       # 发束之间露出裙背
         return WHITE
     if v == 8:
