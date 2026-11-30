@@ -112,27 +112,27 @@ def head_front(u, v):
     if v <= 1:
         return hair_color(u, v, 0.20 + v * 0.01, 5, shine=0.30 if v == 1 else 0.0)
     if v == 2:
-        if u == 3:
-            return SKIN_LT
         if u == 4:
+            return SKIN_LT
+        if u == 3:
             return hair_color(u, v, 0.225, 6, shine=0.22)   # 中间这缕的起点
         return hair_color(u, v, 0.235, 6, shine=0.15)
     if v == 3:
         if u in (0, 7):
             return hair_color(u, v, 0.25, 7)
-        if u == 4:
+        if u == 3:
             return hair_color(u, v, 0.24, 8, shine=0.2)
         return SKIN
     if v == 4:                       # 眉毛
         if u in (0, 7):
             return hair_color(u, v, 0.26, 7)
-        if u == 4:
+        if u == 3:
             return hair_color(u, v, 0.25, 8, shine=0.15)
         return {1: BROW_LT, 2: BROW, 5: BROW, 6: BROW_LT}.get(u, SKIN)
     if v == 5:                       # 眼上排：外侧眼白 + 内侧瞳孔
         if u in (0, 7):
             return hair_color(u, v, 0.275, 8)
-        if u == 4:
+        if u == 3:
             return hair_color(u, v, 0.26, 8)
         return {1: EYE_W, 2: IRIS, 5: IRIS, 6: EYE_W}.get(u, SKIN)
     if v == 6:                       # 眼下排
