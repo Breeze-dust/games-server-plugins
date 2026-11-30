@@ -1,18 +1,23 @@
 # -*- coding: utf-8 -*-
 """把 64x64 皮肤渲染成等距 3D 预览图（不依赖任何建模库）。"""
 import os
-from PIL import Image
+from PIL import Image, ImageEnhance
 
 OUT = os.path.dirname(os.path.abspath(__file__))
 SKIN = Image.open(os.path.join(OUT, "skin.png")).convert("RGBA")
 
+import math
+
 SCALE = 16
-ISO_X = 0.8660254
+ISO_X = 0.70710678
+ELEV = math.radians(24.0)
+SIN_E = math.sin(ELEV)
+COS_E = math.cos(ELEV)
 MARGIN = 24
 
 
 def proj(x, y, z):
-    return ((x - z) * ISO_X, (x + z) * 0.5 - y)
+    return ((x - z) * ISO_X, (x + z) * ISO_X * SIN_E - y * COS_E)
 
 
 _corners = []
@@ -38,7 +43,7 @@ def tex(spec):
     return SKIN.crop((u0, v0, u0 + w, v0 + h))
 
 
-def warp(canvas, t, pts):
+def warp(canvas, t, pts, bright=1.0):
     ox, oy = pts[0]
     ux, uy = pts[1][0] - ox, pts[1][1] - oy
     vx, vy = pts[3][0] - ox, pts[3][1] - oy
@@ -52,7 +57,14 @@ def warp(canvas, t, pts):
     ic, ie = -b1 / det, a1 / det
     data = (ia, ib, -ia * ox - ib * oy, ic, ie, -ic * ox - ie * oy)
     warped = t.transform(canvas.size, Image.AFFINE, data, resample=Image.NEAREST)
+    if bright != 1.0:
+        warped = ImageEnhance.Brightness(warped).enhance(bright)
     canvas.alpha_composite(warped)
+
+
+FRONT_LIGHT = 1.0
+SIDE_LIGHT = 0.78
+TOP_LIGHT = 1.14
 
 
 def draw_box(canvas, box, front=None, side=None, top=None, back_view=False):
@@ -63,15 +75,15 @@ def draw_box(canvas, box, front=None, side=None, top=None, back_view=False):
     if front:
         warp(canvas, tex(front), [
             S(proj(x0, y1, z1)), S(proj(x1, y1, z1)),
-            S(proj(x1, y0, z1)), S(proj(x0, y0, z1))])
+            S(proj(x1, y0, z1)), S(proj(x0, y0, z1))], FRONT_LIGHT)
     if side:
         warp(canvas, tex(side), [
             S(proj(x1, y1, z1)), S(proj(x1, y1, z0)),
-            S(proj(x1, y0, z0)), S(proj(x1, y0, z1))])
+            S(proj(x1, y0, z0)), S(proj(x1, y0, z1))], SIDE_LIGHT)
     if top:
         warp(canvas, tex(top), [
             S(proj(x0, y1, z0)), S(proj(x1, y1, z0)),
-            S(proj(x1, y1, z1)), S(proj(x0, y1, z1))])
+            S(proj(x1, y1, z1)), S(proj(x0, y1, z1))], TOP_LIGHT)
 
 
 PARTS = {
@@ -132,6 +144,14 @@ def background():
 
 def compose(view, name):
     bg = background()
+    shadow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    from PIL import ImageDraw
+    d = ImageDraw.Draw(shadow)
+    fy = int((0 - MINY) * SCALE + MARGIN)
+    for k, a in ((1.0, 40), (0.72, 40), (0.45, 40)):
+        rx, ry = int(78 * k), int(16 * k)
+        d.ellipse([W // 2 - rx, fy - ry, W // 2 + rx, fy + ry], fill=(10, 12, 20, a))
+    bg.alpha_composite(shadow)
     bg.alpha_composite(view)
     bg.convert("RGB").save(os.path.join(OUT, name))
 

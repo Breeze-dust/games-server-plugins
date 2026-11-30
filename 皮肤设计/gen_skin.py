@@ -1,50 +1,55 @@
 # -*- coding: utf-8 -*-
-"""生成 64x64 Minecraft 皮肤（1.8 格式，Alex 纤细手臂）。"""
+"""生成 64x64 Minecraft 皮肤（1.8 格式，Alex 纤细手臂）——二次元风格。"""
 import os
 from PIL import Image
 
 OUT = os.path.dirname(os.path.abspath(__file__))
 
 # ---------------------------------------------------------------- 调色板
-SKIN      = (246, 223, 210)
-SKIN_SH   = (229, 197, 181)
-SKIN_LT   = (252, 234, 224)
-BLUSH     = (249, 208, 199)
-MOUTH     = (222, 158, 152)
+SKIN      = (255, 228, 217)
+SKIN_LT   = (255, 241, 233)
+SKIN_SH   = (240, 200, 190)
+BLUSH     = (255, 205, 205)
+MOUTH     = (242, 178, 178)
 
-WHITE     = (250, 250, 246)
-WHITE_L   = (255, 255, 252)
-WHITE_SH  = (224, 224, 216)
+LASH      = (44, 54, 86)
+IRIS      = (68, 214, 214)
+IRIS_DK   = (34, 130, 152)
+IRIS_LT   = (176, 250, 246)
 
-NAVY      = (46, 62, 112)
-NAVY_LT   = (70, 92, 152)
-NAVY_DK   = (28, 38, 74)
+WHITE     = (255, 255, 255)
+WHITE_L   = (255, 255, 255)
+WHITE_SH  = (226, 231, 245)      # 白布料用偏蓝紫的阴影
+WHITE_BL  = (205, 216, 238)
 
-GOLD      = (216, 164, 66)
-GOLD_LT   = (242, 206, 122)
+NAVY      = (44, 58, 112)
+NAVY_LT   = (74, 98, 162)
+NAVY_DK   = (26, 36, 74)
 
-CORAL     = (236, 166, 160)
-PINK      = (234, 176, 182)
+GOLD      = (226, 176, 72)
+GOLD_LT   = (250, 214, 130)
 
-EYE       = (70, 206, 192)
-EYE_DK    = (30, 130, 138)
-EYE_W     = (234, 255, 251)
+CORAL     = (255, 154, 154)
+PINK      = (255, 190, 202)
 
-SHOE      = (34, 32, 42)
-SHOE_LT   = (66, 62, 80)
-SOLE      = (92, 62, 44)
+SHOE      = (38, 34, 48)
+SHOE_LT   = (74, 68, 92)
+SOLE      = (104, 70, 50)
 
-SOCK      = (251, 251, 249)
-SOCK_SH   = (226, 226, 222)
+SOCK      = (255, 255, 255)
+SOCK_SH   = (226, 231, 245)
+
+HAT_SH    = (214, 222, 242)
+HAT_LT    = (245, 248, 255)
 
 HAIR_STOPS = [
-    (0.00, (44, 88, 132)),
-    (0.16, (46, 108, 158)),
-    (0.34, (62, 146, 180)),
-    (0.52, (98, 186, 198)),
-    (0.70, (140, 216, 214)),
-    (0.86, (182, 234, 226)),
-    (1.00, (224, 246, 240)),
+    (0.00, (30, 66, 140)),
+    (0.20, (38, 112, 186)),
+    (0.40, (52, 168, 204)),
+    (0.60, (86, 210, 214)),
+    (0.78, (146, 232, 228)),
+    (0.90, (196, 245, 240)),
+    (1.00, (232, 252, 250)),
 ]
 
 
@@ -65,16 +70,18 @@ def _hash(x, y, s):
     return ((n ^ (n >> 16)) & 0xFFFFFF) / 0xFFFFFF
 
 
-def hair_color(x, y, t, seed=0):
+def hair_color(x, y, t, seed=0, shine=0.0):
     c = list(grad(HAIR_STOPS, t))
-    col = _hash(x, 0, seed + 31)
-    if col > 0.80:                      # 淡紫挑染
-        c = [c[i] * 0.62 + (150, 160, 226)[i] * 0.38 for i in range(3)]
-    elif col < 0.20:                    # 深色发丝
-        c = [v * 0.80 for v in c]
-    if _hash(x, y, seed + 77) > 0.975:  # 高光点
-        return (238, 250, 249)
-    n = (_hash(x, y, seed) - 0.5) * 18
+    colv = _hash(x // 2, 0, seed + 31)          # 两像素一束的发丝
+    if colv > 0.86:                              # 淡紫挑染
+        c = [c[i] * 0.55 + (160, 170, 240)[i] * 0.45 for i in range(3)]
+    elif colv > 0.62:                            # 亮发束
+        c = [min(255, v * 1.15) for v in c]
+    elif colv < 0.30:                            # 暗发束
+        c = [v * 0.84 for v in c]
+    if shine > 0:                                # 动漫发型的高光带
+        c = [v * (1 - shine) + 255 * shine for v in c]
+    n = (_hash(x, y, seed) - 0.5) * 8
     return tuple(int(max(0, min(255, v + n))) for v in c)
 
 
@@ -97,182 +104,214 @@ def face(x0, y0, w, h, fn):
 
 # ---------------------------------------------------------------- 头部
 def head_front(u, v):
-    if v <= 1:
-        return hair_color(u, v, 0.28 + v * 0.018, 5)
+    if v == 0:                       # 帽子蕾丝帽檐
+        return HAT_LT if u % 2 == 0 else WHITE
+    if v == 1:
+        return hair_color(u, v, 0.20, 5, shine=0.32)
     if v == 2:
-        if u in (0, 1, 2, 5, 6, 7):
-            return hair_color(u, v, 0.34, 6)
-        return SKIN_LT
+        if u in (3, 4):
+            return SKIN_LT
+        return hair_color(u, v, 0.235, 6, shine=0.15)
     if v == 3:
-        return hair_color(u, v, 0.36, 7) if u in (0, 7) else SKIN
+        return hair_color(u, v, 0.25, 7) if u in (0, 7) else SKIN
     if v == 4:
         if u in (0, 7):
-            return hair_color(u, v, 0.372, 7)
-        return {1: EYE_DK, 2: EYE, 5: EYE, 6: EYE_DK}.get(u, SKIN)
+            return hair_color(u, v, 0.26, 7)
+        return {1: IRIS_DK, 2: IRIS, 5: IRIS, 6: IRIS_DK}.get(u, SKIN)
     if v == 5:
         if u in (0, 7):
-            return hair_color(u, v, 0.384, 8)
-        return {1: EYE, 2: EYE_W, 5: EYE_W, 6: EYE}.get(u, SKIN)
+            return hair_color(u, v, 0.275, 8)
+        return {1: IRIS, 2: IRIS_LT, 5: IRIS_LT, 6: IRIS}.get(u, SKIN)
     if v == 6:
         if u in (0, 7):
-            return hair_color(u, v, 0.396, 8)
+            return hair_color(u, v, 0.29, 8)
         return {1: BLUSH, 6: BLUSH}.get(u, SKIN)
     if v == 7:
         if u in (0, 7):
-            return hair_color(u, v, 0.408, 9)
+            return hair_color(u, v, 0.305, 9)
         return {1: SKIN_SH, 3: MOUTH, 4: MOUTH}.get(u, SKIN_LT)
 
 
-def head_top(u, v):
+def head_top(u, v):                  # 帽顶蕾丝
+    if u in (0, 7) or v in (0, 7):
+        return HAT_SH
     dx, dy = u - 3.5, v - 3.5
     d = (dx * dx + dy * dy) ** 0.5
-    return hair_color(u, v, 0.30 + d / 14.0, 9)
+    if 1.3 < d < 2.9 and (u + v) % 2 == 0:
+        return HAT_SH
+    if d < 1.3:
+        return HAT_LT
+    return WHITE
 
 
-def head_left_side(u, v):          # (0,8)-(7,15)
-    return hair_color(7 - u, v, 0.30 + v * 0.036, 11)
+def head_left_side(u, v):            # (0,8)-(7,15)
+    if v == 0:
+        return WHITE
+    if v == 1:
+        return HAT_LT if u % 2 == 0 else hair_color(7 - u, v, 0.21, 11)
+    shine = 0.30 if v in (2, 3) else 0.0
+    return hair_color(7 - u, v, 0.20 + (v - 1) * 0.018, 11, shine=shine)
 
 
-def head_right_side(u, v):         # (16,8)-(23,15)
-    return hair_color(u, v, 0.30 + v * 0.036, 11)
+def head_right_side(u, v):           # (16,8)-(23,15)
+    if v == 0:
+        return WHITE
+    if v == 1:
+        return HAT_LT if u % 2 == 0 else hair_color(u, v, 0.21, 11)
+    shine = 0.30 if v in (2, 3) else 0.0
+    return hair_color(u, v, 0.20 + (v - 1) * 0.018, 11, shine=shine)
 
 
 def head_back(u, v):
-    c = hair_color(u, v, 0.30 + v * 0.042, 17)
-    if u in (3, 4) and v < 6:
-        c = tuple(int(c[i] * 0.55 + (242, 250, 248)[i] * 0.45) for i in range(3))
+    if v <= 1:
+        return WHITE
+    if v == 2:
+        return HAT_LT if u % 2 == 1 else hair_color(u, v, 0.21, 17)
+    shine = 0.30 if v in (3, 4) else 0.0
+    c = hair_color(u, v, 0.20 + (v - 1) * 0.020, 17, shine=shine)
+    if u in (3, 4):
+        c = tuple(int(c[i] * 0.6 + 255 * 0.4) for i in range(3))
     return c
 
 
 face(8, 8, 8, 8, head_front)
 face(8, 0, 8, 8, head_top)
-face(16, 0, 8, 8, lambda u, v: SKIN_LT)      # 头顶底面（不可见）
+face(16, 0, 8, 8, lambda u, v: SKIN_LT)
 face(0, 8, 8, 8, head_left_side)
 face(16, 8, 8, 8, head_right_side)
 face(24, 8, 8, 8, head_back)
 
 
-# ---------------------------------------------------------------- 白色蕾丝帽（头 overlay）
-def hat_top(u, v):
-    if u in (0, 7) or v in (0, 7):
-        return (222, 229, 234)
-    dx, dy = u - 3.5, v - 3.5
-    d = (dx * dx + dy * dy) ** 0.5
-    if 2.2 < d < 3.2 and (u + v) % 2 == 0:
-        return (230, 236, 240)          # 蕾丝环
-    if d < 1.6:
-        return WHITE_L
-    return WHITE
+# ---------------------------------------------------------------- 头发外层（overlay 凸出半格）
+def dim(c, k=0.92):
+    return tuple(int(v * k) for v in c)
 
 
-def hat_front(u, v):
-    if v == 0:
-        return (222, 229, 234) if u in (0, 7) else WHITE
-    if v == 1:
-        return WHITE if u in (1, 3, 5) else None
+def hair_ov_front(u, v):
+    if v == 1 and u in (2, 5):
+        return hair_color(u, v, 0.21, 41)
+    if v == 2 and u in (1, 2, 5, 6):
+        return hair_color(u, v, 0.24, 41, shine=0.18)
+    if v >= 3 and u in (0, 7):
+        return hair_color(u, v, 0.265 + (v - 3) * 0.014, 41)
     return None
 
 
-def hat_left(u, v):
-    if v <= 1:
-        return WHITE
-    if v == 2:
-        return WHITE if u % 2 == 0 else None
-    return None
+def hair_ov_side(u, v, mirror=False):
+    if v < 2:
+        return None
+    shine = 0.28 if v in (2, 3) else 0.0
+    x = (7 - u) if mirror else u
+    return hair_color(x, v, 0.21 + (v - 2) * 0.020, 43, shine=shine)
 
 
-def hat_right(u, v):
-    return hat_left(u, v)
+def hair_ov_back(u, v):
+    if v < 2:
+        return None
+    if v == 6:                       # 脑后珊瑚色发带（外层才看得见）
+        if u in (3, 4):
+            return CORAL
+        if u in (2, 5):
+            return PINK
+    shine = 0.28 if v in (3, 4) else 0.0
+    return hair_color(u, v, 0.21 + (v - 2) * 0.022, 45, shine=shine)
 
 
-def hat_back(u, v):
-    if v <= 3:
-        return WHITE if v < 3 else WHITE_SH
-    if v == 4:
-        return WHITE if u % 2 == 1 else None
-    return None
-
-
-face(40, 0, 8, 8, hat_top)
+face(40, 0, 8, 8, lambda u, v: None)
 face(48, 0, 8, 8, lambda u, v: None)
-face(32, 8, 8, 8, hat_left)
-face(40, 8, 8, 8, hat_front)
-face(48, 8, 8, 8, hat_right)
-face(56, 8, 8, 8, hat_back)
+face(32, 8, 8, 8, lambda u, v: hair_ov_side(u, v, False))
+face(40, 8, 8, 8, hair_ov_front)
+face(48, 8, 8, 8, lambda u, v: hair_ov_side(u, v, True))
+face(56, 8, 8, 8, hair_ov_back)
 
 
 # ---------------------------------------------------------------- 身体
 def body_front(u, v):
-    if v <= 7 and u in (0, 7):
-        return hair_color(u, v + 8, 0.42 + v * 0.045, 33)
+    if v <= 4 and u in (0, 7):
+        shine = 0.3 if v == 1 else 0.0
+        return hair_color(u, v + 8, 0.34 + v * 0.06, 33, shine=shine)
     if v == 0:
-        return WHITE
+        return WHITE_BL if u % 2 == 0 else WHITE
     if v == 1:
-        return WHITE
+        return CORAL if u in (3, 4) else WHITE
     if v == 2:
         if u in (3, 4):
             return CORAL
         if u in (2, 5):
             return PINK
-        return WHITE
+        return NAVY
     if v == 3:
-        return WHITE_L if u in (1, 6) else WHITE
+        return WHITE_L if u in (2, 5) else NAVY
     if v == 4:
-        return WHITE
+        return NAVY
     if v == 5:
-        if u in (3, 4):
-            return GOLD_LT
-        return NAVY_LT
+        return GOLD_LT if u in (3, 4) else NAVY
     if v == 6:
-        return NAVY if u in (3, 4) else WHITE
+        return NAVY_DK if u in (3, 4) else WHITE
     if v in (7, 8):
         return WHITE
     if v == 9:
-        return WHITE_SH if u % 2 == 0 else WHITE_L
+        return WHITE_SH if u % 2 == 0 else WHITE_BL
     if v == 10:
         return NAVY
     return NAVY_DK
 
 
 def body_back(u, v):
-    if v <= 6:
-        return hair_color(u, v, 0.36 + v * 0.075, 23)
-    if v == 7:
+    if v <= 2:
+        return hair_color(u, v, 0.26 + v * 0.05, 23, shine=0.30 if v in (1,) else 0.0)
+    if v == 3:                       # 发梢
+        return hair_color(u, v, 0.62, 23, shine=0.15)
+    if v == 4:
         return NAVY_LT if u in (3, 4) else WHITE
+    if v == 5:
+        return WHITE
+    if v == 6:                       # 背后珊瑚色蝴蝶结
+        if u in (3, 4):
+            return CORAL
+        if u in (2, 5):
+            return PINK
+        return WHITE
+    if v == 7:
+        return NAVY if u in (0, 1, 6, 7) else WHITE
     if v == 8:
-        return NAVY_LT if u in (3, 4) else (WHITE_SH if u in (0, 7) else WHITE)
+        return NAVY_LT if u in (3, 4) else (NAVY if u in (0, 7) else WHITE)
     if v == 9:
-        return WHITE_SH if u in (0, 7) else WHITE
+        return WHITE_SH if u in (0, 7) else (WHITE_SH if u % 2 == 1 else WHITE_BL)
     if v == 10:
         return NAVY
     return NAVY_DK
 
 
 def body_left(u, v):
-    if v <= 4:
-        return WHITE if u >= 2 else WHITE_SH
-    if v == 5:
-        return NAVY_LT
-    if v == 9:
-        return WHITE_SH
-    if v <= 8:
+    if v <= 3:
+        return HAT_LT if u >= 2 else WHITE
+    if v == 4:
         return WHITE
+    if v == 5:
+        return NAVY
+    if v <= 8:
+        return WHITE_SH if u >= 2 else WHITE
+    if v == 9:
+        return WHITE_BL
     if v == 10:
-        return GOLD if u in (1, 3) else NAVY
+        return NAVY
     return NAVY_DK
 
 
 def body_right(u, v):
-    if v <= 4:
-        return WHITE if u <= 1 else WHITE_SH
-    if v == 5:
-        return NAVY_LT
-    if v == 9:
-        return WHITE_SH
-    if v <= 8:
+    if v <= 3:
+        return HAT_LT if u <= 1 else WHITE
+    if v == 4:
         return WHITE
+    if v == 5:
+        return NAVY
+    if v <= 8:
+        return WHITE_SH if u <= 1 else WHITE
+    if v == 9:
+        return WHITE_BL
     if v == 10:
-        return GOLD if u in (0, 2) else NAVY
+        return NAVY
     return NAVY_DK
 
 
@@ -286,7 +325,7 @@ face(28, 16, 8, 4, lambda u, v: WHITE_SH)
 
 def body_overlay_front(u, v):
     if v == 9:
-        return NAVY_LT
+        return WHITE_SH if u == 0 else WHITE_BL   # 荷叶边外翻
     if v == 10:
         return NAVY
     if v == 11:
@@ -295,10 +334,10 @@ def body_overlay_front(u, v):
 
 
 def body_overlay_back(u, v):
-    if v <= 3:
-        return hair_color(u, v, 0.42 + v * 0.06, 29)
+    if v <= 2:
+        return hair_color(u, v, 0.45 + v * 0.07, 29, shine=0.2)
     if v == 9:
-        return NAVY_LT
+        return WHITE_SH if u == 7 else WHITE_BL
     if v == 10:
         return NAVY
     if v == 11:
@@ -308,9 +347,9 @@ def body_overlay_back(u, v):
 
 def body_overlay_side(u, v):
     if v == 9:
-        return NAVY
+        return WHITE_BL
     if v == 10:
-        return NAVY_DK
+        return NAVY
     return None
 
 
@@ -322,51 +361,47 @@ face(20, 32, 8, 4, lambda u, v: None)
 face(28, 32, 8, 4, lambda u, v: None)
 
 
-# ---------------------------------------------------------------- 手臂（纤细 3 宽）
-# 纤细手臂的 UV 比经典模型少一列，整条区域按行铺满可避免错位
-ARM_ROWS = [WHITE, WHITE, NAVY_LT, SKIN, SKIN, SKIN,
-            WHITE_L, WHITE, WHITE, WHITE, WHITE, WHITE_SH]
+# ---------------------------------------------------------------- 手臂（纤细）
+ARM_ROWS = [WHITE, WHITE, NAVY, SKIN, SKIN, SKIN,
+            None, WHITE, WHITE, WHITE, WHITE, WHITE_SH]
 
 
 def paint_arm(x0, y0, front_x):
     for v in range(12):
-        base = ARM_ROWS[v]
         for col in range(x0, x0 + 16):
-            c = base
-            if base in (WHITE, WHITE_L) and not (front_x <= col <= front_x + 2):
-                c = WHITE_SH
+            if v == 6:                            # 手套蕾丝翻边
+                c = HAT_LT if col % 2 == 0 else WHITE_BL
+            else:
+                base = ARM_ROWS[v]
+                c = base
+                if base in (WHITE, WHITE_L) and not (front_x <= col <= front_x + 2):
+                    c = WHITE_SH
             sp(col, y0 + v, c)
     for v in range(y0 - 4, y0):
         for col in range(x0, x0 + 16):
             sp(col, v, WHITE)
 
 
-paint_arm(40, 20, 44)      # 右臂
-paint_arm(32, 52, 36)      # 左臂
+paint_arm(40, 20, 44)
+paint_arm(32, 52, 36)
 
 
 def arm_overlay_front(u, v):
-    if v == 0:
-        return WHITE
-    if v == 1:
-        return WHITE
-    return None
+    return WHITE if v <= 1 else None
 
 
 def arm_overlay_side(u, v):
-    if v <= 1:
-        return WHITE
-    return None
+    return WHITE if v <= 1 else None
 
 
-face(44, 36, 4, 12, arm_overlay_front)      # 右臂 overlay 正面
+face(44, 36, 4, 12, arm_overlay_front)
 face(40, 36, 4, 12, arm_overlay_side)
 face(48, 36, 4, 12, arm_overlay_side)
 face(52, 36, 4, 12, arm_overlay_side)
 face(44, 32, 4, 4, lambda u, v: WHITE)
 face(48, 32, 4, 4, lambda u, v: None)
 
-face(52, 52, 4, 12, arm_overlay_front)      # 左臂 overlay 正面
+face(52, 52, 4, 12, arm_overlay_front)
 face(48, 52, 4, 12, arm_overlay_side)
 face(56, 52, 4, 12, arm_overlay_side)
 face(60, 52, 4, 12, arm_overlay_side)
@@ -383,13 +418,11 @@ def leg_front(u, v):
     if v == 4:
         return GOLD
     if v == 5:
-        return WHITE_L if u % 2 == 0 else SOCK_SH
+        return HAT_LT if u % 2 == 0 else WHITE_BL
     if v <= 8:
         return SOCK_SH if u in (0, 3) else SOCK
     if v == 9:
-        return SHOE_LT if u in (1, 2) else SHOE
-    if v == 10:
-        return SHOE
+        return SHOE_LT
     return SHOE
 
 
@@ -397,7 +430,7 @@ def leg_back(u, v):
     if v <= 4:
         return leg_front(u, v)
     if v == 5:
-        return WHITE_L if u % 2 == 0 else SOCK_SH
+        return HAT_LT if u % 2 == 1 else WHITE_BL
     if v <= 8:
         return SOCK_SH if u in (0, 3) else SOCK
     if v == 9:
@@ -408,29 +441,17 @@ def leg_back(u, v):
 
 
 def leg_side(u, v):
-    if v == 0:
-        return NAVY_LT
-    if v <= 3:
-        return NAVY
-    if v == 4:
-        return GOLD
-    if v == 5:
-        return WHITE_L if u % 2 == 0 else SOCK_SH
-    if v <= 8:
-        return SOCK_SH if u in (0, 3) else SOCK
-    if v == 9:
-        return SHOE_LT
-    return SHOE
+    return leg_front(u, v)
 
 
-face(4, 20, 4, 12, leg_front)       # 右腿 正面
-face(0, 20, 4, 12, leg_side)        # 右腿 外侧
-face(8, 20, 4, 12, leg_side)        # 右腿 内侧
-face(12, 20, 4, 12, leg_back)       # 右腿 背面
+face(4, 20, 4, 12, leg_front)
+face(0, 20, 4, 12, leg_side)
+face(8, 20, 4, 12, leg_side)
+face(12, 20, 4, 12, leg_back)
 face(4, 16, 4, 4, lambda u, v: NAVY)
 face(8, 16, 4, 4, lambda u, v: SHOE)
 
-face(20, 52, 4, 12, leg_front)      # 左腿 正面
+face(20, 52, 4, 12, leg_front)
 face(16, 52, 4, 12, leg_side)
 face(24, 52, 4, 12, leg_side)
 face(28, 52, 4, 12, leg_back)
@@ -446,31 +467,19 @@ def leg_overlay_front(u, v):
     return None
 
 
-def leg_overlay_side(u, v):
-    if v <= 3:
-        return NAVY
-    if v == 4:
-        return GOLD
-    return None
-
-
 def leg_overlay_back(u, v):
-    if v <= 3:
-        return NAVY if v < 3 else NAVY_LT
-    if v == 4:
-        return GOLD
-    return None
+    return leg_overlay_front(u, v)
 
 
-face(4, 36, 4, 12, leg_overlay_front)     # 右腿 overlay
-face(0, 36, 4, 12, leg_overlay_side)
-face(8, 36, 4, 12, leg_overlay_side)
+face(4, 36, 4, 12, leg_overlay_front)
+face(0, 36, 4, 12, leg_overlay_front)
+face(8, 36, 4, 12, leg_overlay_front)
 face(12, 36, 4, 12, leg_overlay_back)
 face(4, 32, 4, 4, lambda u, v: NAVY)
 
-face(4, 52, 4, 12, leg_overlay_front)     # 左腿 overlay
-face(0, 52, 4, 12, leg_overlay_side)
-face(8, 52, 4, 12, leg_overlay_side)
+face(4, 52, 4, 12, leg_overlay_front)
+face(0, 52, 4, 12, leg_overlay_front)
+face(8, 52, 4, 12, leg_overlay_front)
 face(12, 52, 4, 12, leg_overlay_back)
 face(4, 48, 4, 4, lambda u, v: NAVY)
 
@@ -504,7 +513,7 @@ def build_view(view):
         put(crop(4, 36, 4, 12), 3, 20)
         put(crop(20, 52, 4, 12), 7, 20)
         put(crop(4, 52, 4, 12), 7, 20)
-    else:                                   # back
+    else:
         put(crop(24, 8, 8, 8), 3, 0)
         put(crop(56, 8, 8, 8), 3, 0)
         put(crop(32, 20, 8, 12), 3, 8)
@@ -523,7 +532,6 @@ def build_view(view):
 SCALE = 14
 front = build_view("front").resize((14 * SCALE, 32 * SCALE), Image.NEAREST)
 back = build_view("back").resize((14 * SCALE, 32 * SCALE), Image.NEAREST)
-
 front.save(os.path.join(OUT, "preview_front.png"))
 back.save(os.path.join(OUT, "preview_back.png"))
 
@@ -532,15 +540,13 @@ W = pad * 2 + front.width * 2 + gap
 H = pad * 2 + front.height
 
 bg = Image.new("RGBA", (W, H), (30, 34, 46, 255))
-for y in range(H):                      # 柔和渐变背景
+for y in range(H):
     k = y / H
-    row = tuple(int(30 + (58 - 30) * k) if i < 3 else 255 for i in range(3)) + (255,)
+    row = (int(30 + 28 * k), int(34 + 32 * k), int(46 + 40 * k), 255)
     for x in range(W):
         bg.putpixel((x, y), row)
 
 bg.alpha_composite(front, (pad, pad))
 bg.alpha_composite(back, (pad + front.width + gap, pad))
 bg.convert("RGB").save(os.path.join(OUT, "preview.png"))
-
-img.resize((64 * 8, 64 * 8), Image.NEAREST).save(os.path.join(OUT, "skin_x8.png"))
 print("done:", skin_path)
