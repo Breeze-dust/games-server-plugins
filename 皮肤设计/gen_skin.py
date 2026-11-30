@@ -48,13 +48,12 @@ HAT_LT    = (255, 254, 250)
 HAT_SH    = (208, 212, 232)
 
 HAIR_STOPS = [
-    (0.00, (34, 62, 176)),
-    (0.20, (36, 108, 224)),
-    (0.40, (38, 164, 238)),
-    (0.60, (62, 210, 236)),
-    (0.78, (118, 236, 244)),
-    (0.90, (178, 248, 250)),
-    (1.00, (224, 254, 255)),
+    (0.00, (58, 122, 138)),      # 发梢最深
+    (0.25, (76, 154, 168)),
+    (0.50, (95, 178, 190)),      # 角色主色 #5FB2BE ≈ #5BAEBB
+    (0.72, (124, 204, 212)),
+    (0.88, (156, 224, 228)),
+    (1.00, (196, 240, 242)),     # 头顶最亮
 ]
 
 
@@ -125,58 +124,59 @@ def face(x0, y0, w, h, fn):
 
 # ---------------------------------------------------------------- 头部（基础层：头发 + 脸）
 def head_front(u, v):
+    ht = 0.78 - v * 0.013                 # 头顶最亮，往下略深
     if v <= 1:
-        return hair_color(u, v, 0.20 + v * 0.01, 5, shine=0.30 if v == 1 else 0.0)
+        return smooth_hair(u, v, ht, 0.0, shine=0.30 if v == 1 else 0.0)
     if v == 2:
         if u == 4:
             return SKIN_LT
         if u == 3:
-            return hair_color(u, v, 0.225, 6, shine=0.22)   # 中间这缕的起点
-        return hair_color(u, v, 0.235, 6, shine=0.15)
+            return smooth_hair(u, v, ht - 0.01, 0.0, shine=0.22)   # 中间这缕的起点
+        return smooth_hair(u, v, ht, 0.0, shine=0.15)
     if v == 3:
         if u in (0, 7):
-            return hair_color(u, v, 0.25, 7)
+            return smooth_hair(u, v, ht, 0.0)
         if u == 3:
-            return hair_color(u, v, 0.24, 8, shine=0.2)
+            return smooth_hair(u, v, ht - 0.01, 0.0, shine=0.20)
         return SKIN
     if v == 4:                       # 眉毛
         if u in (0, 7):
-            return hair_color(u, v, 0.26, 7)
+            return smooth_hair(u, v, ht, 0.0)
         if u == 3:
-            return hair_color(u, v, 0.25, 8, shine=0.15)
+            return smooth_hair(u, v, ht - 0.01, 0.0, shine=0.15)
         return {1: BROW_LT, 2: BROW, 5: BROW, 6: BROW_LT}.get(u, SKIN)
     if v == 5:                       # 眼上排：外侧眼白 + 内侧瞳孔
         if u in (0, 7):
-            return hair_color(u, v, 0.275, 8)
+            return smooth_hair(u, v, ht, 0.0)
         if u == 3:
-            return hair_color(u, v, 0.26, 8)
+            return smooth_hair(u, v, ht - 0.01, 0.0)
         return {1: EYE_W, 2: IRIS, 5: IRIS, 6: EYE_W}.get(u, SKIN)
     if v == 6:                       # 眼下排
         if u in (0, 7):
-            return hair_color(u, v, 0.29, 8)
+            return smooth_hair(u, v, ht, 0.0)
         return {1: EYE_W, 2: IRIS_DK, 5: IRIS_DK, 6: EYE_W}.get(u, SKIN)
     if v == 7:                       # 腮红，不画嘴
         if u in (0, 7):
-            return hair_color(u, v, 0.305, 9)
+            return smooth_hair(u, v, ht, 0.0)
         return {1: BLUSH, 6: BLUSH}.get(u, SKIN_LT)
 
 
 def head_top(u, v):
     dx, dy = u - 3.5, v - 3.5
     d = (dx * dx + dy * dy) ** 0.5
-    return hair_color(u, v, 0.18 + d / 18.0, 9, shine=0.30 if 1.5 < d < 2.8 else 0.0)
+    return smooth_hair(u, v, 0.80 - d / 26.0, 0.0, shine=0.26 if 1.5 < d < 2.8 else 0.0)
 
 
 def head_left_side(u, v):            # (0,8)-(7,15)
-    return smooth_hair(7 - u, v, 0.05, 0.026)
+    return smooth_hair(7 - u, v, 0.77, -0.013)
 
 
 def head_right_side(u, v):           # (16,8)-(23,15)
-    return smooth_hair(u, v, 0.05, 0.026)
+    return smooth_hair(u, v, 0.77, -0.013)
 
 
 def head_back(u, v):
-    return smooth_hair(u, v, 0.02, 0.0307)             # v=7 时 0.235，与背部顶部对齐
+    return smooth_hair(u, v, 0.78, -0.015)              # v=7 时 0.86，接背部
 
 
 face(8, 8, 8, 8, head_front)
@@ -210,7 +210,7 @@ def hat_front(u, v):
     if v >= len(FRONT_HAIR) or FRONT_HAIR[v][u] != '#':
         return None
     shine = {0: 0.32, 1: 0.16, 2: 0.06}.get(v, 0.0)
-    return smooth_hair(u, v, 0.235 + min(v, 3) * 0.005, 0.0, shine=shine)
+    return smooth_hair(u, v, 0.78 - min(v, 3) * 0.012, 0.0, shine=shine)
 
 
 SIDE_HAIR = ["##.##.##", "##.##.##", "##.#..#.", "##.#....", "#.......", "#......."]
@@ -230,7 +230,7 @@ def hat_side(u, v, mirror=False):
     k = v - rows - 1
     if k >= len(SIDE_HAIR) or SIDE_HAIR[k][x] != '#':
         return None                           # 斜化缺口，露出底层头发
-    return smooth_hair(x, v, 0.05, 0.026, boost=1.07)
+    return smooth_hair(x, v, 0.77, -0.013, boost=1.06)
 
 
 def hat_back(u, v):
@@ -246,7 +246,7 @@ def hat_back(u, v):
         return HAT_W if u in (0, 2, 4, 6) else None
     if u in (2, 5):
         return None                                  # 露出底层头发，做层次
-    return smooth_hair(u, v, 0.02, 0.0307, boost=1.07)   # v=7 与背部顶部对齐
+    return smooth_hair(u, v, 0.78, -0.015, boost=1.06)     # v=7 时 0.86，接背部
 
 
 face(40, 0, 8, 8, hat_top)
@@ -262,14 +262,14 @@ def body_front(u, v):
     # 两侧垂下的长发：左右长度不同、宽窄不一
     if u == 0 and v <= 10:
         shine = 0.3 if v == 1 else 0.0
-        return hair_color(u, v + 8, 0.32 + v * 0.042, 33, shine=shine)
+        return smooth_hair(u, v, 0.69, -0.030, shine=shine)
     if u == 1 and v in (0, 1, 2, 6, 7, 9, 10):        # 加粗的发束段
-        return hair_color(u, v + 8, 0.35 + v * 0.042, 34)
+        return smooth_hair(u, v, 0.70, -0.030)
     if u == 7 and v <= 11:
         shine = 0.3 if v == 1 else 0.0
-        return hair_color(u, v + 8, 0.32 + v * 0.042, 35, shine=shine)
+        return smooth_hair(u, v, 0.69, -0.030, shine=shine)
     if u == 6 and v in (1, 2, 3, 5, 8, 9):
-        return hair_color(u, v + 8, 0.35 + v * 0.042, 36)
+        return smooth_hair(u, v, 0.70, -0.030)
     if v == 0:
         return WHITE_BL if u % 2 == 0 else WHITE
     if v == 1:
@@ -283,11 +283,11 @@ def body_front(u, v):
     if v == 3:
         return WHITE_L if u in (2, 5) else NAVY
     if v == 4:
-        return NAVY
+        return NAVY if u in (1, 6) else WHITE
     if v == 5:
-        return GOLD_LT if u in (3, 4) else NAVY
+        return WHITE if u in (3, 4) else NAVY
     if v == 6:
-        return NAVY_DK if u in (3, 4) else WHITE
+        return WHITE
     if v in (7, 8):
         return WHITE_SH if u in (1, 6) else WHITE
     return WHITE
@@ -297,7 +297,7 @@ BACK_END = [11, 10, 11, 11, 11, 9, 11, 10]    # 底层长发基本到腰、略�
 
 
 def back_hair_color(u, v, boost=1.0, tip=False):
-    return smooth_hair(u, v, 0.235, 0.046, boost=boost, tip=tip, grain=20)
+    return smooth_hair(u, v, 0.67, -0.036, boost=boost, tip=tip, grain=20)
 
 
 def body_back(u, v):
@@ -353,6 +353,8 @@ face(28, 16, 8, 4, lambda u, v: WHITE_SH)
 
 
 def body_overlay_front(u, v):
+    if (v == 9 and u in (0, 1, 6, 7)) or (v == 10 and u in (0, 1, 7))             or (v == 11 and u in (1, 7)):
+        return smooth_hair(u, v, 0.69, -0.030)      # 围裙外侧加长的垂发
     if v >= 9:
         return WHITE
     return None
