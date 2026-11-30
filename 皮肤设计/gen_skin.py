@@ -269,7 +269,7 @@ def body_front(u, v):
     return WHITE
 
 
-BACK_END = [11, 8, 10, 11, 7, 11, 9, 11]     # 每列长发结束行，参差不齐
+BACK_END = [11, 11, 10, 11, 11, 10, 11, 11]   # 底层长发基本及腰
 BACK_TONE = [1.00, 1.18, 0.80, 1.10, 0.76, 1.16, 0.86, 1.04]   # 每绺的明暗
 BACK_TOFF = [0.00, 0.05, -0.04, 0.03, -0.06, 0.04, -0.03, 0.02]
 
@@ -334,13 +334,16 @@ def body_overlay_front(u, v):
     return None
 
 
+OV_END = [5, 8, 3, 7, 4, 9, 6, 8]        # 外层短发的长度，长短不一
+
+
 def body_overlay_back(u, v):
-    if v <= 2:
-        return hair_color(u, v, 0.45 + v * 0.07, 29, shine=0.2)
-    if v == 9:
-        return WHITE_SH if u == 7 else WHITE_BL
-    if v >= 10:
-        return NAVY if u % 2 == 0 else NAVY_LT
+    if v <= OV_END[u]:
+        c = hair_color(u, v, 0.30 + v * 0.05 + BACK_TOFF[u], 31)
+        c = tuple(min(255, int(x * 1.10)) for x in c)
+        if v == OV_END[u]:                     # 发绺末端压暗，层次才看得出来
+            c = tuple(int(x * 0.74) for x in c)
+        return c
     return None
 
 
