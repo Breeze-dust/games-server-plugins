@@ -12,19 +12,23 @@ public final class Island {
     private final int centerZ;
     private final int surfaceY;
     private final int radius;
+    private final int woodCount;
     private final IslandTheme theme;
     private final long seed;
+    private Location spawn;
 
     public Island(World world, int index, int centerX, int centerZ, int surfaceY,
-                  int radius, IslandTheme theme, long seed) {
+                  int radius, int woodCount, IslandTheme theme, long seed) {
         this.world = world;
         this.index = index;
         this.centerX = centerX;
         this.centerZ = centerZ;
         this.surfaceY = surfaceY;
         this.radius = radius;
+        this.woodCount = woodCount;
         this.theme = theme;
         this.seed = seed;
+        this.spawn = new Location(world, centerX + 0.5, surfaceY + 1.0, centerZ + 0.5, 0f, 0f);
     }
 
     public World world() {
@@ -51,6 +55,10 @@ public final class Island {
         return radius;
     }
 
+    public int woodCount() {
+        return woodCount;
+    }
+
     public IslandTheme theme() {
         return theme;
     }
@@ -59,9 +67,13 @@ public final class Island {
         return seed;
     }
 
-    /** 出生点：岛中心地表上方一格，面朝 +Z。 */
+    /** 出生点：默认岛中心地表上方一格，生成完成后由 finalizeSpawn 修正到安全位置。 */
     public Location spawn() {
-        return new Location(world, centerX + 0.5, surfaceY + 1.0, centerZ + 0.5, 0f, 0f);
+        return spawn.clone();
+    }
+
+    public void setSpawn(Location spawn) {
+        this.spawn = spawn.clone();
     }
 
     /** 环形屏障所在半径。 */

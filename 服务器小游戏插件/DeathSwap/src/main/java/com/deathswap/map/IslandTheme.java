@@ -27,6 +27,10 @@ public enum IslandTheme {
             List.of(EntityType.WITCH, EntityType.SPIDER, EntityType.SLIME),
             List.of(EntityType.PANDA, EntityType.PARROT, EntityType.CHICKEN)),
 
+    FOREST("森林", Biome.FOREST,
+            List.of(EntityType.ZOMBIE, EntityType.SKELETON, EntityType.SPIDER, EntityType.CREEPER),
+            List.of(EntityType.COW, EntityType.PIG, EntityType.SHEEP, EntityType.CHICKEN, EntityType.RABBIT)),
+
     DRIPSTONE("露天钟乳洞穴", Biome.DRIPSTONE_CAVES,
             List.of(EntityType.ZOMBIE, EntityType.SKELETON, EntityType.CAVE_SPIDER),
             List.of(EntityType.BAT, EntityType.CHICKEN)),

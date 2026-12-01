@@ -560,8 +560,22 @@ public final class Room implements WaitCountdown.Host {
         int islandCount = mode == RoomMode.SOLO
                 ? Math.max(2, participants.size())
                 : Math.max(2, nonEmptyTeams().size());
+        List<Integer> membersPerIsland = new ArrayList<>();
+        if (mode == RoomMode.TEAM) {
+            for (int teamId : nonEmptyTeams()) {
+                membersPerIsland.add(Math.max(1, teamSize(teamId)));
+            }
+        } else {
+            for (int i = 0; i < participants.size(); i++) {
+                membersPerIsland.add(1);
+            }
+        }
+        while (membersPerIsland.size() < islandCount) {
+            membersPerIsland.add(1);
+        }
         islands.clear();
-        islands.addAll(plugin.islandGenerator().plan(world, regionId, islandCount, centerX, centerZ));
+        islands.addAll(plugin.islandGenerator().plan(world, regionId, membersPerIsland,
+                participants.size(), centerX, centerZ));
         broadcast("&7正在生成 " + islandCount + " 座浮空岛…");
         editor = new StagedEditor(plugin, world, plugin.getConfig().getInt("map.blocks-per-tick", 12000));
         generateIsland(0);
@@ -601,6 +615,7 @@ public final class Room implements WaitCountdown.Host {
         }
         editor.apply(edits, () -> {
             plugin.islandGenerator().applyBiome(island);
+            plugin.islandGenerator().finalizeSpawn(island);
             applySpawners(island, spawners);
             spawnPassiveMobs(island);
             generateIsland(index + 1);
@@ -689,7 +704,7 @@ public final class Room implements WaitCountdown.Host {
                     return;
                 }
                 for (Player player : onlinePlayers()) {
-                    Chat.title(player, "&e&l" + left, "&7准备交换人生");
+                    Chat.title(player, "&e&l" + left, "&7即将进行死亡交换比赛");
                     player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 1f, 1.2f);
                 }
                 left--;
@@ -763,6 +778,8 @@ public final class Room implements WaitCountdown.Host {
         player.getInventory().clear();
         player.getInventory().setArmorContents(new ItemStack[4]);
         player.getInventory().setItemInOffHand(null);
+        // 开局给一组牛排，放在物品栏最后一格
+        player.getInventory().setItem(35, new ItemStack(Material.COOKED_BEEF, 64));
         player.setHealth(player.getMaxHealth());
         player.setFoodLevel(20);
         player.setSaturation(5f);

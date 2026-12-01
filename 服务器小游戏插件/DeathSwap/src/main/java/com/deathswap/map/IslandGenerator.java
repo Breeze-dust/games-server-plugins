@@ -2,6 +2,7 @@ package com.deathswap.map;
 
 import com.deathswap.DeathSwapPlugin;
 import com.deathswap.map.StagedEditor.Edit;
+import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.block.BlockFace;
@@ -30,42 +31,86 @@ public final class IslandGenerator {
     public record SpawnerSpec(int x, int y, int z, EntityType type) {
     }
 
+    /** 树叶统一用永久状态，防止离原木远了被原版落叶机制清掉。 */
+    private static final java.util.Map<Material, BlockData> PERSISTENT_LEAVES =
+            new java.util.EnumMap<>(Material.class);
+
     private final DeathSwapPlugin plugin;
-    private final int radius;
+    private final int radius;    private final int radiusPerMember;
+    private final int radiusMax;
     private final int ringRadius;
     private final int surfaceY;
     private final int depth;
     private final int barrierTop;
     private final int spawnerCount;
+    private final int woodMin;
+    private final int woodMax;
+    private final int woodPerMember;
+    private final int woodPerPlayer;
+    private final double woodForestMultiplier;
 
     public IslandGenerator(DeathSwapPlugin plugin) {
         this.plugin = plugin;
         this.radius = Math.max(12, plugin.getConfig().getInt("map.island-radius", 20));
+        this.radiusPerMember = Math.max(0, plugin.getConfig().getInt("map.island-radius-per-member", 4));
+        this.radiusMax = Math.max(radius, plugin.getConfig().getInt("map.island-radius-max", 48));
         this.ringRadius = Math.max(radius * 3, plugin.getConfig().getInt("map.ring-radius", 160));
         this.surfaceY = plugin.getConfig().getInt("map.surface-y", 96);
         this.depth = Math.max(20, plugin.getConfig().getInt("map.depth", 48));
         this.barrierTop = plugin.getConfig().getInt("map.barrier-top-y", 320);
         this.spawnerCount = Math.max(0, plugin.getConfig().getInt("map.mob-spawner-count", 2));
+        this.woodMin = Math.max(1, plugin.getConfig().getInt("wood.min", 4));
+        this.woodMax = Math.max(woodMin, plugin.getConfig().getInt("wood.max", 8));
+        this.woodPerMember = Math.max(0, plugin.getConfig().getInt("wood.per-member", 2));
+        this.woodPerPlayer = Math.max(0, plugin.getConfig().getInt("wood.per-player", 1));
+        this.woodForestMultiplier = Math.max(1.0, plugin.getConfig().getDouble("wood.forest-multiplier", 2.0));
     }
 
     public int ringRadius() {
         return ringRadius;
     }
 
-    /** 在房间区域内规划岛屿位置（圆环分布）与主题。 */
-    public List<Island> plan(World world, int regionId, int islandCount, int centerX, int centerZ) {
+    /**
+     * 在房间区域内规划岛屿位置（圆环分布）、主题、大小与木头数量。
+     *
+     * @param membersPerIsland 每座岛对应的人数（单人模式每人 1；团队模式按该队人数）
+     * @param globalPlayers    本局总人数（用于全局木头加成）
+     */
+    public List<Island> plan(World world, int regionId, List<Integer> membersPerIsland,
+                             int globalPlayers, int centerX, int centerZ) {
+        int islandCount = Math.max(2, membersPerIsland.size());
+        Random rnd = new Random(regionId * 31L + 13L);
         List<IslandTheme> pool = new ArrayList<>(Arrays.asList(IslandTheme.values()));
-        Collections.shuffle(pool, new Random(regionId * 31L + 13L));
-        double neededSpacing = (radius + 2) * 2.0 + 8.0;
+        Collections.shuffle(pool, rnd);
+
+        int[] radii = new int[islandCount];
+        int maxRadius = radius;
+        for (int i = 0; i < islandCount; i++) {
+            int members = i < membersPerIsland.size() ? Math.max(1, membersPerIsland.get(i)) : 1;
+            int r = Math.min(radiusMax, radius + (members - 1) * radiusPerMember);
+            radii[i] = r;
+            maxRadius = Math.max(maxRadius, r);
+        }
+        double neededSpacing = (maxRadius + 2) * 2.0 + 8.0;
         int effectiveRing = (int) Math.max(ringRadius,
                 Math.ceil(neededSpacing * islandCount / (2 * Math.PI) * 1.15));
+
         List<Island> islands = new ArrayList<>(islandCount);
         for (int i = 0; i < islandCount; i++) {
             double angle = (2 * Math.PI * i) / islandCount - Math.PI / 2.0;
             int cx = centerX + (int) Math.round(Math.cos(angle) * effectiveRing);
             int cz = centerZ + (int) Math.round(Math.sin(angle) * effectiveRing);
             IslandTheme theme = pool.get(i % pool.size());
-            islands.add(new Island(world, i, cx, cz, surfaceY, radius, theme, regionId * 131L + i * 17L));
+            int members = i < membersPerIsland.size() ? Math.max(1, membersPerIsland.get(i)) : 1;
+            int wood = woodMin + rnd.nextInt(woodMax - woodMin + 1)
+                    + (members - 1) * woodPerMember
+                    + Math.max(0, globalPlayers - 1) * woodPerPlayer;
+            if (theme == IslandTheme.FOREST) {
+                wood = (int) Math.round(wood * woodForestMultiplier);
+            }
+            wood = Math.max(1, Math.min(120, wood));
+            islands.add(new Island(world, i, cx, cz, surfaceY, radii[i], wood, theme,
+                    regionId * 131L + i * 17L));
         }
         return islands;
     }
@@ -82,6 +127,68 @@ public final class IslandGenerator {
                 world.setBiome(island.centerX() + dx, island.centerZ() + dz, island.theme().biome());
             }
         }
+    }
+
+    /**
+     * 选一个安全出生点：不能是坑洞/洞穴里，头顶要有空间；并清出站脚的三格空间。
+     * 钟乳洞主题的地表天坑就在岛中心，所以必须生成完方块后再修正。
+     */
+    public void finalizeSpawn(Island island) {
+        World world = island.world();
+        int r = island.radius();
+        Location best = null;
+        for (int ring = 0; ring <= r - 4 && best == null; ring++) {
+            for (int dx = -ring; dx <= ring && best == null; dx++) {
+                for (int dz = -ring; dz <= ring && best == null; dz++) {
+                    if (ring > 0 && Math.max(Math.abs(dx), Math.abs(dz)) != ring) {
+                        continue;
+                    }
+                    if (dx * dx + dz * dz > (r - 4) * (r - 4)) {
+                        continue;
+                    }
+                    int x = island.centerX() + dx;
+                    int z = island.centerZ() + dz;
+                    int y = world.getHighestBlockYAt(x, z);
+                    if (y < island.surfaceY() - 4) {
+                        continue; // 坑洞/洞穴
+                    }
+                    Material ground = world.getBlockAt(x, y, z).getType();
+                    if (ground.isAir() || !ground.isSolid() || ground == Material.LAVA
+                            || ground == Material.WATER || ground == Material.BARRIER
+                            || ground == Material.POWDER_SNOW || ground == Material.CACTUS
+                            || ground == Material.MAGMA_BLOCK || ground == Material.SWEET_BERRY_BUSH
+                            || ground == Material.WITHER_ROSE || ground == Material.FIRE
+                            || ground == Material.SOUL_FIRE || ground == Material.POINTED_DRIPSTONE
+                            || ground == Material.CAMPFIRE) {
+                        continue;
+                    }
+                    var above1 = world.getBlockAt(x, y + 1, z);
+                    var above2 = world.getBlockAt(x, y + 2, z);
+                    if (!above1.isPassable() || !above2.isPassable()
+                            || above1.isLiquid() || above2.isLiquid()
+                            || above1.getType() == Material.FIRE || above1.getType() == Material.SOUL_FIRE) {
+                        continue; // 树干/树叶/水/火挡头
+                    }
+                    best = new Location(world, x + 0.5, y + 1.0, z + 0.5, 0f, 0f);
+                }
+            }
+        }
+        if (best == null) {
+            best = new Location(world, island.centerX() + 0.5, island.surfaceY() + 1.0,
+                    island.centerZ() + 0.5, 0f, 0f);
+        }
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                for (int dy = 1; dy <= 3; dy++) {
+                    var block = world.getBlockAt(best.getBlockX() + dx, best.getBlockY() + dy,
+                            best.getBlockZ() + dz);
+                    if (block.getType() != Material.BARRIER && !block.getType().isAir()) {
+                        block.setType(Material.AIR, false);
+                    }
+                }
+            }
+        }
+        island.setSpawn(best);
     }
 
     /** 生成一座岛的全部方块修改。 */
@@ -359,14 +466,24 @@ public final class IslandGenerator {
         // 表层下方的钟乳石洞穴：从地表往下开一个天坑（露天钟乳洞穴主题）
         if (island.theme() == IslandTheme.DRIPSTONE) {
             int craterR = 4 + rnd.nextInt(3);
-            int cx = island.centerX();
-            int cz = island.centerZ();
+            // 天坑偏离岛中心，避免把出生点挖进洞里
+            double ca = rnd.nextDouble() * Math.PI * 2;
+            int cdist = island.radius() / 2 + rnd.nextInt(3);
+            int cx = island.centerX() + (int) Math.round(Math.cos(ca) * cdist);
+            int cz = island.centerZ() + (int) Math.round(Math.sin(ca) * cdist);
+            int relX = cx - island.centerX();
+            int relZ = cz - island.centerZ();
             for (int dx = -craterR; dx <= craterR; dx++) {
                 for (int dz = -craterR; dz <= craterR; dz++) {
                     if (dx * dx + dz * dz > craterR * craterR) {
                         continue;
                     }
-                    int h = heights[dx + off][dz + off];
+                    int hx = relX + dx + off;
+                    int hz = relZ + dz + off;
+                    if (hx < 0 || hz < 0 || hx >= heights.length || hz >= heights.length) {
+                        continue;
+                    }
+                    int h = heights[hx][hz];
                     if (h < 0) {
                         continue;
                     }
@@ -445,13 +562,16 @@ public final class IslandGenerator {
         int cz = island.centerZ();
         int r = island.radius();
 
-        // 树
-        int trees = switch (theme) {
-            case DESERT, BADLANDS -> 0; // 用横躺的枯木代替树
-            case DRIPSTONE -> 2 + rnd.nextInt(3);
-            default -> 6 + rnd.nextInt(5);
+        // 木头：数量由 Island.woodCount() 决定（按岛上人数、全局人数、森林倍率计算）
+        int totalWood = Math.max(1, island.woodCount());
+        boolean treeTheme = switch (theme) {
+            case NETHER, SNOWY, JUNGLE, CHERRY, FOREST -> true;
+            default -> false;
         };
-        for (int t = 0; t < trees; t++) {
+        int trees = treeTheme ? Math.min(60, totalWood) : 0;
+        int fallen = treeTheme ? Math.max(1, totalWood / 8) : Math.min(80, totalWood);
+        int placedTrees = 0;
+        for (int t = 0; t < trees * 2 && placedTrees < trees; t++) {
             int dx = rnd.nextInt(r * 2 - 8) - (r - 4);
             int dz = rnd.nextInt(r * 2 - 8) - (r - 4);
             if (dx * dx + dz * dz > (r - 5) * (r - 5) || inPond(ponds, cx + dx, cz + dz)) {
@@ -462,15 +582,10 @@ public final class IslandGenerator {
                 continue;
             }
             tree(edits, cx + dx, h + 1, cz + dz, theme, rnd);
+            placedTrees++;
         }
-
-        // 保证每座岛都有木头：沙漠/恶地是横躺的枯木，其他主题也补几段倒木
-        int fallen = switch (theme) {
-            case DESERT, BADLANDS -> 5 + rnd.nextInt(2);
-            case DRIPSTONE, MUSHROOM, END -> 4 + rnd.nextInt(2);
-            default -> 2;
-        };
-        for (int f = 0; f < fallen; f++) {
+        int placedLogs = 0;
+        for (int f = 0; f < fallen * 2 && placedLogs < fallen; f++) {
             int dx = rnd.nextInt(r * 2 - 10) - (r - 5);
             int dz = rnd.nextInt(r * 2 - 10) - (r - 5);
             if (dx * dx + dz * dz > (r - 6) * (r - 6) || inPond(ponds, cx + dx, cz + dz)) {
@@ -481,6 +596,7 @@ public final class IslandGenerator {
                 continue;
             }
             fallenLog(edits, cx + dx, h + 1, cz + dz, theme, rnd);
+            placedLogs++;
         }
 
         // 仙人掌
@@ -516,7 +632,9 @@ public final class IslandGenerator {
             }
             Material material = floraFor(theme, rnd);
             if (material != null) {
-                edits.add(new Edit(cx + dx, h + 1, cz + dz, material));
+                BlockData data = material.name().endsWith("_LEAVES")
+                        ? leaves(material) : material.createBlockData();
+                edits.add(new Edit(cx + dx, h + 1, cz + dz, data));
             }
         }
 
@@ -706,6 +824,16 @@ public final class IslandGenerator {
                     case 2 -> Material.BIG_DRIPLEAF;
                     default -> Material.SHORT_GRASS;
                 };
+            case FOREST:
+                return switch (rnd.nextInt(10)) {
+                    case 0 -> Material.POPPY;
+                    case 1 -> Material.DANDELION;
+                    case 2 -> Material.CORNFLOWER;
+                    case 3 -> Material.BROWN_MUSHROOM;
+                    case 4 -> Material.RED_MUSHROOM;
+                    case 5 -> Material.SWEET_BERRY_BUSH;
+                    default -> Material.SHORT_GRASS;
+                };
             case BADLANDS:
                 return rnd.nextInt(3) == 0 ? Material.DEAD_BUSH : null;
             case END:
@@ -794,19 +922,19 @@ public final class IslandGenerator {
                     for (int dx = -lr; dx <= lr; dx++) {
                         for (int dz = -lr; dz <= lr; dz++) {
                             if (Math.abs(dx) + Math.abs(dz) <= lr) {
-                                edits.add(new Edit(x + dx, ly, z + dz, Material.SPRUCE_LEAVES));
+                                edits.add(new Edit(x + dx, ly, z + dz, leaves(Material.SPRUCE_LEAVES)));
                             }
                         }
                     }
                 }
-                edits.add(new Edit(x, y + h + 1, z, Material.SPRUCE_LEAVES));
+                edits.add(new Edit(x, y + h + 1, z, leaves(Material.SPRUCE_LEAVES)));
             }
             case JUNGLE -> {
                 int h = 6 + rnd.nextInt(4);
                 for (int i = 0; i < h; i++) {
                     edits.add(new Edit(x, y + i, z, Material.JUNGLE_LOG));
                 }
-                blobLeaves(edits, x, y + h, z, Material.JUNGLE_LEAVES, 2, rnd);
+                blobLeaves(edits, x, y + h, z, leaves(Material.JUNGLE_LEAVES), 2, rnd);
                 for (int v = 0; v < 4; v++) {
                     int vy = y + 2 + rnd.nextInt(Math.max(1, h - 2));
                     edits.add(new Edit(x, vy, z + 1, Material.VINE));
@@ -817,7 +945,16 @@ public final class IslandGenerator {
                 for (int i = 0; i < h; i++) {
                     edits.add(new Edit(x, y + i, z, Material.CHERRY_LOG));
                 }
-                blobLeaves(edits, x, y + h, z, Material.CHERRY_LEAVES, 2, rnd);
+                blobLeaves(edits, x, y + h, z, leaves(Material.CHERRY_LEAVES), 2, rnd);
+            }
+            case FOREST -> {
+                Material log = rnd.nextInt(3) == 0 ? Material.BIRCH_LOG : Material.OAK_LOG;
+                Material leaf = log == Material.BIRCH_LOG ? Material.BIRCH_LEAVES : Material.OAK_LEAVES;
+                int h = 4 + rnd.nextInt(4);
+                for (int i = 0; i < h; i++) {
+                    edits.add(new Edit(x, y + i, z, log));
+                }
+                blobLeaves(edits, x, y + h, z, leaves(leaf), 2, rnd);
             }
             case MUSHROOM -> hugeMushroom(edits, x, y, z, rnd);
             case DRIPSTONE -> {
@@ -832,22 +969,37 @@ public final class IslandGenerator {
                 for (int i = 0; i < h; i++) {
                     edits.add(new Edit(x, y + i, z, Material.OAK_LOG));
                 }
-                blobLeaves(edits, x, y + h, z, Material.OAK_LEAVES, 2, rnd);
+                blobLeaves(edits, x, y + h, z, leaves(Material.OAK_LEAVES), 2, rnd);
             }
         }
     }
 
-    private void blobLeaves(List<Edit> edits, int x, int y, int z, Material leaves, int radius, Random rnd) {
+    private void blobLeaves(List<Edit> edits, int x, int y, int z, Material material, int radius, Random rnd) {
+        blobLeaves(edits, x, y, z, material.createBlockData(), radius, rnd);
+    }
+
+    private void blobLeaves(List<Edit> edits, int x, int y, int z, BlockData leafData, int radius, Random rnd) {
         for (int dx = -radius; dx <= radius; dx++) {
             for (int dy = -radius; dy <= radius; dy++) {
                 for (int dz = -radius; dz <= radius; dz++) {
                     double d = Math.sqrt(dx * dx + dy * dy + dz * dz);
                     if (d <= radius - 0.3 || (d <= radius + 0.4 && rnd.nextInt(3) == 0)) {
-                        edits.add(new Edit(x + dx, y + dy, z + dz, leaves));
+                        edits.add(new Edit(x + dx, y + dy, z + dz, leafData));
                     }
                 }
             }
         }
+    }
+
+    /** 树叶一律设为永久，避免生成后因为“离原木太远”被原版落叶机制清掉。 */
+    private static BlockData leaves(Material material) {
+        return PERSISTENT_LEAVES.computeIfAbsent(material, m -> {
+            BlockData data = m.createBlockData();
+            if (data instanceof org.bukkit.block.data.type.Leaves leaves) {
+                leaves.setPersistent(true);
+            }
+            return data;
+        });
     }
 
     private void hugeMushroom(List<Edit> edits, int x, int y, int z, Random rnd) {

@@ -24,8 +24,12 @@ swap:
   warnings: [5, 3, 2, 1]
 
 map:
-  # 每座岛的半径
+  # 每座岛的基础半径
   island-radius: 20
+  # 岛上每多 1 人，半径增加多少格（团队模式按该队人数）
+  island-radius-per-member: 4
+  # 半径上限
+  island-radius-max: 48
   # 岛屿圆环半径（中心到每座岛中心的距离）
   ring-radius: 160
   # 岛面高度
@@ -42,6 +46,17 @@ map:
   mob-spawner-count: 2
   # 每 tick 写入多少个方块（生成地图的速度，过大会卡服）
   blocks-per-tick: 12000
+
+# 木头数量：每座岛在 [min,max] 里随机，再按“岛上人数”和“全局人数”加成
+wood:
+  min: 4
+  max: 8
+  # 岛上每多 1 人，数量范围各 +多少
+  per-member: 2
+  # 全局每多 1 名玩家，数量范围各 +多少（每座岛都加）
+  per-player: 1
+  # 森林主题的木头数量倍率
+  forest-multiplier: 2.0
 
 mobs:
   # 第几次交换之后才开始刷怪（默认 5；设 0 = 开局就刷）
