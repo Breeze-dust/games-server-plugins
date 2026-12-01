@@ -42,7 +42,7 @@ public final class LobbyToysPlugin extends JavaPlugin {
         chairs = new ChairManager(this);
         getServer().getPluginManager().registerEvents(new ChairListener(chairs), this);
 
-        ToyCommand command = new ToyCommand(this, clones, items, menu, scratch, chairs);
+        ToyCommand command = new ToyCommand(this, clones, items, menu, scratch, chairs, headSit);
         PluginCommand pluginCommand = getCommand("lobbytoys");
         if (pluginCommand != null) {
             pluginCommand.setExecutor(command);

@@ -22,15 +22,17 @@ public final class ToyCommand implements CommandExecutor, TabCompleter {
     private final ToyMenu menu;
     private final ScratchManager scratch;
     private final ChairManager chairs;
+    private final HeadSitManager headSit;
 
     public ToyCommand(LobbyToysPlugin plugin, CloneManager clones, ToyItems items, ToyMenu menu,
-                      ScratchManager scratch, ChairManager chairs) {
+                      ScratchManager scratch, ChairManager chairs, HeadSitManager headSit) {
         this.plugin = plugin;
         this.clones = clones;
         this.items = items;
         this.menu = menu;
         this.scratch = scratch;
         this.chairs = chairs;
+        this.headSit = headSit;
     }
 
     @Override
@@ -170,6 +172,14 @@ public final class ToyCommand implements CommandExecutor, TabCompleter {
                 + " &7worlds=&f" + plugin.settings().worlds);
         Chat.send(player, "&7已选玩具：&f" + selected.id()
                 + " &7期望外观：&f" + items.expectedLook(selected));
+        Player above = headSit.directRiderOf(player);
+        Player mount = headSit.mountOf(player);
+        Chat.send(player, "&7头顶骑乘：&f" + (plugin.settings().headSitEnabled ? "开" : "关")
+                + " &7vanilla-ride=&f" + plugin.settings().headSitVanillaRide);
+        Chat.send(player, "&7我头顶上：&f" + (above == null ? "无" : above.getName())
+                + " &7我骑在：&f" + (mount == null ? "无" : mount.getName())
+                + " &7可碰撞=&f" + player.isCollidable()
+                + " &7主手空=&f" + player.getInventory().getItemInMainHand().getType().isAir());
     }
 
     private void reload(CommandSender sender) {

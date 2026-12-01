@@ -30,6 +30,8 @@ public final class Settings {
     public final double headSitMaxDistance;
     /** 座位离被坐玩家头顶再往上的高度（格）。 */
     public final double headSitHeight;
+    /** true = 乘客直接骑在被坐玩家身上（原版关系，跟随平滑）；false = 用隐形座位盔甲架（可调高度）。 */
+    public final boolean headSitVanillaRide;
     public final double headSitThrowPower;
     public final double headSitThrowUp;
     /** 进入这些游戏时不自动下来（其余游戏 / 离开主城都会自动下来）。 */
@@ -58,6 +60,7 @@ public final class Settings {
         this.headSitEnabled = config.getBoolean("head-sit.enabled", true);
         this.headSitMaxDistance = Math.max(1.0, config.getDouble("head-sit.max-distance", 5.0));
         this.headSitHeight = Math.max(0.0, config.getDouble("head-sit.height", 0.7));
+        this.headSitVanillaRide = config.getBoolean("head-sit.vanilla-ride", true);
         this.headSitThrowPower = Math.max(0.0, config.getDouble("head-sit.throw-power", 1.4));
         this.headSitThrowUp = Math.max(0.0, config.getDouble("head-sit.throw-up", 0.9));
         List<String> keep = config.getStringList("head-sit.keep-games");

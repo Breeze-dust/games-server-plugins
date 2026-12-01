@@ -40,9 +40,10 @@ public final class HeadSitManager {
     private static final String NO_COLLIDE_TEAM = "lobbytoys_head";
 
     private static final class Seat {
+        /** 原版乘客关系时为 null（直接骑在被坐玩家身上）。 */
         final ArmorStand stand;
         final UUID mountId;
-        /** 坐上之前这名玩家的可碰撞状态，下来时还原。 */
+        /** 用座位时坐上之前的可碰撞状态，下来时还原。 */
         final boolean wasCollidable;
 
         Seat(ArmorStand stand, UUID mountId, boolean wasCollidable) {
@@ -94,7 +95,8 @@ public final class HeadSitManager {
         if (seat == null) {
             return null;
         }
-        if (!seat.stand.isValid() || player.getVehicle() != seat.stand) {
+        Entity expected = expectedVehicle(seat);
+        if (expected == null || !expected.isValid() || player.getVehicle() != expected) {
             dismissRider(player.getUniqueId());
             return null;
         }
@@ -106,6 +108,14 @@ public final class HeadSitManager {
         return mount;
     }
 
+    /** 这个座位记录对应的载具：座位盔甲架，或原版关系里的被坐玩家。 */
+    private Entity expectedVehicle(Seat seat) {
+        if (seat.stand != null) {
+            return seat.stand;
+        }
+        return Bukkit.getPlayer(seat.mountId);
+    }
+
     /** 谁正坐在这个玩家头顶；没有返回 null。 */
     public Player directRiderOf(Player player) {
         UUID riderId = riderByMount.get(player.getUniqueId());
@@ -114,7 +124,9 @@ public final class HeadSitManager {
         }
         Player rider = Bukkit.getPlayer(riderId);
         Seat seat = seatsByRider.get(riderId);
-        if (rider == null || seat == null || !seat.stand.isValid() || rider.getVehicle() != seat.stand) {
+        Entity expected = seat == null ? null : expectedVehicle(seat);
+        if (rider == null || seat == null || expected == null || !expected.isValid()
+                || rider.getVehicle() != expected) {
             riderByMount.remove(player.getUniqueId());
             dismissRider(riderId);
             return null;
@@ -178,31 +190,39 @@ public final class HeadSitManager {
         if (isInStack(mount, rider)) {
             return false;
         }
-        Location seatLocation = seatLocation(mount);
-        ArmorStand stand = seatLocation.getWorld().spawn(seatLocation, ArmorStand.class, as -> {
-            as.setInvisible(true);
-            as.setMarker(true);
-            as.setSmall(true);
-            as.setGravity(false);
-            as.setBasePlate(false);
-            as.setArms(false);
-            as.setSilent(true);
-            as.setInvulnerable(true);
-            as.setPersistent(false);
-            as.setCanPickupItems(false);
-            as.setCollidable(false);
-            as.addScoreboardTag(SEAT_TAG);
-        });
-        if (!stand.addPassenger(rider)) {
-            stand.remove();
-            return false;
+        if (plugin.settings().headSitVanillaRide) {
+            // 原版乘客关系：直接骑在被坐玩家身上，跟随由 rideTick 平滑同步
+            if (!mount.addPassenger(rider)) {
+                return false;
+            }
+            seatsByRider.put(rider.getUniqueId(), new Seat(null, mount.getUniqueId(), rider.isCollidable()));
+        } else {
+            Location seatLocation = seatLocation(mount);
+            ArmorStand stand = seatLocation.getWorld().spawn(seatLocation, ArmorStand.class, as -> {
+                as.setInvisible(true);
+                as.setMarker(true);
+                as.setSmall(true);
+                as.setGravity(false);
+                as.setBasePlate(false);
+                as.setArms(false);
+                as.setSilent(true);
+                as.setInvulnerable(true);
+                as.setPersistent(false);
+                as.setCanPickupItems(false);
+                as.setCollidable(false);
+                as.addScoreboardTag(SEAT_TAG);
+            });
+            if (!stand.addPassenger(rider)) {
+                stand.remove();
+                return false;
+            }
+            // 座位模式下让乘客不可推动 + 退出所有队伍的碰撞：原版 push 看 collides，
+            // 客户端挤压看计分板队伍的 COLLISION_RULE，两者都要关掉
+            boolean wasCollidable = rider.isCollidable();
+            rider.setCollidable(false);
+            applyNoCollision(rider);
+            seatsByRider.put(rider.getUniqueId(), new Seat(stand, mount.getUniqueId(), wasCollidable));
         }
-        // 骑乘期间让乘客不可推动 + 退出所有队伍的碰撞：原版 push 看 collides，
-        // 客户端挤压看计分板队伍的 COLLISION_RULE，两者都要关掉
-        boolean wasCollidable = rider.isCollidable();
-        rider.setCollidable(false);
-        applyNoCollision(rider);
-        seatsByRider.put(rider.getUniqueId(), new Seat(stand, mount.getUniqueId(), wasCollidable));
         riderByMount.put(mount.getUniqueId(), rider.getUniqueId());
         if (!plugin.settings().headSitMessageSit.isEmpty()) {
             Chat.actionBar(rider, plugin.settings().headSitMessageSit.replace("%mount%", mount.getName()));
@@ -269,13 +289,16 @@ public final class HeadSitManager {
         riderByMount.remove(seat.mountId);
         Player rider = Bukkit.getPlayer(riderId);
         if (rider != null) {
-            if (rider.getVehicle() == seat.stand) {
+            Entity expected = expectedVehicle(seat);
+            if (expected != null && rider.getVehicle() == expected) {
                 rider.leaveVehicle();
             }
-            clearNoCollision(rider);
-            rider.setCollidable(seat.wasCollidable);
+            if (seat.stand != null) {
+                clearNoCollision(rider);
+                rider.setCollidable(seat.wasCollidable);
+            }
         }
-        if (seat.stand.isValid()) {
+        if (seat.stand != null && seat.stand.isValid()) {
             seat.stand.remove();
         }
     }
@@ -351,7 +374,8 @@ public final class HeadSitManager {
                 continue;
             }
             Seat seat = seatsByRider.get(riderId);
-            if (seat == null) {
+            if (seat == null || seat.stand == null) {
+                // 原版乘客关系：位置由 rideTick 同步，不需要逐刻跟随
                 continue;
             }
             // 兜底：其他插件可能把 collides 改回去
@@ -446,7 +470,11 @@ public final class HeadSitManager {
     /** 被外部从座位上弄下来（Shift 原生下车、座位被删）时清理。 */
     public void handleDismount(Player rider, Entity dismounted) {
         Seat seat = seatsByRider.get(rider.getUniqueId());
-        if (seat != null && seat.stand.equals(dismounted)) {
+        if (seat == null) {
+            return;
+        }
+        Entity expected = expectedVehicle(seat);
+        if (expected != null && expected.equals(dismounted)) {
             dismissRider(rider.getUniqueId());
         }
     }
