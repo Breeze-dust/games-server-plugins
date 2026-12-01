@@ -30,3 +30,12 @@
   - 出生点以外的区块会随玩家探索按需生成；要“完整地图”就 `pregen` 一遍。
   - 世界边界之外的区块不会生成；玩家会被边界挡住（边界伤害为 0，不会掉血）。
   - 边缘云墙由 `border-size` 决定；先小后大时旧云墙不会消失，需重建世界或接受它作为内部云带。
+- **单人（single-player）使用**：`world/dimensions/minecraft/world_dream` 是服务器主世界下的
+  **维度目录，没有 `level.dat`**，直接丢进 `.minecraft/saves` 不会出现在世界列表里；单机也不会加载
+  Bukkit 插件。要单机玩，需要先转成独立存档：
+  1. 用同版本 Paper 以 `level-name=<名字>`、`level-type=flat`、
+     `generator-settings={"layers":[{"block":"minecraft:air","height":1}]}` 建一个空岛超平坦世界；
+  2. 停服后把它 `dimensions/minecraft/overworld/region/*.mca` 换成 `world_dream/region/*.mca`
+     （26.2 新版结构；同时复制一份到存档根 `region/` 可兼容旧结构）；
+  3. 把 `level.dat` 里的世界边界设成 320、出生点 `0,65,8`（用 `/worldborder`、`/setworldspawn` 后存档）；
+  4. 客户端版本必须与服务端相同（26.2 / MC 1.21.11），否则数据版本对不上。
