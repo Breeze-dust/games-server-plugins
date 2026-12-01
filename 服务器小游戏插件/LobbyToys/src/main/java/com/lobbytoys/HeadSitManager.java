@@ -344,6 +344,10 @@ public final class HeadSitManager {
             if (seat == null) {
                 continue;
             }
+            // 兜底：其他插件可能把 collides 改回去
+            if (rider.isCollidable()) {
+                rider.setCollidable(false);
+            }
             follow(seat.stand, mount);
         }
     }
