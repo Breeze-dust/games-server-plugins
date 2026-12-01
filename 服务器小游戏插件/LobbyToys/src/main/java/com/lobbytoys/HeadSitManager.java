@@ -10,6 +10,8 @@ import org.bukkit.World;
 import org.bukkit.entity.ArmorStand;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
+import org.bukkit.scoreboard.Scoreboard;
+import org.bukkit.scoreboard.Team;
 import org.bukkit.util.Vector;
 
 import java.util.ArrayList;
@@ -31,6 +33,11 @@ public final class HeadSitManager {
 
     /** 座位实体都带这个标签，方便启动时清掉上次崩溃留下的。 */
     private static final String SEAT_TAG = "lobbytoys-headseat";
+    /**
+     * 乘客所在的「不碰撞」计分板队伍。玩家之间的挤压是客户端按队伍 COLLISION_RULE 判定的，
+     * setCollidable 管不到；把乘客放进 NEVER 队伍后，客户端就不会再和任何人互相挤。
+     */
+    private static final String NO_COLLIDE_TEAM = "lobbytoys_head";
 
     private static final class Seat {
         final ArmorStand stand;
@@ -190,9 +197,11 @@ public final class HeadSitManager {
             stand.remove();
             return false;
         }
-        // 骑乘期间让乘客不可推动：原版 push 只看 collides，这样上下两人不会互相挤压
+        // 骑乘期间让乘客不可推动 + 退出所有队伍的碰撞：原版 push 看 collides，
+        // 客户端挤压看计分板队伍的 COLLISION_RULE，两者都要关掉
         boolean wasCollidable = rider.isCollidable();
         rider.setCollidable(false);
+        applyNoCollision(rider);
         seatsByRider.put(rider.getUniqueId(), new Seat(stand, mount.getUniqueId(), wasCollidable));
         riderByMount.put(mount.getUniqueId(), rider.getUniqueId());
         if (!plugin.settings().headSitMessageSit.isEmpty()) {
@@ -263,6 +272,7 @@ public final class HeadSitManager {
             if (rider.getVehicle() == seat.stand) {
                 rider.leaveVehicle();
             }
+            clearNoCollision(rider);
             rider.setCollidable(seat.wasCollidable);
         }
         if (seat.stand.isValid()) {
@@ -373,9 +383,64 @@ public final class HeadSitManager {
             if (current.equals(other)) {
                 return true;
             }
-            current = mountOf(current);
+            // 只读查询：推挤事件里不能顺手清理，否则会在遍历实体时改实体
+            Seat seat = seatsByRider.get(current.getUniqueId());
+            current = seat == null ? null : Bukkit.getPlayer(seat.mountId);
         }
         return false;
+    }
+
+    // ---------- 计分板队伍：玩家之间不互相挤 ----------
+
+    /** 玩家之间的挤压由计分板队伍的 COLLISION_RULE 控制（客户端生效），setCollidable 管不到。 */
+    private void applyNoCollision(Player player) {
+        if (player == null || !player.isOnline()) {
+            return;
+        }
+        org.bukkit.scoreboard.ScoreboardManager manager = Bukkit.getScoreboardManager();
+        if (manager == null) {
+            return;
+        }
+        Scoreboard main = manager.getMainScoreboard();
+        addToNoCollideTeam(main, player.getName());
+        Scoreboard current = player.getScoreboard();
+        if (current != null && current != main) {
+            addToNoCollideTeam(current, player.getName());
+        }
+    }
+
+    private void addToNoCollideTeam(Scoreboard board, String name) {
+        Team team = board.getTeam(NO_COLLIDE_TEAM);
+        if (team == null) {
+            team = board.registerNewTeam(NO_COLLIDE_TEAM);
+        }
+        team.setOption(Team.Option.COLLISION_RULE, Team.OptionStatus.NEVER);
+        if (!team.hasEntry(name)) {
+            team.addEntry(name);
+        }
+    }
+
+    private void clearNoCollision(Player player) {
+        if (player == null) {
+            return;
+        }
+        org.bukkit.scoreboard.ScoreboardManager manager = Bukkit.getScoreboardManager();
+        if (manager == null) {
+            return;
+        }
+        Scoreboard main = manager.getMainScoreboard();
+        removeFromNoCollideTeam(main, player.getName());
+        Scoreboard current = player.getScoreboard();
+        if (current != null && current != main) {
+            removeFromNoCollideTeam(current, player.getName());
+        }
+    }
+
+    private void removeFromNoCollideTeam(Scoreboard board, String name) {
+        Team team = board.getTeam(NO_COLLIDE_TEAM);
+        if (team != null) {
+            team.removeEntry(name);
+        }
     }
 
     /** 被外部从座位上弄下来（Shift 原生下车、座位被删）时清理。 */
