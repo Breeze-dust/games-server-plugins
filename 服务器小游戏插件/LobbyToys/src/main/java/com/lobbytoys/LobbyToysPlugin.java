@@ -34,12 +34,13 @@ public final class LobbyToysPlugin extends JavaPlugin {
         getServer().getPluginManager().registerEvents(new ScratchListener(scratch), this);
         scratch.start();
 
-        chairs = new ChairManager(this);
-        getServer().getPluginManager().registerEvents(new ChairListener(chairs), this);
-
+        // 先注册头顶骑乘：空手右键带甩飞时要在椅子处理之前把右键吃掉
         headSit = new HeadSitManager(this);
         getServer().getPluginManager().registerEvents(new HeadSitListener(headSit), this);
         headSit.start();
+
+        chairs = new ChairManager(this);
+        getServer().getPluginManager().registerEvents(new ChairListener(chairs), this);
 
         ToyCommand command = new ToyCommand(this, clones, items, menu, scratch, chairs);
         PluginCommand pluginCommand = getCommand("lobbytoys");

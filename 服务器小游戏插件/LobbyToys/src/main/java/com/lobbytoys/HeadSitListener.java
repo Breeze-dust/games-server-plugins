@@ -39,24 +39,24 @@ public final class HeadSitListener implements Listener {
 
     /**
      * 右键另一个玩家：头上叠着人就先甩飞，否则空手坐上去。
-     * 只处理 Player，其他实体（NPC、分身、盔甲架）一概不理。
+     * 只处理 Player，其他实体（NPC、分身、盔甲架）也会在下面按空手右键处理。
+     * 甩飞和乘坐都要求主手为空。
      */
     @EventHandler(ignoreCancelled = true)
     public void onInteractEntity(PlayerInteractEntityEvent event) {
         if (event.getHand() != EquipmentSlot.HAND) {
             return;
         }
-        if (!(event.getRightClicked() instanceof Player target)) {
+        Player player = event.getPlayer();
+        if (!player.getInventory().getItemInMainHand().getType().isAir()) {
             return;
         }
-        Player player = event.getPlayer();
-        if (headSit.isAbove(player, target)) {
+        if (event.getRightClicked() instanceof Player target && headSit.isAbove(player, target)) {
             event.setCancelled(true);
             headSit.throwIfCarrying(player);
             return;
         }
-        ItemStack mainHand = player.getInventory().getItemInMainHand();
-        if (mainHand.getType().isAir() && headSit.sit(player, target)) {
+        if (event.getRightClicked() instanceof Player target && headSit.sit(player, target)) {
             // 拦住原版/其他插件对这个玩家的右键效果
             event.setCancelled(true);
             return;
@@ -66,7 +66,7 @@ public final class HeadSitListener implements Listener {
         }
     }
 
-    /** 右键方块/空气：头顶有人就整串甩出去（不需要长按，也不用对着地面）。 */
+    /** 空手右键方块/空气：头顶有人就整串甩出去（不需要长按，也不用对着地面）。 */
     @EventHandler
     public void onInteract(PlayerInteractEvent event) {
         Action action = event.getAction();
@@ -76,7 +76,11 @@ public final class HeadSitListener implements Listener {
         if (event.getHand() != EquipmentSlot.HAND) {
             return;
         }
-        if (headSit.throwIfCarrying(event.getPlayer())) {
+        Player player = event.getPlayer();
+        if (!player.getInventory().getItemInMainHand().getType().isAir()) {
+            return;
+        }
+        if (headSit.throwIfCarrying(player)) {
             event.setCancelled(true);
             event.setUseInteractedBlock(org.bukkit.event.Event.Result.DENY);
             event.setUseItemInHand(org.bukkit.event.Event.Result.DENY);
