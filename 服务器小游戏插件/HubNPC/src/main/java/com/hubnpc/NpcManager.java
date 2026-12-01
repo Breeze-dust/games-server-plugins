@@ -13,6 +13,7 @@ import org.bukkit.entity.Entity;
 import org.bukkit.entity.Mannequin;
 import org.bukkit.entity.Player;
 import org.bukkit.event.entity.CreatureSpawnEvent;
+import org.bukkit.metadata.FixedMetadataValue;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.scheduler.BukkitTask;
 
@@ -34,6 +35,9 @@ final class NpcManager {
 
     private static final long CLICK_COOLDOWN_MS = 400L;
     private static final String PROXY_CHANNEL = "BungeeCord";
+    /** 与 JoinQuitBroadcast 约定的元数据 key（字符串必须一致）。 */
+    private static final String TRANSFER_METADATA = "hubnpc:transferring";
+    private static final long TRANSFER_TTL_TICKS = 20L * 15;
 
     private final HubNPCPlugin plugin;
     private final NamespacedKey keyId;
@@ -510,7 +514,21 @@ final class NpcManager {
             return;
         }
         player.sendPluginMessage(plugin, PROXY_CHANNEL, buffer.toByteArray());
+        markTransferring(player);
         plugin.getLogger().info("NPC 切服：" + player.getName() + " -> " + server);
+    }
+
+    /**
+     * 转服时后端只看到一次普通退出，JoinQuitBroadcast 靠这个元数据把「退出服务器」播报按掉。
+     * 15 秒后自动清除，防止切服失败（服名写错等）后被误判成转服。
+     */
+    private void markTransferring(Player player) {
+        player.setMetadata(TRANSFER_METADATA, new FixedMetadataValue(plugin, System.currentTimeMillis()));
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (player.isOnline()) {
+                player.removeMetadata(TRANSFER_METADATA, plugin);
+            }
+        }, TRANSFER_TTL_TICKS);
     }
 
     private static String clean(String command) {

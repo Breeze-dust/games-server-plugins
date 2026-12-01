@@ -81,6 +81,8 @@ NPC 名字、副标题（`/npc desc`）、`/npc rename`、提示消息共用 `Te
   通道不存在会打 warning 并列出该玩家连接上已注册的全部通道——说明代理端没开这个通道
   （或者玩家是直连 Paper 服、没走代理）。注意：玩家自己输入 `/server` 是代理端直接处理的，
   能成功并不代表插件消息通道可用。
+  切服前还会给玩家打元数据 `hubnpc:transferring`（15 秒 TTL），JoinQuitBroadcast 读到它就不播
+  「离开了服务器」——转服在后端只表现为一次普通退出，只能这样区分。
 
 ```
 /npc command add shop console: say 欢迎来到杂货店
