@@ -5,6 +5,8 @@
 - **一句话职责**：生存模式定时随机交换位置的 PvP 小游戏。每人/每队一座程序化浮空岛，
   每 `swap.interval-seconds`（默认 30 秒）全员按环状置换交换位置，死亡即淘汰，活到最后获胜。
 - **入口**：`com.deathswap.DeathSwapPlugin#onEnable`
+- **主城入口**：HubCore 中央菜单（右键指南针）第 28 格「死亡交换」，点击执行 `/ds menu`；
+  `plugin.yml` 带 `minigame` 标记，会登记到 tab 分区与加入播报。
 - **命令**：`/deathswap`（别名 `/ds`）
   - `/ds menu` 房间菜单（开房/加入）
   - `/ds create solo` / `/ds create team <2-4>`
