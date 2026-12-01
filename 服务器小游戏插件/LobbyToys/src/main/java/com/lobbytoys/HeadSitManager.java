@@ -29,17 +29,19 @@ import java.util.UUID;
  */
 public final class HeadSitManager {
 
-    private static final long HOLD_GAP_MILLIS = 400L;
     /** 座位实体都带这个标签，方便启动时清掉上次崩溃留下的。 */
     private static final String SEAT_TAG = "lobbytoys-headseat";
 
     private static final class Seat {
         final ArmorStand stand;
         final UUID mountId;
+        /** 坐上之前这名玩家的可碰撞状态，下来时还原。 */
+        final boolean wasCollidable;
 
-        Seat(ArmorStand stand, UUID mountId) {
+        Seat(ArmorStand stand, UUID mountId, boolean wasCollidable) {
             this.stand = stand;
             this.mountId = mountId;
+            this.wasCollidable = wasCollidable;
         }
     }
 
@@ -48,9 +50,6 @@ public final class HeadSitManager {
     private final Map<UUID, Seat> seatsByRider = new HashMap<>();
     /** 被坐的人 → 直接坐在他头顶的那个人。 */
     private final Map<UUID, UUID> riderByMount = new HashMap<>();
-    /** 右键长按计时的起点与上一次右键事件时间。 */
-    private final Map<UUID, Long> holdStart = new HashMap<>();
-    private final Map<UUID, Long> holdLast = new HashMap<>();
     private int taskId = -1;
 
     public HeadSitManager(LobbyToysPlugin plugin) {
@@ -72,8 +71,6 @@ public final class HeadSitManager {
         }
         seatsByRider.clear();
         riderByMount.clear();
-        holdStart.clear();
-        holdLast.clear();
         cleanupLeftovers();
     }
 
@@ -193,7 +190,10 @@ public final class HeadSitManager {
             stand.remove();
             return false;
         }
-        seatsByRider.put(rider.getUniqueId(), new Seat(stand, mount.getUniqueId()));
+        // 骑乘期间让乘客不可推动：原版 push 只看 collides，这样上下两人不会互相挤压
+        boolean wasCollidable = rider.isCollidable();
+        rider.setCollidable(false);
+        seatsByRider.put(rider.getUniqueId(), new Seat(stand, mount.getUniqueId(), wasCollidable));
         riderByMount.put(mount.getUniqueId(), rider.getUniqueId());
         if (!plugin.settings().headSitMessageSit.isEmpty()) {
             Chat.actionBar(rider, plugin.settings().headSitMessageSit.replace("%mount%", mount.getName()));
@@ -259,15 +259,18 @@ public final class HeadSitManager {
         }
         riderByMount.remove(seat.mountId);
         Player rider = Bukkit.getPlayer(riderId);
-        if (rider != null && rider.getVehicle() == seat.stand) {
-            rider.leaveVehicle();
+        if (rider != null) {
+            if (rider.getVehicle() == seat.stand) {
+                rider.leaveVehicle();
+            }
+            rider.setCollidable(seat.wasCollidable);
         }
         if (seat.stand.isValid()) {
             seat.stand.remove();
         }
     }
 
-    /** 被骑的人空手长按右键：把头顶上的一串人一起甩出去。 */
+    /** 被骑的人右键：把头顶上的一串人一起甩出去。 */
     public boolean throwAbove(Player mount) {
         List<Player> chain = stackAbove(mount);
         if (chain.isEmpty()) {
@@ -298,33 +301,22 @@ public final class HeadSitManager {
         return true;
     }
 
-    // ---------- 长按右键 ----------
+    // ---------- 右键甩飞 ----------
 
-    /** 空手右键方块时调用一次；返回 true 表示这一下触发了甩飞。 */
-    public boolean handleHoldRightClick(Player player) {
-        UUID id = player.getUniqueId();
-        if (!canUse(player) || directRiderOf(player) == null) {
-            resetHold(player);
+    /** 右键时调用：如果头顶有人就整串甩出去。返回 true 表示这次右键已被甩飞吃掉。 */
+    public boolean throwIfCarrying(Player player) {
+        if (!plugin.settings().headSitEnabled || !canUse(player)) {
             return false;
         }
-        long now = System.currentTimeMillis();
-        Long start = holdStart.get(id);
-        Long last = holdLast.get(id);
-        if (start == null || last == null || now - last > HOLD_GAP_MILLIS) {
-            start = now;
-        }
-        holdStart.put(id, start);
-        holdLast.put(id, now);
-        if (now - start < plugin.settings().headSitHoldMillis) {
+        if (directRiderOf(player) == null) {
             return false;
         }
-        resetHold(player);
         return throwAbove(player);
     }
 
-    public void resetHold(Player player) {
-        holdStart.remove(player.getUniqueId());
-        holdLast.remove(player.getUniqueId());
+    /** other 是不是正叠在 base 头顶上的人（右键头上的人也能直接甩飞）。 */
+    public boolean isAbove(Player base, Player other) {
+        return stackAbove(base).contains(other);
     }
 
     // ---------- 自动下来 ----------

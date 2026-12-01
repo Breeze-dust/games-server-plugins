@@ -8,6 +8,8 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.entity.EntityDismountEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.player.PlayerAnimationEvent;
+import org.bukkit.event.player.PlayerAnimationType;
 import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
@@ -21,9 +23,9 @@ import java.util.List;
 /**
  * 头顶骑乘的交互：
  * <ul>
- *   <li>右键玩家 → 坐到对方头顶（只认 Player，NPC/分身不行）；</li>
+ *   <li>空手右键玩家 → 坐到对方头顶（只认 Player，NPC/分身不行）；</li>
  *   <li>被骑的人按 Shift → 头顶的人全部下来；</li>
- *   <li>被骑的人空手长按右键 → 头顶上的一串人一起被甩飞；</li>
+ *   <li>被骑的人右键（方块 / 空气 / 头顶上的人）→ 头顶上的一串人一起被甩飞；</li>
  *   <li>下线 / 死亡 / 离开主城世界 → 自动下来。</li>
  * </ul>
  */
@@ -35,33 +37,36 @@ public final class HeadSitListener implements Listener {
         this.headSit = headSit;
     }
 
-    /** 空手右键另一个玩家：坐上去。只处理 Player，其他实体（NPC、分身、盔甲架）一概不理。 */
+    /**
+     * 右键另一个玩家：头上叠着人就先甩飞，否则空手坐上去。
+     * 只处理 Player，其他实体（NPC、分身、盔甲架）一概不理。
+     */
     @EventHandler(ignoreCancelled = true)
     public void onInteractEntity(PlayerInteractEntityEvent event) {
         if (event.getHand() != EquipmentSlot.HAND) {
             return;
         }
-        if (!(event.getRightClicked() instanceof Player mount)) {
+        if (!(event.getRightClicked() instanceof Player target)) {
             return;
         }
         Player player = event.getPlayer();
-        ItemStack mainHand = player.getInventory().getItemInMainHand();
-        if (!mainHand.getType().isAir()) {
+        if (headSit.isAbove(player, target)) {
+            event.setCancelled(true);
+            headSit.throwIfCarrying(player);
             return;
         }
-        if (headSit.sit(player, mount)) {
+        ItemStack mainHand = player.getInventory().getItemInMainHand();
+        if (mainHand.getType().isAir() && headSit.sit(player, target)) {
             // 拦住原版/其他插件对这个玩家的右键效果
             event.setCancelled(true);
-            headSit.resetHold(player);
+            return;
+        }
+        if (headSit.throwIfCarrying(player)) {
+            event.setCancelled(true);
         }
     }
 
-    /**
-     * 空手按住右键 = 可能是在蓄力，攒够了就把头顶的人甩出去。
-     * <p>
-     * 注意原版限制：空手右键「空气」客户端根本不发包（SPIGOT-604），事件只有对着方块按住才有，
-     * 所以这里同时收 RIGHT_CLICK_BLOCK 与 RIGHT_CLICK_AIR（后者在装了物品/基岩端等情况下才会来）。
-     */
+    /** 右键方块/空气：头顶有人就整串甩出去（不需要长按，也不用对着地面）。 */
     @EventHandler
     public void onInteract(PlayerInteractEvent event) {
         Action action = event.getAction();
@@ -71,13 +76,28 @@ public final class HeadSitListener implements Listener {
         if (event.getHand() != EquipmentSlot.HAND) {
             return;
         }
-        Player player = event.getPlayer();
-        ItemStack item = event.getItem();
-        if (item != null && !item.getType().isAir()) {
-            headSit.resetHold(player);
+        if (headSit.throwIfCarrying(event.getPlayer())) {
+            event.setCancelled(true);
+            event.setUseInteractedBlock(org.bukkit.event.Event.Result.DENY);
+            event.setUseItemInHand(org.bukkit.event.Event.Result.DENY);
+        }
+    }
+
+    /**
+     * 空手右键空气时原版客户端不发 use 包（SPIGOT-604），只会挥手；
+     * 这里用挥手兜底（左键挥手也会触发，和右键在服务端没法区分）。
+     */
+    @EventHandler
+    public void onSwing(PlayerAnimationEvent event) {
+        if (event.getAnimationType() != PlayerAnimationType.ARM_SWING) {
             return;
         }
-        headSit.handleHoldRightClick(player);
+        Player player = event.getPlayer();
+        ItemStack mainHand = player.getInventory().getItemInMainHand();
+        if (!mainHand.getType().isAir()) {
+            return;
+        }
+        headSit.throwIfCarrying(player);
     }
 
     /** 被骑的人蹲下 → 让头顶的人下来；骑在别人头上的人蹲下 → 自己也下来。 */
@@ -121,7 +141,6 @@ public final class HeadSitListener implements Listener {
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
         Player player = event.getPlayer();
-        headSit.resetHold(player);
         headSit.dropAbove(player);
         headSit.dropSelf(player);
     }

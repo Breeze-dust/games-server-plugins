@@ -25,11 +25,13 @@
   座位是**逐刻跟随的隐形 marker 盔甲架**（`lobbytoys-headseat` 标签、不写盘）：不能直接用「玩家当载具」，
   因为原版会再减去玩家自身的骑乘贴附点 0.6 格，乘客只能到对方脚上 1.2 格、碰撞箱会压住对方视线；
   `head-sit.height`（默认 `0.7`）是座位离被坐玩家**头顶**再往上的高度，低于 0.5 会重新挡住对方右键交互。
+  骑乘期间乘客被设为不可推动（`setCollidable(false)`，下来还原），**上下两人不会互相挤压**；同一串人之间也取消了推挤事件。
   被坐的人或坐着的人进入**天坑 / 云中漫步 / 其他小游戏场地**、或离开 `worlds` 里的世界时自动下来；
   `keep-games`（默认 `骗子酒馆`）里的游戏不自动下来。坐上/下来都没有音效提醒。
-  同一串骑乘里的玩家之间取消了碰撞推挤（`EntityCollideWithEntityEvent`），座位调低时碰撞箱叠在一起也不会互相挤开。
-  实现：`HeadSitManager`（座位实体、逐刻跟随、每刻检查游戏状态）+ `HeadSitListener`（右键玩家、Shift、长按右键、下坐骑、下线/死亡/换世界）。
-  配置段 `head-sit`：`enabled`、`max-distance`、`height`、`hold-millis`、`throw-power`、`throw-up`、`keep-games`、`messages`。
+  **右键即可甩飞**：被坐的人右键方块、空气、头顶上的人都会把整串人甩出去（不需要长按、不用对着地面）；
+  原版空手右键空气客户端不发包，此时用挥手兜底，所以空手时**左键也会触发**。
+  实现：`HeadSitManager`（座位实体、逐刻跟随、每刻检查游戏状态）+ `HeadSitListener`（右键玩家/方块/空气、挥手、Shift、下坐骑、下线/死亡/换世界）。
+  配置段 `head-sit`：`enabled`、`max-distance`、`height`、`throw-power`、`throw-up`、`keep-games`、`messages`。
 - **刮刮乐（实验功能，不在菜单里）**：`/lobbytoys scratch [行 列]` 在玩家面前生成一个**固定的 item frame**，
   里面是一张 128×128 的地图：上层是灰色涂层，下层是 `行 × 列` 的奖品格子。**按住左键**在卡面上刮，
   涂层按笔刷半径被擦掉；某格被刮掉 `reveal-threshold` 比例后算揭开，立刻发该格奖品并触发事件效果。
