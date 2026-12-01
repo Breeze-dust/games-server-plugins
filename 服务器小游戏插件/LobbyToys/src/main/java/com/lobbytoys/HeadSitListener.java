@@ -13,6 +13,7 @@ import org.bukkit.event.player.PlayerAnimationType;
 import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerToggleSneakEvent;
 import org.bukkit.inventory.EquipmentSlot;
@@ -49,6 +50,12 @@ public final class HeadSitListener implements Listener {
         }
         Player player = event.getPlayer();
         if (!player.getInventory().getItemInMainHand().getType().isAir()) {
+            return;
+        }
+        if (headSit.isBubble(event.getRightClicked())) {
+            // 空手右键空气的兜底点击体
+            event.setCancelled(true);
+            headSit.throwIfCarrying(player);
             return;
         }
         if (event.getRightClicked() instanceof Player target && headSit.isAbove(player, target)) {
@@ -140,6 +147,11 @@ public final class HeadSitListener implements Listener {
         if (event.getEntity() instanceof Player player) {
             headSit.handleDismount(player, event.getDismounted());
         }
+    }
+
+    @EventHandler
+    public void onJoin(PlayerJoinEvent event) {
+        headSit.hideBubblesFrom(event.getPlayer());
     }
 
     @EventHandler

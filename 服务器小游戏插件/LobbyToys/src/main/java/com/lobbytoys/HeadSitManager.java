@@ -3,36 +3,51 @@ package com.lobbytoys;
 import com.hub.api.HubAPI;
 import com.hub.util.Chat;
 import org.bukkit.Bukkit;
+import org.bukkit.FluidCollisionMode;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Sound;
 import org.bukkit.World;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.entity.ArmorStand;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.Interaction;
 import org.bukkit.entity.Player;
 import org.bukkit.scoreboard.Scoreboard;
 import org.bukkit.scoreboard.Team;
+import org.bukkit.util.RayTraceResult;
 import org.bukkit.util.Vector;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
- * 主城「坐到别人头顶」：玩家空手右键另一个玩家就骑上去，被骑的人按 Shift 让人下来，
- * 空手长按右键把头顶上的一串人甩飞。
+ * 主城「坐到别人头顶」：空手右键另一个玩家骑上去，被骑的人 Shift 放人下来、空手右键把整串人甩飞。
  * <p>
- * 座位是隐形 marker 盔甲架（和椅子同款）：玩家当载具时原版会再减去玩家自己的骑乘贴附点 0.6 格，
- * 直接骑玩家只能到对方脚上 1.2 格，碰撞箱会压住对方视线；改成座位后高度可调，逐刻跟随被坐玩家。
- * 只允许「玩家坐玩家」，NPC/分身/盔甲架都不行。
- * 进入非主城世界或进入大多数小游戏（骗子酒馆除外）时自动下来。
+ * 座位是挂在被坐玩家身上的隐形小盔甲架（原版乘客链：被坐玩家 → 座位 → 乘客），
+ * 位置由原版 rideTick 同步，不用逐刻传送，跳跃不抖；座位高度 = 被坐玩家身高 + `head-sit.height`。
+ * <p>
+ * 空手右键空气时客户端不发 use 包，所以给被坐玩家在准星前方挂一个隐形 Interaction 实体兜底：
+ * 只在「头顶有人 + 主手为空 + 准星前方没有方块/实体」时出现，右键命中它就等于右键空气。
+ * <p>
+ * 只允许「玩家坐玩家」，NPC/分身/其他实体都不行。进入非主城世界或大多数小游戏（骗子酒馆除外）时自动下来。
  */
 public final class HeadSitManager {
 
-    /** 座位实体都带这个标签，方便启动时清掉上次崩溃留下的。 */
     private static final String SEAT_TAG = "lobbytoys-headseat";
+    private static final String BUBBLE_TAG = "lobbytoys-headaim";
+    /** 小盔甲架（setSmall）的基础高度；用它乘 SCALE 得到想要的座位高度。 */
+    private static final float SMALL_STAND_HEIGHT = 0.9875f;
+    /** 兜底 Interaction 的边长与离眼睛的距离。 */
+    private static final float BUBBLE_SIZE = 0.6f;
+    private static final double BUBBLE_DISTANCE = 2.0;
+    private static final double AIM_RANGE = 5.0;
     /**
      * 乘客所在的「不碰撞」计分板队伍。玩家之间的挤压是客户端按队伍 COLLISION_RULE 判定的，
      * setCollidable 管不到；把乘客放进 NEVER 队伍后，客户端就不会再和任何人互相挤。
@@ -40,10 +55,9 @@ public final class HeadSitManager {
     private static final String NO_COLLIDE_TEAM = "lobbytoys_head";
 
     private static final class Seat {
-        /** 原版乘客关系时为 null（直接骑在被坐玩家身上）。 */
         final ArmorStand stand;
         final UUID mountId;
-        /** 用座位时坐上之前的可碰撞状态，下来时还原。 */
+        /** 坐上之前的可碰撞状态，下来时还原。 */
         final boolean wasCollidable;
 
         Seat(ArmorStand stand, UUID mountId, boolean wasCollidable) {
@@ -58,6 +72,9 @@ public final class HeadSitManager {
     private final Map<UUID, Seat> seatsByRider = new HashMap<>();
     /** 被坐的人 → 直接坐在他头顶的那个人。 */
     private final Map<UUID, UUID> riderByMount = new HashMap<>();
+    /** 被坐的人 → 准星前的隐形可点击实体（空手右键空气兜底）。 */
+    private final Map<UUID, Interaction> bubbles = new HashMap<>();
+    private final Set<UUID> bubbleIds = new HashSet<>();
     private int taskId = -1;
 
     public HeadSitManager(LobbyToysPlugin plugin) {
@@ -77,8 +94,13 @@ public final class HeadSitManager {
         for (UUID riderId : new ArrayList<>(seatsByRider.keySet())) {
             dismissRider(riderId);
         }
+        for (UUID mountId : new ArrayList<>(bubbles.keySet())) {
+            removeBubble(mountId);
+        }
         seatsByRider.clear();
         riderByMount.clear();
+        bubbles.clear();
+        bubbleIds.clear();
         cleanupLeftovers();
     }
 
@@ -86,8 +108,7 @@ public final class HeadSitManager {
 
     /** 玩家正骑在谁头上；没骑在玩家头上返回 null（坐在椅子/其他载具上也算 null）。 */
     public Player mountOf(Player player) {
-        Player mount = validMount(player);
-        return mount;
+        return validMount(player);
     }
 
     private Player validMount(Player player) {
@@ -95,8 +116,7 @@ public final class HeadSitManager {
         if (seat == null) {
             return null;
         }
-        Entity expected = expectedVehicle(seat);
-        if (expected == null || !expected.isValid() || player.getVehicle() != expected) {
+        if (!seat.stand.isValid() || player.getVehicle() != seat.stand) {
             dismissRider(player.getUniqueId());
             return null;
         }
@@ -108,14 +128,6 @@ public final class HeadSitManager {
         return mount;
     }
 
-    /** 这个座位记录对应的载具：座位盔甲架，或原版关系里的被坐玩家。 */
-    private Entity expectedVehicle(Seat seat) {
-        if (seat.stand != null) {
-            return seat.stand;
-        }
-        return Bukkit.getPlayer(seat.mountId);
-    }
-
     /** 谁正坐在这个玩家头顶；没有返回 null。 */
     public Player directRiderOf(Player player) {
         UUID riderId = riderByMount.get(player.getUniqueId());
@@ -124,9 +136,7 @@ public final class HeadSitManager {
         }
         Player rider = Bukkit.getPlayer(riderId);
         Seat seat = seatsByRider.get(riderId);
-        Entity expected = seat == null ? null : expectedVehicle(seat);
-        if (rider == null || seat == null || expected == null || !expected.isValid()
-                || rider.getVehicle() != expected) {
+        if (rider == null || seat == null || !seat.stand.isValid() || rider.getVehicle() != seat.stand) {
             riderByMount.remove(player.getUniqueId());
             dismissRider(riderId);
             return null;
@@ -190,39 +200,24 @@ public final class HeadSitManager {
         if (isInStack(mount, rider)) {
             return false;
         }
-        if (plugin.settings().headSitVanillaRide) {
-            // 原版乘客关系：直接骑在被坐玩家身上，跟随由 rideTick 平滑同步
-            if (!mount.addPassenger(rider)) {
-                return false;
-            }
-            seatsByRider.put(rider.getUniqueId(), new Seat(null, mount.getUniqueId(), rider.isCollidable()));
-        } else {
-            Location seatLocation = seatLocation(mount);
-            ArmorStand stand = seatLocation.getWorld().spawn(seatLocation, ArmorStand.class, as -> {
-                as.setInvisible(true);
-                as.setMarker(true);
-                as.setSmall(true);
-                as.setGravity(false);
-                as.setBasePlate(false);
-                as.setArms(false);
-                as.setSilent(true);
-                as.setInvulnerable(true);
-                as.setPersistent(false);
-                as.setCanPickupItems(false);
-                as.setCollidable(false);
-                as.addScoreboardTag(SEAT_TAG);
-            });
-            if (!stand.addPassenger(rider)) {
-                stand.remove();
-                return false;
-            }
-            // 座位模式下让乘客不可推动 + 退出所有队伍的碰撞：原版 push 看 collides，
-            // 客户端挤压看计分板队伍的 COLLISION_RULE，两者都要关掉
-            boolean wasCollidable = rider.isCollidable();
-            rider.setCollidable(false);
-            applyNoCollision(rider);
-            seatsByRider.put(rider.getUniqueId(), new Seat(stand, mount.getUniqueId(), wasCollidable));
+        ArmorStand stand = spawnSeat(mount);
+        if (stand == null) {
+            return false;
         }
+        // 原版乘客链：被坐玩家 → 座位 → 乘客，位置由 rideTick 同步，不用逐刻传送
+        if (!mount.addPassenger(stand)) {
+            stand.remove();
+            return false;
+        }
+        if (!stand.addPassenger(rider)) {
+            mount.removePassenger(stand);
+            stand.remove();
+            return false;
+        }
+        boolean wasCollidable = rider.isCollidable();
+        rider.setCollidable(false);
+        applyNoCollision(rider);
+        seatsByRider.put(rider.getUniqueId(), new Seat(stand, mount.getUniqueId(), wasCollidable));
         riderByMount.put(mount.getUniqueId(), rider.getUniqueId());
         if (!plugin.settings().headSitMessageSit.isEmpty()) {
             Chat.actionBar(rider, plugin.settings().headSitMessageSit.replace("%mount%", mount.getName()));
@@ -233,13 +228,27 @@ public final class HeadSitManager {
         return true;
     }
 
-    /** 座位位置：被坐玩家头顶再往上 head-sit.height 格（默认 0.7）。 */
-    private Location seatLocation(Player mount) {
-        Location loc = mount.getLocation();
-        loc.add(0, mount.getHeight() + plugin.settings().headSitHeight, 0);
-        loc.setYaw(mount.getLocation().getYaw());
-        loc.setPitch(0f);
-        return loc;
+    /** 隐形小盔甲架座位；用 SCALE 把高度调成 head-sit.height。 */
+    private ArmorStand spawnSeat(Player mount) {
+        float seatHeight = (float) Math.max(0.05, plugin.settings().headSitHeight);
+        return mount.getWorld().spawn(mount.getLocation(), ArmorStand.class, as -> {
+            as.setInvisible(true);
+            as.setSmall(true);
+            as.setMarker(false);
+            as.setGravity(false);
+            as.setBasePlate(false);
+            as.setArms(false);
+            as.setSilent(true);
+            as.setInvulnerable(true);
+            as.setPersistent(false);
+            as.setCanPickupItems(false);
+            as.setCollidable(false);
+            as.addScoreboardTag(SEAT_TAG);
+            AttributeInstance scale = as.getAttribute(Attribute.SCALE);
+            if (scale != null) {
+                scale.setBaseValue(seatHeight / SMALL_STAND_HEIGHT);
+            }
+        });
     }
 
     /**
@@ -287,18 +296,18 @@ public final class HeadSitManager {
             return;
         }
         riderByMount.remove(seat.mountId);
+        if (!riderByMount.containsKey(seat.mountId)) {
+            removeBubble(seat.mountId);
+        }
         Player rider = Bukkit.getPlayer(riderId);
         if (rider != null) {
-            Entity expected = expectedVehicle(seat);
-            if (expected != null && rider.getVehicle() == expected) {
+            if (rider.getVehicle() == seat.stand) {
                 rider.leaveVehicle();
             }
-            if (seat.stand != null) {
-                clearNoCollision(rider);
-                rider.setCollidable(seat.wasCollidable);
-            }
+            clearNoCollision(rider);
+            rider.setCollidable(seat.wasCollidable);
         }
-        if (seat.stand != null && seat.stand.isValid()) {
+        if (seat.stand.isValid()) {
             seat.stand.remove();
         }
     }
@@ -352,12 +361,27 @@ public final class HeadSitManager {
         return stackAbove(base).contains(other);
     }
 
-    // ---------- 自动下来 ----------
+    /** 这个实体是不是本插件给「空手右键空气」准备的兜底点击体。 */
+    public boolean isBubble(Entity entity) {
+        return entity != null && bubbleIds.contains(entity.getUniqueId());
+    }
+
+    /** 新玩家上线时把现有的兜底点击体对他隐藏。 */
+    public void hideBubblesFrom(Player player) {
+        for (Interaction bubble : bubbles.values()) {
+            if (bubble.isValid()) {
+                player.hideEntity(plugin, bubble);
+            }
+        }
+    }
+
+    // ---------- 每刻维护 ----------
 
     private void tick() {
         if (!plugin.settings().headSitEnabled) {
             return;
         }
+        Set<UUID> handledMounts = new HashSet<>();
         for (UUID riderId : new ArrayList<>(seatsByRider.keySet())) {
             Player rider = Bukkit.getPlayer(riderId);
             if (rider == null || !rider.isOnline()) {
@@ -368,35 +392,130 @@ public final class HeadSitManager {
             if (mount == null) {
                 continue;
             }
-            // 自己骑在别人头上：任何一方进了会清场的游戏 / 离开主城都下来
             if (!canUse(rider) || !canUse(mount)) {
                 dismissRider(riderId);
                 continue;
             }
             Seat seat = seatsByRider.get(riderId);
-            if (seat == null || seat.stand == null) {
-                // 原版乘客关系：位置由 rideTick 同步，不需要逐刻跟随
+            if (seat == null) {
                 continue;
             }
-            // 兜底：其他插件可能把 collides 改回去
             if (rider.isCollidable()) {
                 rider.setCollidable(false);
             }
-            follow(seat.stand, mount);
+            syncSeatRotation(seat.stand, mount);
+            if (handledMounts.add(mount.getUniqueId())) {
+                updateBubble(mount);
+            }
         }
     }
 
-    private void follow(ArmorStand stand, Player mount) {
-        Location loc = seatLocation(mount);
-        Location current = stand.getLocation();
-        if (current.getWorld() != loc.getWorld()
-                || current.distanceSquared(loc) > 1e-4
-                || Math.abs(current.getYaw() - loc.getYaw()) > 1.0f) {
-            stand.teleport(loc);
+    /** 座位朝向跟随被坐玩家（位置本身由原版乘客链同步）。 */
+    private void syncSeatRotation(ArmorStand stand, Player mount) {
+        float yaw = mount.getLocation().getYaw();
+        if (Math.abs(stand.getLocation().getYaw() - yaw) > 1.0f) {
+            stand.setRotation(yaw, 0f);
         }
     }
 
-    /** 两名玩家是否在同一串头顶骑乘里（座位高度调低时防止碰撞箱互相推挤）。 */
+    /**
+     * 空手右键空气在客户端不会发包（SPIGOT-604），所以头顶有人时在准星前方挂一个隐形
+     * Interaction 实体：右键命中它同样会触发 PlayerInteractEntityEvent，我们借此甩飞。
+     * 只在这个人头顶有人、主手为空、且准星前方没有方块/实体时启用。
+     */
+    private void updateBubble(Player mount) {
+        boolean need = plugin.settings().headSitEnabled && mount.isOnline()
+                && directRiderOf(mount) != null
+                && mount.getInventory().getItemInMainHand().getType().isAir()
+                && !aimingAtSomething(mount);
+        Interaction bubble = bubbles.get(mount.getUniqueId());
+        if (!need) {
+            if (bubble != null && bubble.isValid()) {
+                if (bubble.getInteractionWidth() > 0.01f) {
+                    bubble.setInteractionWidth(0.001f);
+                    bubble.setInteractionHeight(0.001f);
+                }
+            }
+            return;
+        }
+        Location eye = mount.getEyeLocation();
+        Vector direction = eye.getDirection();
+        Location target = eye.clone().add(direction.clone().multiply(BUBBLE_DISTANCE));
+        target.subtract(0, BUBBLE_SIZE / 2.0, 0);
+        if (bubble == null || !bubble.isValid()) {
+            if (bubble != null) {
+                bubbleIds.remove(bubble.getUniqueId());
+            }
+            bubble = mount.getWorld().spawn(target, Interaction.class, i -> {
+                i.setInteractionWidth(BUBBLE_SIZE);
+                i.setInteractionHeight(BUBBLE_SIZE);
+                i.setResponsive(true);
+                i.setPersistent(false);
+                i.addScoreboardTag(BUBBLE_TAG);
+            });
+            bubbles.put(mount.getUniqueId(), bubble);
+            bubbleIds.add(bubble.getUniqueId());
+            for (Player other : Bukkit.getOnlinePlayers()) {
+                if (!other.equals(mount)) {
+                    other.hideEntity(plugin, bubble);
+                }
+            }
+            return;
+        }
+        if (bubble.getInteractionWidth() < 0.01f) {
+            bubble.setInteractionWidth(BUBBLE_SIZE);
+            bubble.setInteractionHeight(BUBBLE_SIZE);
+        }
+        Location current = bubble.getLocation();
+        if (current.getWorld() != target.getWorld() || current.distanceSquared(target) > 1e-4) {
+            bubble.teleport(target);
+        }
+    }
+
+    /** 准星前方是否已经有方块或别的实体（有的话就不需要兜底，正常右键就行）。 */
+    private boolean aimingAtSomething(Player mount) {
+        Location eye = mount.getEyeLocation();
+        Vector direction = eye.getDirection();
+        RayTraceResult block = mount.getWorld()
+                .rayTraceBlocks(eye, direction, AIM_RANGE, FluidCollisionMode.NEVER, true);
+        if (block != null && block.getHitBlock() != null) {
+            return true;
+        }
+        RayTraceResult entity = mount.getWorld()
+                .rayTraceEntities(eye, direction, AIM_RANGE, 0.3, e -> isAimTarget(mount, e));
+        return entity != null && entity.getHitEntity() != null;
+    }
+
+    private boolean isAimTarget(Player mount, Entity entity) {
+        if (entity == null || entity.equals(mount) || isBubble(entity)) {
+            return false;
+        }
+        if (entity instanceof Player player && isAbove(mount, player)) {
+            return false;
+        }
+        // 座位盔甲架是我们自己放的无形实体，不算挡路
+        if (entity instanceof ArmorStand) {
+            for (Seat seat : seatsByRider.values()) {
+                if (seat.stand.getUniqueId().equals(entity.getUniqueId())) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    private void removeBubble(UUID mountId) {
+        Interaction bubble = bubbles.remove(mountId);
+        if (bubble == null) {
+            return;
+        }
+        bubbleIds.remove(bubble.getUniqueId());
+        if (bubble.isValid()) {
+            bubble.remove();
+        }
+    }
+
+    /** 两名玩家是否在同一串头顶骑乘里。 */
     public boolean inSameStack(Player a, Player b) {
         return chainContains(a, b) || chainContains(b, a);
     }
@@ -470,11 +589,7 @@ public final class HeadSitManager {
     /** 被外部从座位上弄下来（Shift 原生下车、座位被删）时清理。 */
     public void handleDismount(Player rider, Entity dismounted) {
         Seat seat = seatsByRider.get(rider.getUniqueId());
-        if (seat == null) {
-            return;
-        }
-        Entity expected = expectedVehicle(seat);
-        if (expected != null && expected.equals(dismounted)) {
+        if (seat != null && seat.stand.equals(dismounted)) {
             dismissRider(rider.getUniqueId());
         }
     }
@@ -492,6 +607,11 @@ public final class HeadSitManager {
             for (ArmorStand stand : world.getEntitiesByClass(ArmorStand.class)) {
                 if (stand.getScoreboardTags().contains(SEAT_TAG)) {
                     stand.remove();
+                }
+            }
+            for (Interaction interaction : world.getEntitiesByClass(Interaction.class)) {
+                if (interaction.getScoreboardTags().contains(BUBBLE_TAG)) {
+                    interaction.remove();
                 }
             }
         }

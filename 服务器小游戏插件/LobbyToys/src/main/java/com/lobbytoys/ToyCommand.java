@@ -175,7 +175,7 @@ public final class ToyCommand implements CommandExecutor, TabCompleter {
         Player above = headSit.directRiderOf(player);
         Player mount = headSit.mountOf(player);
         Chat.send(player, "&7头顶骑乘：&f" + (plugin.settings().headSitEnabled ? "开" : "关")
-                + " &7vanilla-ride=&f" + plugin.settings().headSitVanillaRide);
+                + " &7座位高度=&f" + plugin.settings().headSitHeight);
         Chat.send(player, "&7我头顶上：&f" + (above == null ? "无" : above.getName())
                 + " &7我骑在：&f" + (mount == null ? "无" : mount.getName())
                 + " &7可碰撞=&f" + player.isCollidable()
