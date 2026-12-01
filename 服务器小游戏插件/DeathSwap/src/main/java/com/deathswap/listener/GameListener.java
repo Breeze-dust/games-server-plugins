@@ -16,6 +16,7 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntitySpawnEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
@@ -146,6 +147,32 @@ public final class GameListener implements Listener {
             return player;
         }
         return null;
+    }
+
+    /**
+     * 致命伤害拦截：血量将被扣到 0 时不进入死亡，取消这次伤害并直接切成旁观者。
+     * 这样客户端不会出现死亡界面。
+     */
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onFatalDamage(EntityDamageEvent event) {
+        if (!(event.getEntity() instanceof Player player)) {
+            return;
+        }
+        Room room = plugin.rooms().roomOf(player);
+        if (room == null || room.phase() != Room.Phase.RUNNING) {
+            return;
+        }
+        Participant participant = room.participant(player);
+        if (participant == null || !participant.alive()) {
+            return;
+        }
+        if (player.getHealth() - event.getFinalDamage() > 0.0) {
+            return;
+        }
+        event.setCancelled(true);
+        Player killer = event instanceof EntityDamageByEntityEvent byEntity
+                ? resolveAttacker(byEntity.getDamager()) : null;
+        room.eliminate(player, killer);
     }
 
     /** 屏障不可破坏。 */

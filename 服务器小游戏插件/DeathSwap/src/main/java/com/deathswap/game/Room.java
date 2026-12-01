@@ -305,6 +305,7 @@ public final class Room implements WaitCountdown.Host {
         if (phase == Phase.ENDED) {
             participants.remove(player.getUniqueId());
             if (player.isOnline()) {
+                respawnIfDead(player);
                 restore(player);
             }
             HubAPI.clearGame(player.getUniqueId());
@@ -325,6 +326,7 @@ public final class Room implements WaitCountdown.Host {
         }
         countdown.removeReady(player.getUniqueId());
         if (player.isOnline()) {
+            respawnIfDead(player);
             restore(player);
         }
         HubAPI.clearGame(player.getUniqueId());
@@ -1143,7 +1145,8 @@ public final class Room implements WaitCountdown.Host {
 
     // ---------- 死亡 / 胜负 ----------
 
-    public void handleDeath(Player player, Player killer, org.bukkit.event.entity.PlayerDeathEvent event) {
+    /** 对局中血量将归零：取消死亡，直接切成旁观者。 */
+    public void eliminate(Player player, Player killer) {
         if (phase != Phase.RUNNING) {
             return;
         }
@@ -1151,31 +1154,72 @@ public final class Room implements WaitCountdown.Host {
         if (participant == null || !participant.alive()) {
             return;
         }
-        event.setKeepInventory(true);
-        event.setDroppedExp(0);
-        event.getDrops().clear();
-        event.setDeathMessage(null);
         participant.setAlive(false);
         participant.addDeath();
         participant.setLastLocation(player.getLocation());
-        if (killer != null) {
+
+        // 不进入死亡界面：回满血、清状态，然后直接切旁观
+        player.setHealth(player.getMaxHealth());
+        player.setFoodLevel(20);
+        player.setSaturation(5f);
+        player.setFireTicks(0);
+        player.setFallDistance(0f);
+        for (PotionEffect effect : new ArrayList<>(player.getActivePotionEffects())) {
+            player.removePotionEffect(effect.getType());
+        }
+        player.setGameMode(GameMode.SPECTATOR);
+        player.setAllowFlight(true);
+        player.setFlying(true);
+        Location point = spectatorPoint();
+        if (point != null) {
+            player.teleport(point);
+        }
+        Chat.title(player, "&c&l你被淘汰了", "&7继续观战");
+
+        if (killer != null && !killer.getUniqueId().equals(player.getUniqueId())) {
             Participant killerParticipant = participants.get(killer.getUniqueId());
             if (killerParticipant != null && killerParticipant.alive()) {
                 killerParticipant.addKill();
                 plugin.stats().addKill(killerParticipant.uuid(), killerParticipant.name());
                 broadcast("&e" + killer.getName() + " &7淘汰了 &f" + player.getName());
+            } else {
+                broadcast("&7" + player.getName() + " 阵亡了");
             }
         } else {
             broadcast("&7" + player.getName() + " 阵亡了");
         }
         updateSidebar();
         Bukkit.getScheduler().runTaskLater(plugin, this::checkWin, 1L);
-        // 强制结束死亡界面：否则客户端会停在“你死了”画面，人物在别人视角里也不动。
+    }
+
+    public void handleDeath(Player player, Player killer, org.bukkit.event.entity.PlayerDeathEvent event) {
+        // 正常对局的致命伤害已经在 onFatalDamage 里拦截，不会真的死亡；
+        // 这里兜底 /kill、其他插件击杀等路径：不掉落、立即淘汰并结束死亡界面。
+        event.setKeepInventory(true);
+        event.setDroppedExp(0);
+        event.getDrops().clear();
+        event.setDeathMessage(null);
+        eliminate(player, killer);
+        // 兜底路径确实已经触发过死亡：下一 tick 无条件补一次重生包，关掉死亡界面。
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
-            if (player.isOnline() && player.isDead()) {
-                player.spigot().respawn();
+            if (player.isOnline()) {
+                try {
+                    player.spigot().respawn();
+                } catch (IllegalStateException ignored) {
+                }
             }
-        }, 2L);
+        }, 1L);
+    }
+
+    /** 若玩家还停在死亡界面，先补发重生包，否则回城后客户端会一直卡住。 */
+    private void respawnIfDead(Player player) {
+        if (player != null && player.isOnline() && player.isDead()) {
+            try {
+                player.spigot().respawn();
+            } catch (IllegalStateException ignored) {
+                // 极少数情况下服务端已经在处理重生，忽略即可
+            }
+        }
     }
 
     public void handleRespawn(Player player) {
@@ -1310,6 +1354,7 @@ public final class Room implements WaitCountdown.Host {
         offlineSince.clear();
         for (Player player : onlinePlayers()) {
             player.closeInventory();
+            respawnIfDead(player);
             restore(player);
             HubAPI.clearGame(player.getUniqueId());
             HubAPI.teleportToLobby(player);
@@ -1359,6 +1404,7 @@ public final class Room implements WaitCountdown.Host {
         }
         plugin.sidebar().hide(key());
         for (Player player : onlinePlayers()) {
+            respawnIfDead(player);
             restore(player);
             HubAPI.clearGame(player.getUniqueId());
         }
