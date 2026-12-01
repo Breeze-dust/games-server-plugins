@@ -1,0 +1,54 @@
+# ================= 死亡交换 DeathSwap =================
+# 游戏世界：由 GameWorlds 托管的虚空世界（type: VOID）。
+# 岛屿、屏障、矿物等全部由本插件在房间开始时程序化生成。
+world: world_ds
+
+room:
+  # 单人模式最少玩家数 / 团队模式最少非空队伍数
+  min-players: 2
+  max-players: 16
+  max-rooms: 8
+  # 全员掉线超过多少秒后关闭房间
+  empty-grace-seconds: 90
+  # 对局中单人掉线超过多少秒后按淘汰处理（重连窗口）
+  offline-eliminate-seconds: 120
+  # 每个房间在地图上的区域间隔（格）。房间之间互不干扰。
+  region-spacing: 2000
+  # 开局倒计时（秒）
+  start-countdown-seconds: 3
+
+swap:
+  # 交换间隔（秒）
+  interval-seconds: 30
+  # 交换前在第几秒提示
+  warnings: [5, 3, 2, 1]
+
+map:
+  # 每座岛的半径
+  island-radius: 20
+  # 岛屿圆环半径（中心到每座岛中心的距离）
+  ring-radius: 160
+  # 岛面高度
+  surface-y: 96
+  # 岛体厚度
+  depth: 48
+  # 屏障墙顶部高度（底部自动取岛底再往下 12 格）
+  barrier-top-y: 320
+  # 掉到该高度以下视为掉入虚空，传回本岛出生点
+  void-y: 20
+  # 每座岛地下刷怪笼数量
+  mob-spawner-count: 2
+  # 每 tick 写入多少个方块（生成地图的速度，过大会卡服）
+  blocks-per-tick: 12000
+
+mobs:
+  # 自定义刷怪间隔（秒）
+  interval-seconds: 30
+  # 每座岛每次最少/最多刷几只
+  min-per-island: 1
+  max-per-island: 2
+  # 每座岛同时存在的怪物上限
+  max-per-island-alive: 16
+
+stats:
+  enabled: true

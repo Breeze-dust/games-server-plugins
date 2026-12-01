@@ -118,3 +118,17 @@ worlds:
     weather-cycle: false
     fire-spread: false
     mob-griefing: false
+
+  # DeathSwap: void world; the plugin generates floating islands into it per room.
+  world_ds:
+    enabled: true
+    environment: NORMAL
+    type: VOID
+    fixed-time: -1
+    difficulty: HARD
+    pvp: true
+    mob-spawning: true
+    weather-cycle: true
+    fire-spread: true
+    mob-griefing: true
+    mob-loot: true

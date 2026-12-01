@@ -1,0 +1,1473 @@
+package com.deathswap.game;
+
+import com.deathswap.DeathSwapPlugin;
+import com.deathswap.Msg;
+import com.deathswap.map.Island;
+import com.deathswap.map.IslandGenerator;
+import com.deathswap.map.StagedEditor;
+import com.deathswap.map.StagedEditor.Edit;
+import com.hub.api.GameState;
+import com.hub.api.HubAPI;
+import com.hub.util.Chat;
+import com.hub.util.LiveSidebar;
+import com.hub.util.WaitCountdown;
+import net.kyori.adventure.text.Component;
+import org.bukkit.Bukkit;
+import org.bukkit.Difficulty;
+import org.bukkit.GameMode;
+import org.bukkit.GameRule;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.Sound;
+import org.bukkit.World;
+import org.bukkit.block.Block;
+import org.bukkit.block.BlockState;
+import org.bukkit.block.CreatureSpawner;
+import org.bukkit.enchantments.Enchantment;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.EntityType;
+import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Monster;
+import org.bukkit.entity.PiglinAbstract;
+import org.bukkit.entity.Player;
+import org.bukkit.inventory.EntityEquipment;
+import org.bukkit.inventory.ItemFlag;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.scheduler.BukkitRunnable;
+import org.bukkit.scheduler.BukkitTask;
+import org.bukkit.scoreboard.Scoreboard;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Random;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * 一个死亡交换房间：等待 → 生成地图 → 倒计时 → 对局（定时交换 + 定制刷怪）→ 结算。
+ */
+public final class Room implements WaitCountdown.Host {
+
+    public enum Phase {
+        WAITING, PREPARING, STARTING, RUNNING, ENDED
+    }
+
+    public static final String GAME_NAME = "死亡交换";
+
+    private static final int SLOT_START = 4;
+    private static final int SLOT_TEAM = 6;
+    private static final int SLOT_LEAVE = 8;
+
+    private record SavedState(ItemStack[] inventory, ItemStack[] armor, ItemStack offhand,
+                              GameMode mode, Scoreboard board, int level, float exp) {
+    }
+
+    private record Snapshot(Location location, Island island) {
+    }
+
+    private final DeathSwapPlugin plugin;
+    private final String id;
+    private final RoomMode mode;
+    private final int teamCount;
+    private UUID host;
+    private final int maxPlayers;
+    private final int regionId;
+    private final int centerX;
+    private final int centerZ;
+    private final WaitCountdown countdown;
+
+    private final Map<UUID, Participant> participants = new LinkedHashMap<>();
+    private final Map<UUID, SavedState> saved = new HashMap<>();
+    private final List<Island> islands = new ArrayList<>();
+    private final Set<UUID> spawnedEntities = new HashSet<>();
+    private final Map<Integer, Island> teamIslands = new HashMap<>();
+    private final Map<UUID, Long> offlineSince = new HashMap<>();
+    private final Random random = new Random();
+
+    private Phase phase = Phase.WAITING;
+    private StagedEditor editor;
+    private BukkitTask tickTask;
+    private boolean ending;
+
+    private int swapSecondsLeft;
+    private int mobSecondsLeft;
+    private int secondsElapsed;
+    private int emptySeconds;
+    private long startMillis;
+
+    public Room(DeathSwapPlugin plugin, String id, RoomMode mode, int teamCount,
+                UUID host, int maxPlayers, int regionId) {
+        this.plugin = plugin;
+        this.id = id;
+        this.mode = mode;
+        this.teamCount = mode == RoomMode.TEAM ? Math.max(2, Math.min(4, teamCount)) : 0;
+        this.host = host;
+        this.maxPlayers = maxPlayers;
+        this.regionId = regionId;
+        int spacing = plugin.getConfig().getInt("room.region-spacing", 2000);
+        this.centerX = regionId * spacing;
+        this.centerZ = 0;
+        this.countdown = new WaitCountdown(plugin, this).exemptFromGlobalSuppression();
+    }
+
+    // ---------- 基本信息 ----------
+
+    public String id() {
+        return id;
+    }
+
+    public RoomMode mode() {
+        return mode;
+    }
+
+    public int teamCount() {
+        return teamCount;
+    }
+
+    public UUID host() {
+        return host;
+    }
+
+    public Phase phase() {
+        return phase;
+    }
+
+    public Map<UUID, Participant> participants() {
+        return participants;
+    }
+
+    public List<Island> islands() {
+        return islands;
+    }
+
+    public int swapSecondsLeft() {
+        return swapSecondsLeft;
+    }
+
+    public Participant participant(Player player) {
+        return player == null ? null : participants.get(player.getUniqueId());
+    }
+
+    public Participant participant(UUID uuid) {
+        return uuid == null ? null : participants.get(uuid);
+    }
+
+    public boolean isTeammate(Player a, Player b) {
+        if (mode != RoomMode.TEAM || a == null || b == null) {
+            return false;
+        }
+        Participant pa = participant(a);
+        Participant pb = participant(b);
+        return pa != null && pb != null && pa.teamId() == pb.teamId();
+    }
+
+    public List<TeamColor> teams() {
+        List<TeamColor> out = new ArrayList<>();
+        for (int i = 0; i < teamCount; i++) {
+            out.add(TeamColor.forIndex(i));
+        }
+        return out;
+    }
+
+    public int teamSize(int teamId) {
+        int count = 0;
+        for (Participant p : participants.values()) {
+            if (p.teamId() == teamId) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    public List<Participant> aliveParticipants() {
+        List<Participant> out = new ArrayList<>();
+        for (Participant p : participants.values()) {
+            if (p.alive()) {
+                out.add(p);
+            }
+        }
+        return out;
+    }
+
+    public List<Player> onlinePlayers() {
+        List<Player> out = new ArrayList<>();
+        for (Participant p : participants.values()) {
+            Player player = Bukkit.getPlayer(p.uuid());
+            if (player != null && player.isOnline()) {
+                out.add(player);
+            }
+        }
+        return out;
+    }
+
+    public void broadcast(String msg) {
+        for (Player player : onlinePlayers()) {
+            Chat.send(player, Msg.PREFIX + msg);
+        }
+    }
+
+    public void message(Player player, String msg) {
+        Chat.send(player, Msg.PREFIX + msg);
+    }
+
+    // ---------- 加入 / 离开 ----------
+
+    public boolean addParticipant(Player player) {
+        if (ending || phase == Phase.ENDED) {
+            return false;
+        }
+        Participant existing = participants.get(player.getUniqueId());
+        if (existing != null) {
+            return rejoin(player, existing);
+        }
+        if (phase != Phase.WAITING) {
+            message(player, "&c这一局已经开始，不能中途加入。");
+            return false;
+        }
+        if (participants.size() >= maxPlayers) {
+            message(player, "&c房间已满。");
+            return false;
+        }
+        int team = mode == RoomMode.TEAM ? smallestTeam() : 0;
+        Participant participant = new Participant(player.getUniqueId(), player.getName(), team);
+        participants.put(participant.uuid(), participant);
+        saveState(player);
+        prepareWaitingPlayer(player);
+        HubAPI.setGame(player.getUniqueId(), GAME_NAME);
+        HubAPI.announceJoin(plugin.getName(), player.getName(), id);
+        broadcast("&a" + player.getName() + " 加入了房间 &e" + id + " &7(" + participants.size() + "/" + maxPlayers + ")");
+        updateArena();
+        countdown.update();
+        updateSidebar();
+        return true;
+    }
+
+    private boolean rejoin(Player player, Participant participant) {
+        if (ending || phase == Phase.ENDED) {
+            return false;
+        }
+        participant.setOnline(true);
+        if (participant.lastLocation() == null) {
+            participant.setLastLocation(player.getLocation());
+        }
+        offlineSince.remove(player.getUniqueId());
+        HubAPI.setGame(player.getUniqueId(), GAME_NAME);
+        if (phase == Phase.RUNNING) {
+            HubAPI.setPlaying(player.getUniqueId(), GAME_NAME);
+            if (participant.alive()) {
+                Location target = participant.lastLocation() != null
+                        ? participant.lastLocation() : spawnOf(participant);
+                restoreGameInventory(participant, player);
+                player.teleport(target);
+                player.setGameMode(GameMode.SURVIVAL);
+            } else {
+                player.setGameMode(GameMode.SPECTATOR);
+                player.teleport(spectatorPoint());
+            }
+        } else if (phase == Phase.WAITING) {
+            prepareWaitingPlayer(player);
+        } else {
+            player.setGameMode(GameMode.SPECTATOR);
+            player.teleport(spectatorPoint());
+        }
+        broadcast("&a" + player.getName() + " 重新连接，回到了房间。");
+        updateSidebar();
+        return true;
+    }
+
+    /** 退出房间（主动离开/回主城）。 */
+    public void leave(Player player, boolean toLobby) {
+        Participant participant = participants.get(player.getUniqueId());
+        if (participant == null) {
+            return;
+        }
+        if (phase == Phase.ENDED) {
+            participants.remove(player.getUniqueId());
+            if (player.isOnline()) {
+                restore(player);
+            }
+            HubAPI.clearGame(player.getUniqueId());
+            if (toLobby && player.isOnline()) {
+                HubAPI.teleportToLobby(player);
+            }
+            return;
+        }
+        boolean running = phase == Phase.RUNNING || phase == Phase.PREPARING || phase == Phase.STARTING;
+        if (running && participant.alive()) {
+            // 对局中主动离开视为淘汰，避免房间被离线席位拖住。
+            participant.setAlive(false);
+            participant.setOnline(false);
+            broadcast("&e" + player.getName() + " 离开了游戏。");
+        } else {
+            participants.remove(player.getUniqueId());
+            broadcast("&7" + player.getName() + " 离开了房间。");
+        }
+        countdown.removeReady(player.getUniqueId());
+        if (player.isOnline()) {
+            restore(player);
+        }
+        HubAPI.clearGame(player.getUniqueId());
+        if (toLobby && player.isOnline()) {
+            HubAPI.teleportToLobby(player);
+        }
+        if (participants.isEmpty()) {
+            destroy();
+            return;
+        }
+        if (host.equals(player.getUniqueId())) {
+            transferHost();
+        }
+        if (phase == Phase.WAITING) {
+            refreshWaitItems();
+            countdown.update();
+        }
+        updateArena();
+        updateSidebar();
+        if (running) {
+            checkWin();
+        }
+    }
+
+    /** 掉线。等待室直接退出；对局中保留席位。 */
+    public void handleQuit(Player player) {
+        Participant participant = participants.get(player.getUniqueId());
+        if (participant == null) {
+            return;
+        }
+        if (phase == Phase.RUNNING || phase == Phase.PREPARING || phase == Phase.STARTING) {
+            participant.setOnline(false);
+            participant.setLastLocation(player.getLocation());
+            captureGameInventory(participant, player);
+            offlineSince.put(player.getUniqueId(), System.currentTimeMillis());
+            HubAPI.clearGame(player.getUniqueId());
+            broadcast("&e" + player.getName() + " 掉线了，重连后会回到本局。");
+            updateSidebar();
+            return;
+        }
+        participants.remove(player.getUniqueId());
+        countdown.removeReady(player.getUniqueId());
+        restore(player);
+        HubAPI.clearGame(player.getUniqueId());
+        broadcast("&7" + player.getName() + " 离开了房间。");
+        if (participants.isEmpty()) {
+            destroy();
+            return;
+        }
+        if (host.equals(player.getUniqueId())) {
+            transferHost();
+        }
+        refreshWaitItems();
+        countdown.update();
+        updateArena();
+        updateSidebar();
+    }
+
+    private void transferHost() {
+        Player next = onlinePlayers().stream().findFirst().orElse(null);
+        if (next != null) {
+            host = next.getUniqueId();
+            broadcast("&e房主已转移给 " + next.getName() + "。");
+            refreshWaitItems();
+        }
+    }
+
+    private boolean isHostOrAdmin(Player player) {
+        if (player == null) {
+            return false;
+        }
+        if (player.getUniqueId().equals(host)) {
+            return true;
+        }
+        return player.hasPermission("deathswap.admin");
+    }
+
+    // ---------- 等待室道具 ----------
+
+    private void prepareWaitingPlayer(Player player) {
+        player.setGameMode(GameMode.ADVENTURE);
+        player.setAllowFlight(false);
+        player.setFlying(false);
+        player.getInventory().clear();
+        player.getInventory().setArmorContents(new ItemStack[4]);
+        player.getInventory().setItemInOffHand(null);
+        countdown.giveReadyItem(player);
+        refreshWaitItems(player);
+        player.updateInventory();
+    }
+
+    public void refreshWaitItems() {
+        for (Player player : onlinePlayers()) {
+            refreshWaitItems(player);
+        }
+    }
+
+    public void refreshWaitItems(Player player) {
+        player.getInventory().setItem(SLOT_START, isHostOrAdmin(player) ? startItem() : null);
+        player.getInventory().setItem(SLOT_TEAM, mode == RoomMode.TEAM ? teamItem() : null);
+        player.getInventory().setItem(SLOT_LEAVE, leaveItem());
+        player.updateInventory();
+    }
+
+    public ItemStack startItem() {
+        return menuItem(Material.PAPER, "&a开始游戏", "start",
+                List.of("&7房主或管理员右键开始对局"));
+    }
+
+    public ItemStack teamItem() {
+        return menuItem(Material.WHITE_WOOL, "&b选择队伍", "team",
+                List.of("&7右键打开队伍菜单"));
+    }
+
+    public ItemStack leaveItem() {
+        return menuItem(Material.RED_BED, "&c离开房间", "leave",
+                List.of("&7右键退出并回到主城"));
+    }
+
+    private ItemStack menuItem(Material material, String name, String action, List<String> lore) {
+        ItemStack item = new ItemStack(material);
+        ItemMeta meta = item.getItemMeta();
+        if (meta == null) {
+            return item;
+        }
+        meta.displayName(Chat.color(name));
+        List<Component> loreComponents = new ArrayList<>();
+        for (String line : lore) {
+            loreComponents.add(Chat.color(line));
+        }
+        meta.lore(loreComponents);
+        meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES);
+        meta.getPersistentDataContainer().set(plugin.itemKey(), PersistentDataType.STRING, action);
+        item.setItemMeta(meta);
+        return item;
+    }
+
+    // ---------- 队伍 ----------
+
+    private int smallestTeam() {
+        int best = 0;
+        int bestSize = Integer.MAX_VALUE;
+        for (int i = 0; i < teamCount; i++) {
+            int size = teamSize(i);
+            if (size < bestSize) {
+                bestSize = size;
+                best = i;
+            }
+        }
+        return best;
+    }
+
+    public void setTeam(Player player, int teamId) {
+        if (mode != RoomMode.TEAM || phase != Phase.WAITING) {
+            return;
+        }
+        Participant participant = participants.get(player.getUniqueId());
+        if (participant == null || teamId < 0 || teamId >= teamCount) {
+            return;
+        }
+        participant.setTeamId(teamId);
+        refreshWaitItems(player);
+        message(player, "&a你加入了 " + TeamColor.forIndex(teamId).colored() + "&a。");
+        updateSidebar();
+    }
+
+    public List<Participant> teamMembers(int teamId) {
+        List<Participant> out = new ArrayList<>();
+        for (Participant participant : participants.values()) {
+            if (participant.teamId() == teamId) {
+                out.add(participant);
+            }
+        }
+        return out;
+    }
+
+    // ---------- 开局 ----------
+
+    public boolean startGame(Player starter) {
+        if (phase != Phase.WAITING) {
+            message(starter, "&c房间已经开始了。");
+            return false;
+        }
+        if (!isHostOrAdmin(starter)) {
+            message(starter, "&c只有房主或管理员能开始游戏。");
+            return false;
+        }
+        if (!canStart()) {
+            message(starter, "&c人数不足：" + (mode == RoomMode.SOLO
+                    ? "至少需要 " + minPlayers() + " 名玩家。" : "至少需要 2 个非空队伍。"));
+            return false;
+        }
+        countdown.cancel();
+        actuallyStart();
+        return true;
+    }
+
+    public boolean canStart() {
+        if (mode == RoomMode.SOLO) {
+            return onlinePlayers().size() >= minPlayers();
+        }
+        int nonEmpty = 0;
+        for (int i = 0; i < teamCount; i++) {
+            if (teamSize(i) > 0) {
+                nonEmpty++;
+            }
+        }
+        return nonEmpty >= 2 && onlinePlayers().size() >= 2;
+    }
+
+    private void actuallyStart() {
+        if (phase != Phase.WAITING) {
+            return;
+        }
+        if (!canStart()) {
+            broadcast("&c人数不足，已取消开局。");
+            return;
+        }
+        phase = Phase.PREPARING;
+        updateArena();
+        World world = plugin.gameWorld();
+        if (world == null) {
+            abort("&c找不到游戏世界 " + plugin.getConfig().getString("world", "world_ds")
+                    + "，请检查 GameWorlds 配置。");
+            return;
+        }
+        world.setDifficulty(Difficulty.HARD);
+        world.setPVP(true);
+        world.setGameRule(GameRule.KEEP_INVENTORY, true);
+        world.setGameRule(GameRule.DO_MOB_SPAWNING, true);
+        world.setGameRule(GameRule.DO_MOB_LOOT, true);
+
+        int islandCount = mode == RoomMode.SOLO
+                ? Math.max(2, participants.size())
+                : Math.max(2, nonEmptyTeams().size());
+        islands.clear();
+        islands.addAll(plugin.islandGenerator().plan(world, regionId, islandCount, centerX, centerZ));
+        broadcast("&7正在生成 " + islandCount + " 座浮空岛…");
+        editor = new StagedEditor(plugin, world, plugin.getConfig().getInt("map.blocks-per-tick", 12000));
+        generateIsland(0);
+    }
+
+    private List<Integer> nonEmptyTeams() {
+        List<Integer> out = new ArrayList<>();
+        for (int i = 0; i < teamCount; i++) {
+            if (teamSize(i) > 0) {
+                out.add(i);
+            }
+        }
+        return out;
+    }
+
+    private void generateIsland(int index) {
+        if (phase != Phase.PREPARING) {
+            return;
+        }
+        if (index >= islands.size()) {
+            afterGeneration();
+            return;
+        }
+        Island island = islands.get(index);
+        List<Edit> edits = new ArrayList<>();
+        List<IslandGenerator.SpawnerSpec> spawners = new ArrayList<>();
+        try {
+            plugin.islandGenerator().build(island, edits, spawners);
+        } catch (RuntimeException ex) {
+            plugin.getLogger().severe("生成岛屿失败：" + ex);
+            abort("&c地图生成失败，已取消开局。");
+            return;
+        }
+        for (Player player : onlinePlayers()) {
+            Msg.actionBar(player, "&e正在生成地图 &f" + (index + 1) + "/" + islands.size()
+                    + " &7(" + island.theme().display() + ")");
+        }
+        editor.apply(edits, () -> {
+            plugin.islandGenerator().applyBiome(island);
+            applySpawners(island, spawners);
+            spawnPassiveMobs(island);
+            generateIsland(index + 1);
+        });
+    }
+
+    private void applySpawners(Island island, List<IslandGenerator.SpawnerSpec> spawners) {
+        World world = island.world();
+        for (IslandGenerator.SpawnerSpec spec : spawners) {
+            Block block = world.getBlockAt(spec.x(), spec.y(), spec.z());
+            BlockState state = block.getState();
+            if (state instanceof CreatureSpawner spawner) {
+                spawner.setSpawnedType(spec.type());
+                spawner.setDelay(20);
+                spawner.update(true, false);
+            }
+        }
+    }
+
+    private void spawnPassiveMobs(Island island) {
+        List<EntityType> types = new ArrayList<>(island.theme().passives());
+        types.removeIf(Room::isAquatic);
+        if (types.isEmpty()) {
+            types.add(EntityType.CHICKEN);
+        }
+        for (int i = 0; i < 3; i++) {
+            Location location = randomSurface(island);
+            if (location == null) {
+                continue;
+            }
+            Entity entity = island.world().spawnEntity(location, types.get(random.nextInt(types.size())));
+            entity.setPersistent(true);
+            spawnedEntities.add(entity.getUniqueId());
+        }
+    }
+
+    private static boolean isAquatic(EntityType type) {
+        return type == EntityType.AXOLOTL || type == EntityType.GLOW_SQUID
+                || type == EntityType.SQUID || type == EntityType.TROPICAL_FISH;
+    }
+
+    private Location randomSurface(Island island) {
+        World world = island.world();
+        for (int attempt = 0; attempt < 20; attempt++) {
+            double angle = random.nextDouble() * Math.PI * 2;
+            double dist = Math.sqrt(random.nextDouble()) * (island.radius() - 3);
+            int x = island.centerX() + (int) Math.round(Math.cos(angle) * dist);
+            int z = island.centerZ() + (int) Math.round(Math.sin(angle) * dist);
+            int y = world.getHighestBlockYAt(x, z);
+            Material ground = world.getBlockAt(x, y, z).getType();
+            if (ground == Material.WATER || ground == Material.LAVA || ground == Material.AIR
+                    || ground == Material.BARRIER) {
+                continue;
+            }
+            return new Location(world, x + 0.5, y + 1.1, z + 0.5);
+        }
+        return null;
+    }
+
+    private void afterGeneration() {
+        if (phase != Phase.PREPARING) {
+            return;
+        }
+        if (!canStart()) {
+            abort("&c人数不足，已取消开局。");
+            return;
+        }
+        phase = Phase.STARTING;
+        startCountdown();
+    }
+
+    private void startCountdown() {
+        int seconds = Math.max(1, plugin.getConfig().getInt("room.start-countdown-seconds", 3));
+        new BukkitRunnable() {
+            int left = seconds;
+
+            @Override
+            public void run() {
+                if (phase != Phase.STARTING) {
+                    cancel();
+                    return;
+                }
+                if (left <= 0) {
+                    cancel();
+                    beginRunning();
+                    return;
+                }
+                for (Player player : onlinePlayers()) {
+                    Chat.title(player, "&e&l" + left, "&7准备交换人生");
+                    player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 1f, 1.2f);
+                }
+                left--;
+            }
+        }.runTaskTimer(plugin, 0L, 20L);
+    }
+
+    private void beginRunning() {
+        if (phase != Phase.STARTING) {
+            return;
+        }
+        if (!canStart()) {
+            abort("&c人数不足，已取消开局。");
+            return;
+        }
+        World world = plugin.gameWorld();
+        if (world == null) {
+            abort("&c游戏世界不存在。");
+            return;
+        }
+        if (islands.isEmpty()) {
+            abort("&c地图生成失败，已取消开局。");
+            return;
+        }
+        phase = Phase.RUNNING;
+        startMillis = System.currentTimeMillis();
+        secondsElapsed = 0;
+        emptySeconds = 0;
+        swapSecondsLeft = Math.max(5, plugin.getConfig().getInt("swap.interval-seconds", 30));
+        mobSecondsLeft = Math.max(5, plugin.getConfig().getInt("mobs.interval-seconds", 30));
+        teamIslands.clear();
+
+        List<Integer> teams = nonEmptyTeams();
+        for (int i = 0; i < teams.size() && i < islands.size(); i++) {
+            teamIslands.put(teams.get(i), islands.get(i));
+        }
+
+        int soloIndex = 0;
+        for (Participant participant : participants.values()) {
+            Player player = Bukkit.getPlayer(participant.uuid());
+            if (mode == RoomMode.SOLO) {
+                participant.setIsland(islands.get(soloIndex % islands.size()));
+                soloIndex++;
+            } else {
+                participant.setIsland(teamIslands.get(participant.teamId()));
+            }
+            if (player != null && player.isOnline()) {
+                participant.setOnline(true);
+                prepareFightingPlayer(player);
+                HubAPI.setPlaying(player.getUniqueId(), GAME_NAME);
+                if (participant.island() != null) {
+                    player.teleport(spawnOf(participant));
+                }
+            }
+        }
+        broadcast("&6&l死亡交换开始！&r 每 &e" + swapSecondsLeft + "&r 秒全员交换一次位置，活到最后获胜。");
+        for (Player player : onlinePlayers()) {
+            player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1f, 1f);
+        }
+        updateArena();
+        tickTask = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 20L, 20L);
+        updateSidebar();
+    }
+
+    private void prepareFightingPlayer(Player player) {
+        player.closeInventory();
+        player.setGameMode(GameMode.SURVIVAL);
+        player.setAllowFlight(false);
+        player.setFlying(false);
+        player.getInventory().clear();
+        player.getInventory().setArmorContents(new ItemStack[4]);
+        player.getInventory().setItemInOffHand(null);
+        player.setHealth(player.getMaxHealth());
+        player.setFoodLevel(20);
+        player.setSaturation(5f);
+        player.setFireTicks(0);
+        player.setFallDistance(0f);
+        player.setVelocity(new org.bukkit.util.Vector(0, 0, 0));
+        player.setCanPickupItems(true);
+        for (PotionEffect effect : new ArrayList<>(player.getActivePotionEffects())) {
+            player.removePotionEffect(effect.getType());
+        }
+        player.updateInventory();
+    }
+
+    private Location spawnOf(Participant participant) {
+        Island island = participant.island();
+        if (island != null) {
+            return island.spawn();
+        }
+        World world = plugin.gameWorld();
+        return world == null ? null : new Location(world, centerX + 0.5, plugin.getConfig().getInt("map.surface-y", 96) + 1, centerZ + 0.5);
+    }
+
+    private Location spectatorPoint() {
+        World world = plugin.gameWorld();
+        int y = plugin.getConfig().getInt("map.surface-y", 96) + 45;
+        return world == null ? null : new Location(world, centerX + 0.5, y, centerZ + 0.5);
+    }
+
+    public Location spectatorLocation() {
+        return spectatorPoint();
+    }
+
+    // ---------- 每秒逻辑 ----------
+
+    private void tick() {
+        if (phase != Phase.RUNNING) {
+            return;
+        }
+        secondsElapsed++;
+        if (onlinePlayers().isEmpty()) {
+            emptySeconds++;
+            if (emptySeconds >= Math.max(10, plugin.getConfig().getInt("room.empty-grace-seconds", 90))) {
+                abort("&7全员掉线，房间已关闭。");
+                return;
+            }
+        } else {
+            emptySeconds = 0;
+        }
+
+        // 掉线太久仍未回来：直接淘汰，避免一个离线席位把对局无限拖住。
+        long now = System.currentTimeMillis();
+        long offlineLimit = Math.max(30, plugin.getConfig().getInt("room.offline-eliminate-seconds", 120)) * 1000L;
+        boolean eliminatedOffline = false;
+        java.util.Iterator<Map.Entry<UUID, Long>> offlineIterator = offlineSince.entrySet().iterator();
+        while (offlineIterator.hasNext()) {
+            Map.Entry<UUID, Long> entry = offlineIterator.next();
+            Participant participant = participants.get(entry.getKey());
+            if (participant == null || participant.online()) {
+                offlineIterator.remove();
+                continue;
+            }
+            if (participant.alive() && now - entry.getValue() >= offlineLimit) {
+                participant.setAlive(false);
+                broadcast("&7" + participant.name() + " 掉线太久，已被淘汰。");
+                eliminatedOffline = true;
+                offlineIterator.remove();
+            }
+        }
+        if (eliminatedOffline) {
+            updateSidebar();
+            checkWin();
+            if (phase != Phase.RUNNING) {
+                return;
+            }
+        }
+
+        swapSecondsLeft--;
+        if (warnAt(swapSecondsLeft)) {
+            for (Player player : onlinePlayers()) {
+                Msg.actionBar(player, "&e交换倒计时 &c&l" + swapSecondsLeft + "s");
+                player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 1f,
+                        1.5f - swapSecondsLeft * 0.05f);
+            }
+        }
+        if (swapSecondsLeft <= 0) {
+            swapSecondsLeft = Math.max(5, plugin.getConfig().getInt("swap.interval-seconds", 30));
+            swap();
+            updateSidebar();
+        }
+
+        mobSecondsLeft--;
+        if (mobSecondsLeft <= 0) {
+            mobSecondsLeft = Math.max(5, plugin.getConfig().getInt("mobs.interval-seconds", 30));
+            spawnMobs();
+        }
+        updateSidebar();
+    }
+
+    private boolean warnAt(int seconds) {
+        for (Integer value : plugin.getConfig().getIntegerList("swap.warnings")) {
+            if (value != null && value == seconds) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // ---------- 交换 ----------
+
+    private void swap() {
+        if (phase != Phase.RUNNING) {
+            return;
+        }
+        List<Participant> aliveOnline = new ArrayList<>();
+        for (Participant participant : participants.values()) {
+            Player player = Bukkit.getPlayer(participant.uuid());
+            if (participant.alive() && player != null && player.isOnline()) {
+                aliveOnline.add(participant);
+            }
+        }
+        if (aliveOnline.size() < 2) {
+            return;
+        }
+        if (mode == RoomMode.SOLO) {
+            swapSolo(aliveOnline);
+        } else {
+            swapTeams(aliveOnline);
+        }
+        for (Participant participant : aliveOnline) {
+            Player player = Bukkit.getPlayer(participant.uuid());
+            if (player != null) {
+                player.setFallDistance(0f);
+                player.setVelocity(new org.bukkit.util.Vector(0, 0, 0));
+                player.playSound(player.getLocation(), Sound.ENTITY_ENDERMAN_TELEPORT, 1f, 1f);
+                Chat.title(player, "&d&l交换！", "&7你已经来到了别人的位置");
+            }
+        }
+    }
+
+    private void swapSolo(List<Participant> aliveOnline) {
+        Map<UUID, Snapshot> snapshots = new HashMap<>();
+        for (Participant participant : aliveOnline) {
+            Player player = Bukkit.getPlayer(participant.uuid());
+            if (player != null) {
+                snapshots.put(participant.uuid(),
+                        new Snapshot(player.getLocation().clone(), participant.island()));
+            }
+        }
+        List<Participant> order = new ArrayList<>(aliveOnline);
+        Collections.shuffle(order, random);
+        int n = order.size();
+        for (int i = 0; i < n; i++) {
+            Participant source = order.get(i);
+            Participant target = order.get((i + 1) % n);
+            Snapshot snapshot = snapshots.get(target.uuid());
+            if (snapshot == null) {
+                continue;
+            }
+            Player player = Bukkit.getPlayer(source.uuid());
+            if (player == null) {
+                continue;
+            }
+            player.teleport(snapshot.location());
+            source.setIsland(snapshot.island());
+        }
+    }
+
+    private void swapTeams(List<Participant> aliveOnline) {
+        Map<UUID, Snapshot> snapshots = new HashMap<>();
+        Map<Integer, List<Participant>> byTeam = new LinkedHashMap<>();
+        for (Participant participant : aliveOnline) {
+            Player player = Bukkit.getPlayer(participant.uuid());
+            if (player != null) {
+                snapshots.put(participant.uuid(),
+                        new Snapshot(player.getLocation().clone(), participant.island()));
+                byTeam.computeIfAbsent(participant.teamId(), k -> new ArrayList<>()).add(participant);
+            }
+        }
+        List<Integer> teams = new ArrayList<>(byTeam.keySet());
+        if (teams.size() < 2) {
+            return;
+        }
+        Collections.shuffle(teams, random);
+        for (int i = 0; i < teams.size(); i++) {
+            int sourceTeam = teams.get(i);
+            int targetTeam = teams.get((i + 1) % teams.size());
+            List<Participant> sourceMembers = new ArrayList<>(byTeam.get(sourceTeam));
+            List<Participant> targetMembers = new ArrayList<>(byTeam.get(targetTeam));
+            sourceMembers.sort(Comparator.comparing(Participant::name));
+            targetMembers.sort(Comparator.comparing(Participant::name));
+            Island targetIsland = null;
+            if (!targetMembers.isEmpty()) {
+                Snapshot first = snapshots.get(targetMembers.get(0).uuid());
+                targetIsland = first == null ? null : first.island();
+            }
+            for (int j = 0; j < sourceMembers.size(); j++) {
+                Participant source = sourceMembers.get(j);
+                Player player = Bukkit.getPlayer(source.uuid());
+                if (player == null) {
+                    continue;
+                }
+                if (j < targetMembers.size()) {
+                    Snapshot snapshot = snapshots.get(targetMembers.get(j).uuid());
+                    if (snapshot != null) {
+                        player.teleport(snapshot.location());
+                        source.setIsland(snapshot.island());
+                    }
+                } else if (targetIsland != null) {
+                    Location spawn = targetIsland.spawn();
+                    player.teleport(spawn.clone().add(random.nextDouble() * 4 - 2, 0, random.nextDouble() * 4 - 2));
+                    source.setIsland(targetIsland);
+                }
+            }
+        }
+    }
+
+    // ---------- 定制刷怪 ----------
+
+    private void spawnMobs() {
+        if (phase != Phase.RUNNING) {
+            return;
+        }
+        int min = Math.max(0, plugin.getConfig().getInt("mobs.min-per-island", 1));
+        int max = Math.max(min, plugin.getConfig().getInt("mobs.max-per-island", 2));
+        int cap = Math.max(1, plugin.getConfig().getInt("mobs.max-per-island-alive", 16));
+        int tier = (int) Math.min(4, secondsElapsed / 180);
+        for (Island island : islands) {
+            int nearby = countMonsters(island);
+            if (nearby >= cap) {
+                continue;
+            }
+            int count = min + (max > min ? random.nextInt(max - min + 1) : 0);
+            for (int i = 0; i < count; i++) {
+                Location location = randomSurface(island);
+                if (location == null) {
+                    continue;
+                }
+                List<EntityType> types = island.theme().hostiles();
+                EntityType type = types.get(random.nextInt(types.size()));
+                Entity entity = island.world().spawnEntity(location, type);
+                entity.setPersistent(true);
+                spawnedEntities.add(entity.getUniqueId());
+                if (entity instanceof PiglinAbstract piglin) {
+                    piglin.setImmuneToZombification(true);
+                    piglin.setConversionTime(-1);
+                }
+                if (entity instanceof LivingEntity living) {
+                    equip(living, tier);
+                }
+            }
+        }
+    }
+
+    private int countMonsters(Island island) {
+        Location center = new Location(island.world(), island.centerX() + 0.5,
+                island.surfaceY(), island.centerZ() + 0.5);
+        int count = 0;
+        for (Entity entity : island.world().getNearbyEntities(center, island.wallRadius(),
+                plugin.getConfig().getInt("map.depth", 48) + 260, island.wallRadius())) {
+            if (entity instanceof Monster) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    private void equip(LivingEntity living, int tier) {
+        EntityEquipment equipment = living.getEquipment();
+        if (equipment == null) {
+            return;
+        }
+        Material[] helmets = {Material.LEATHER_HELMET, Material.CHAINMAIL_HELMET,
+                Material.IRON_HELMET, Material.DIAMOND_HELMET, Material.NETHERITE_HELMET};
+        int maxIndex = Math.min(tier, helmets.length - 1);
+        equipment.setHelmet(enchanted(helmets[random.nextInt(maxIndex + 1)], tier));
+        equipment.setHelmetDropChance(0f);
+        if (random.nextDouble() < 0.6) {
+            Material[] chests = {Material.LEATHER_CHESTPLATE, Material.CHAINMAIL_CHESTPLATE,
+                    Material.IRON_CHESTPLATE, Material.DIAMOND_CHESTPLATE, Material.NETHERITE_CHESTPLATE};
+            equipment.setChestplate(enchanted(chests[random.nextInt(maxIndex + 1)], tier));
+            equipment.setChestplateDropChance(0f);
+        }
+        if (random.nextDouble() < 0.5) {
+            Material[] legs = {Material.LEATHER_LEGGINGS, Material.CHAINMAIL_LEGGINGS,
+                    Material.IRON_LEGGINGS, Material.DIAMOND_LEGGINGS, Material.NETHERITE_LEGGINGS};
+            equipment.setLeggings(enchanted(legs[random.nextInt(maxIndex + 1)], tier));
+            equipment.setLeggingsDropChance(0f);
+        }
+        if (random.nextDouble() < 0.5) {
+            Material[] boots = {Material.LEATHER_BOOTS, Material.CHAINMAIL_BOOTS,
+                    Material.IRON_BOOTS, Material.DIAMOND_BOOTS, Material.NETHERITE_BOOTS};
+            equipment.setBoots(enchanted(boots[random.nextInt(maxIndex + 1)], tier));
+            equipment.setBootsDropChance(0f);
+        }
+        if (random.nextDouble() < 0.7) {
+            Material[] weapons = {Material.WOODEN_SWORD, Material.STONE_SWORD, Material.IRON_SWORD,
+                    Material.DIAMOND_SWORD, Material.NETHERITE_SWORD};
+            equipment.setItemInMainHand(enchanted(weapons[random.nextInt(maxIndex + 1)], tier));
+            equipment.setItemInMainHandDropChance(0f);
+        }
+    }
+
+    private ItemStack enchanted(Material material, int tier) {
+        ItemStack item = new ItemStack(material);
+        int level = 1 + Math.min(2, tier);
+        if (material.name().endsWith("_SWORD")) {
+            item.addUnsafeEnchantment(Enchantment.SHARPNESS, level);
+        } else {
+            item.addUnsafeEnchantment(Enchantment.PROTECTION, level);
+        }
+        return item;
+    }
+
+    // ---------- 死亡 / 胜负 ----------
+
+    public void handleDeath(Player player, Player killer, org.bukkit.event.entity.PlayerDeathEvent event) {
+        if (phase != Phase.RUNNING) {
+            return;
+        }
+        Participant participant = participants.get(player.getUniqueId());
+        if (participant == null || !participant.alive()) {
+            return;
+        }
+        event.setKeepInventory(true);
+        event.setDroppedExp(0);
+        event.getDrops().clear();
+        event.setDeathMessage(null);
+        participant.setAlive(false);
+        participant.addDeath();
+        participant.setLastLocation(player.getLocation());
+        if (killer != null) {
+            Participant killerParticipant = participants.get(killer.getUniqueId());
+            if (killerParticipant != null && killerParticipant.alive()) {
+                killerParticipant.addKill();
+                plugin.stats().addKill(killerParticipant.uuid(), killerParticipant.name());
+                broadcast("&e" + killer.getName() + " &7淘汰了 &f" + player.getName());
+            }
+        } else {
+            broadcast("&7" + player.getName() + " 阵亡了");
+        }
+        updateSidebar();
+        Bukkit.getScheduler().runTaskLater(plugin, this::checkWin, 1L);
+    }
+
+    public void handleRespawn(Player player) {
+        Participant participant = participants.get(player.getUniqueId());
+        if (participant == null) {
+            return;
+        }
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (!player.isOnline() || phase == Phase.ENDED) {
+                return;
+            }
+            if (participant.alive()) {
+                player.setGameMode(GameMode.SURVIVAL);
+            } else if (phase == Phase.RUNNING) {
+                player.setGameMode(GameMode.SPECTATOR);
+                Location point = spectatorPoint();
+                if (point != null) {
+                    player.teleport(point);
+                }
+            }
+        }, 2L);
+    }
+
+    private void checkWin() {
+        if (phase != Phase.RUNNING) {
+            return;
+        }
+        if (mode == RoomMode.SOLO) {
+            long alive = participants.values().stream().filter(Participant::alive).count();
+            if (alive <= 1) {
+                endGame();
+            }
+        } else {
+            Set<Integer> aliveTeams = new LinkedHashSet<>();
+            for (Participant participant : participants.values()) {
+                if (participant.alive()) {
+                    aliveTeams.add(participant.teamId());
+                }
+            }
+            if (aliveTeams.size() <= 1) {
+                endGame();
+            }
+        }
+    }
+
+    private void endGame() {
+        if (ending) {
+            return;
+        }
+        phase = Phase.ENDED;
+        List<Participant> winners = new ArrayList<>();
+        if (mode == RoomMode.SOLO) {
+            for (Participant participant : participants.values()) {
+                if (participant.alive()) {
+                    winners.add(participant);
+                }
+            }
+        } else {
+            Set<Integer> aliveTeams = new LinkedHashSet<>();
+            for (Participant participant : participants.values()) {
+                if (participant.alive()) {
+                    aliveTeams.add(participant.teamId());
+                }
+            }
+            if (aliveTeams.size() == 1) {
+                int teamId = aliveTeams.iterator().next();
+                for (Participant participant : participants.values()) {
+                    if (participant.teamId() == teamId && participant.alive()) {
+                        winners.add(participant);
+                    }
+                }
+            }
+        }
+        String winnerNames = winners.stream().map(Participant::name).reduce((a, b) -> a + "、" + b).orElse("");
+        if (winners.isEmpty()) {
+            broadcast("&6&l游戏结束！&r 双方同归于尽，平局。");
+        } else if (mode == RoomMode.TEAM) {
+            TeamColor color = TeamColor.forIndex(winners.get(0).teamId());
+            broadcast("&6&l游戏结束！&r 获胜队伍：" + color.colored() + " &f(" + winnerNames + ")");
+        } else {
+            broadcast("&6&l游戏结束！&r 最后的幸存者：&e" + winnerNames);
+        }
+        for (Participant participant : participants.values()) {
+            plugin.stats().addGame(participant.uuid(), participant.name());
+            if (winners.contains(participant)) {
+                plugin.stats().addWin(participant.uuid(), participant.name());
+            }
+            Player player = Bukkit.getPlayer(participant.uuid());
+            if (player != null) {
+                Chat.title(player, winners.contains(participant) ? "&6&l胜利！" : "&7游戏结束",
+                        winners.isEmpty() ? "&e平局" : "&e" + winnerNames);
+                player.playSound(player.getLocation(), winners.contains(participant)
+                        ? Sound.UI_TOAST_CHALLENGE_COMPLETE : Sound.ENTITY_WITHER_DEATH, 1f, 1f);
+            }
+        }
+        plugin.stats().save();
+        cleanup();
+        plugin.rooms().removeRoom(this);
+    }
+
+    private void abort(String reason) {
+        if (ending) {
+            return;
+        }
+        broadcast(reason);
+        cleanup();
+        plugin.rooms().removeRoom(this);
+    }
+
+    public void forceStop(String reason) {
+        abort(reason);
+    }
+
+    // ---------- 结算清理 ----------
+
+    private void cleanup() {
+        if (ending) {
+            return;
+        }
+        ending = true;
+        countdown.cancel();
+        if (tickTask != null) {
+            tickTask.cancel();
+            tickTask = null;
+        }
+        if (editor != null) {
+            editor.cancel();
+            editor = null;
+        }
+        plugin.sidebar().hide(key());
+        removeSpawnedEntities();
+        offlineSince.clear();
+        for (Player player : onlinePlayers()) {
+            player.closeInventory();
+            restore(player);
+            HubAPI.clearGame(player.getUniqueId());
+            HubAPI.teleportToLobby(player);
+        }
+        updateArena();
+        HubAPI.removeArena(GAME_NAME, id);
+    }
+
+    private void removeSpawnedEntities() {
+        for (UUID uuid : spawnedEntities) {
+            Entity entity = Bukkit.getEntity(uuid);
+            if (entity != null) {
+                entity.remove();
+            }
+        }
+        spawnedEntities.clear();
+        for (Island island : islands) {
+            Location center = new Location(island.world(), island.centerX() + 0.5,
+                    island.surfaceY(), island.centerZ() + 0.5);
+            for (Entity entity : island.world().getNearbyEntities(center, island.wallRadius(),
+                    plugin.getConfig().getInt("map.depth", 48) + 260, island.wallRadius())) {
+                if (entity instanceof Player) {
+                    continue;
+                }
+                if (entity instanceof Monster || entity instanceof org.bukkit.entity.Item
+                        || entity instanceof org.bukkit.entity.Projectile) {
+                    entity.remove();
+                }
+            }
+        }
+    }
+
+    /** 插件关闭时调用：不传送玩家，只还原状态。 */
+    public void shutdown() {
+        if (ending) {
+            return;
+        }
+        ending = true;
+        countdown.cancel();
+        if (tickTask != null) {
+            tickTask.cancel();
+            tickTask = null;
+        }
+        if (editor != null) {
+            editor.cancel();
+            editor = null;
+        }
+        plugin.sidebar().hide(key());
+        for (Player player : onlinePlayers()) {
+            restore(player);
+            HubAPI.clearGame(player.getUniqueId());
+        }
+    }
+
+    private void destroy() {
+        cleanup();
+        plugin.rooms().removeRoom(this);
+    }
+
+    public void restoreAll() {
+        for (Player player : onlinePlayers()) {
+            restore(player);
+        }
+    }
+
+    private void captureGameInventory(Participant participant, Player player) {
+        ItemStack[] contents = player.getInventory().getContents();
+        ItemStack[] copy = new ItemStack[contents.length];
+        for (int i = 0; i < contents.length; i++) {
+            copy[i] = contents[i] == null ? null : contents[i].clone();
+        }
+        ItemStack[] armor = player.getInventory().getArmorContents();
+        ItemStack[] armorCopy = new ItemStack[armor.length];
+        for (int i = 0; i < armor.length; i++) {
+            armorCopy[i] = armor[i] == null ? null : armor[i].clone();
+        }
+        participant.setGameInventory(copy);
+        participant.setGameArmor(armorCopy);
+        participant.setGameOffhand(player.getInventory().getItemInOffHand().clone());
+    }
+
+    private void restoreGameInventory(Participant participant, Player player) {
+        if (participant.gameInventory() == null) {
+            return;
+        }
+        player.getInventory().setContents(participant.gameInventory());
+        player.getInventory().setArmorContents(participant.gameArmor());
+        player.getInventory().setItemInOffHand(participant.gameOffhand());
+        player.updateInventory();
+    }
+
+    private void saveState(Player player) {
+        UUID uuid = player.getUniqueId();
+        if (saved.containsKey(uuid)) {
+            return;
+        }
+        ItemStack[] contents = player.getInventory().getContents();
+        ItemStack[] copy = new ItemStack[contents.length];
+        for (int i = 0; i < contents.length; i++) {
+            copy[i] = contents[i] == null ? null : contents[i].clone();
+        }
+        ItemStack[] armor = player.getInventory().getArmorContents();
+        ItemStack[] armorCopy = new ItemStack[armor.length];
+        for (int i = 0; i < armor.length; i++) {
+            armorCopy[i] = armor[i] == null ? null : armor[i].clone();
+        }
+        saved.put(uuid, new SavedState(copy, armorCopy,
+                player.getInventory().getItemInOffHand().clone(),
+                player.getGameMode(), player.getScoreboard(),
+                player.getLevel(), player.getExp()));
+    }
+
+    private void restore(Player player) {
+        UUID uuid = player.getUniqueId();
+        SavedState state = saved.remove(uuid);
+        if (state != null) {
+            player.getInventory().setContents(state.inventory());
+            player.getInventory().setArmorContents(state.armor());
+            player.getInventory().setItemInOffHand(state.offhand());
+            player.setGameMode(state.mode());
+            player.setLevel(state.level());
+            player.setExp(state.exp());
+            player.setScoreboard(state.board());
+        }
+        player.setHealth(player.getMaxHealth());
+        player.setFoodLevel(20);
+        player.setSaturation(5f);
+        player.setFireTicks(0);
+        player.setFallDistance(0f);
+        player.setAllowFlight(false);
+        player.setFlying(false);
+        player.setCanPickupItems(true);
+        for (PotionEffect effect : new ArrayList<>(player.getActivePotionEffects())) {
+            player.removePotionEffect(effect.getType());
+        }
+        player.updateInventory();
+    }
+
+    // ---------- 侧边栏 / 主城状态 ----------
+
+    private String key() {
+        return "deathswap:" + id;
+    }
+
+    private void updateSidebar() {
+        List<UUID> viewers = new ArrayList<>();
+        for (Player player : onlinePlayers()) {
+            viewers.add(player.getUniqueId());
+        }
+        List<LiveSidebar.Line> lines = new ArrayList<>();
+        int score = 100;
+        if (phase == Phase.WAITING) {
+            lines.add(new LiveSidebar.Line("&e等待开局", score--));
+            lines.add(new LiveSidebar.Line("&f玩家 &e" + participants.size(), score--));
+            if (mode == RoomMode.TEAM) {
+                for (int i = 0; i < teamCount; i++) {
+                    TeamColor color = TeamColor.forIndex(i);
+                    lines.add(new LiveSidebar.Line(color.colored() + " &f" + teamSize(i), score--));
+                }
+            }
+        } else {
+            lines.add(new LiveSidebar.Line("&e下次交换 &f" + Math.max(0, swapSecondsLeft) + "s", score--));
+            lines.add(new LiveSidebar.Line("&e存活 &f" + aliveParticipants().size(), score--));
+            if (mode == RoomMode.TEAM) {
+                for (int i = 0; i < teamCount; i++) {
+                    TeamColor color = TeamColor.forIndex(i);
+                    long alive = teamMembers(i).stream().filter(Participant::alive).count();
+                    lines.add(new LiveSidebar.Line(color.colored() + " &f" + alive + "/" + teamSize(i), score--));
+                }
+            } else {
+                List<Participant> sorted = new ArrayList<>(participants.values());
+                sorted.sort(Comparator.comparing(Participant::name));
+                for (Participant participant : sorted) {
+                    lines.add(new LiveSidebar.Line(
+                            (participant.alive() ? "&a✔ &f" : "&7✖ &8") + participant.name(), score--));
+                }
+            }
+        }
+        plugin.sidebar().update(key(), "&6&l死亡交换", viewers, lines);
+    }
+
+    private void updateArena() {
+        GameState state = phase == Phase.RUNNING ? GameState.PLAYING : GameState.WAITING;
+        HubAPI.setArena(GAME_NAME, id, state, participants.size(),
+                phase == Phase.RUNNING ? "第 " + (secondsElapsed / 60 + 1) + " 分钟" : null);
+    }
+
+    // ---------- WaitCountdown.Host ----------
+
+    @Override
+    public java.util.Collection<UUID> waitingPlayers() {
+        List<UUID> out = new ArrayList<>();
+        for (Participant participant : participants.values()) {
+            Player player = Bukkit.getPlayer(participant.uuid());
+            if (player != null && player.isOnline()) {
+                out.add(participant.uuid());
+            }
+        }
+        return out;
+    }
+
+    @Override
+    public int minPlayers() {
+        return Math.max(2, plugin.getConfig().getInt("room.min-players", 2));
+    }
+
+    @Override
+    public int maxPlayers() {
+        return maxPlayers;
+    }
+
+    @Override
+    public boolean hasOpQueued() {
+        for (Player player : onlinePlayers()) {
+            if (player.isOp()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @Override
+    public void onTick(long secondsLeft) {
+        for (Player player : onlinePlayers()) {
+            Msg.actionBar(player, "&e" + secondsLeft + " 秒后自动开始 &7（全员准备可提前）");
+        }
+    }
+
+    @Override
+    public void onMessage(String message) {
+        for (Player player : onlinePlayers()) {
+            Msg.actionBar(player, message);
+        }
+    }
+
+    @Override
+    public void onStart() {
+        if (!canStart()) {
+            broadcast("&c人数或队伍不足，无法自动开局。请调整队伍后重新准备，或由房主手动开始。");
+            return;
+        }
+        actuallyStart();
+    }
+}
