@@ -204,7 +204,7 @@ public final class GameListener implements Listener {
         event.setCancelled(false);
     }
 
-    /** 同理，对局中允许正常放置方块。 */
+    /** 同理，对局中允许正常放置方块；同时限制最高建筑高度。 */
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onPlaceAllow(org.bukkit.event.block.BlockPlaceEvent event) {
         Room room = plugin.rooms().roomOf(event.getPlayer());
@@ -212,6 +212,13 @@ public final class GameListener implements Listener {
             return;
         }
         if (event.getBlock().getWorld() != plugin.gameWorld()) {
+            return;
+        }
+        int maxBuildY = plugin.getConfig().getInt("map.max-build-y",
+                plugin.getConfig().getInt("map.surface-y", 96) + 80);
+        if (event.getBlockPlaced().getY() > maxBuildY) {
+            event.setCancelled(true);
+            Msg.actionBar(event.getPlayer(), "&c最高建筑高度为 Y=" + maxBuildY);
             return;
         }
         event.setCancelled(false);

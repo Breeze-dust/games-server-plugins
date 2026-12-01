@@ -87,7 +87,7 @@
 - `world`：游戏世界名（默认 `world_ds`）
 - `room.min-players` / `max-players` / `max-rooms` / `region-spacing` / `start-countdown-seconds`
 - `swap.interval-seconds`（默认 30）、`swap.warnings`（默认 `[5,3,2,1]`）
-- `map.island-radius`（20）、`ring-radius`（160）、`surface-y`（96）、`depth`（48）、`barrier-top-y`（320）、`void-y`（20）
+- `map.island-radius`（20）、`ring-radius`（160）、`surface-y`（96）、`depth`（48）、`barrier-top-y`（320）、`void-y`（20）、`max-build-y`（176，最高建筑高度）
 - `map.mob-spawner-count`、`map.blocks-per-tick`（生成速度，默认 12000）
 - `mobs.interval-seconds`、`mobs.min/max-per-island`、`mobs.max-per-island-alive`
 
