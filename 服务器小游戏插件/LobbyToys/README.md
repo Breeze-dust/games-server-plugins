@@ -27,6 +27,7 @@
   `head-sit.height`（默认 `0.7`）是座位离被坐玩家**头顶**再往上的高度，低于 0.5 会重新挡住对方右键交互。
   被坐的人或坐着的人进入**天坑 / 云中漫步 / 其他小游戏场地**、或离开 `worlds` 里的世界时自动下来；
   `keep-games`（默认 `骗子酒馆`）里的游戏不自动下来。坐上/下来都没有音效提醒。
+  同一串骑乘里的玩家之间取消了碰撞推挤（`EntityCollideWithEntityEvent`），座位调低时碰撞箱叠在一起也不会互相挤开。
   实现：`HeadSitManager`（座位实体、逐刻跟随、每刻检查游戏状态）+ `HeadSitListener`（右键玩家、Shift、长按右键、下坐骑、下线/死亡/换世界）。
   配置段 `head-sit`：`enabled`、`max-distance`、`height`、`hold-millis`、`throw-power`、`throw-up`、`keep-games`、`messages`。
 - **刮刮乐（实验功能，不在菜单里）**：`/lobbytoys scratch [行 列]` 在玩家面前生成一个**固定的 item frame**，

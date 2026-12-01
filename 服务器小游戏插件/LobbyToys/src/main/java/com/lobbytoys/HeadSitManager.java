@@ -366,6 +366,22 @@ public final class HeadSitManager {
         }
     }
 
+    /** 两名玩家是否在同一串头顶骑乘里（座位高度调低时防止碰撞箱互相推挤）。 */
+    public boolean inSameStack(Player a, Player b) {
+        return chainContains(a, b) || chainContains(b, a);
+    }
+
+    private boolean chainContains(Player base, Player other) {
+        Player current = base;
+        for (int depth = 0; depth < 32 && current != null; depth++) {
+            if (current.equals(other)) {
+                return true;
+            }
+            current = mountOf(current);
+        }
+        return false;
+    }
+
     /** 被外部从座位上弄下来（Shift 原生下车、座位被删）时清理。 */
     public void handleDismount(Player rider, Entity dismounted) {
         Seat seat = seatsByRider.get(rider.getUniqueId());

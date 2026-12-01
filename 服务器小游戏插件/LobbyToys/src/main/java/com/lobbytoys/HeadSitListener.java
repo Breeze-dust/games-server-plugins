@@ -1,5 +1,7 @@
 package com.lobbytoys;
 
+import io.papermc.paper.event.entity.EntityCollideWithEntityEvent;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -13,6 +15,8 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerToggleSneakEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
+
+import java.util.List;
 
 /**
  * 头顶骑乘的交互：
@@ -88,6 +92,21 @@ public final class HeadSitListener implements Listener {
         }
         if (headSit.mountOf(player) != null) {
             headSit.dropSelf(player);
+        }
+    }
+
+    /** 同一串头顶骑乘里的人不许互相推挤（座位调低时碰撞箱会叠在一起）。 */
+    @EventHandler
+    public void onCollide(EntityCollideWithEntityEvent event) {
+        List<Entity> entities = event.getEntities();
+        if (entities.size() != 2) {
+            return;
+        }
+        if (!(entities.get(0) instanceof Player a) || !(entities.get(1) instanceof Player b)) {
+            return;
+        }
+        if (headSit.inSameStack(a, b)) {
+            event.setCancelled(true);
         }
     }
 
