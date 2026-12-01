@@ -30,6 +30,8 @@ map:
   ring-radius: 160
   # 岛面高度
   surface-y: 96
+  # 等待区平台高度（玩家加入房间后先在这里等开局；默认岛面 + 50）
+  waiting-y: 150
   # 岛体厚度
   depth: 48
   # 屏障墙顶部高度（底部自动取岛底再往下 12 格）
@@ -42,6 +44,8 @@ map:
   blocks-per-tick: 12000
 
 mobs:
+  # 第几次交换之后才开始刷怪（默认 5；设 0 = 开局就刷）
+  start-after-swaps: 5
   # 自定义刷怪间隔（秒）
   interval-seconds: 30
   # 每座岛每次最少/最多刷几只

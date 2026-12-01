@@ -447,7 +447,7 @@ public final class IslandGenerator {
 
         // 树
         int trees = switch (theme) {
-            case DESERT, BADLANDS -> 1 + rnd.nextInt(2);
+            case DESERT, BADLANDS -> 0; // 用横躺的枯木代替树
             case DRIPSTONE -> 2 + rnd.nextInt(3);
             default -> 6 + rnd.nextInt(5);
         };
@@ -462,6 +462,25 @@ public final class IslandGenerator {
                 continue;
             }
             tree(edits, cx + dx, h + 1, cz + dz, theme, rnd);
+        }
+
+        // 保证每座岛都有木头：沙漠/恶地是横躺的枯木，其他主题也补几段倒木
+        int fallen = switch (theme) {
+            case DESERT, BADLANDS -> 5 + rnd.nextInt(2);
+            case DRIPSTONE, MUSHROOM, END -> 4 + rnd.nextInt(2);
+            default -> 2;
+        };
+        for (int f = 0; f < fallen; f++) {
+            int dx = rnd.nextInt(r * 2 - 10) - (r - 5);
+            int dz = rnd.nextInt(r * 2 - 10) - (r - 5);
+            if (dx * dx + dz * dz > (r - 6) * (r - 6) || inPond(ponds, cx + dx, cz + dz)) {
+                continue;
+            }
+            int h = heights[dx + off][dz + off];
+            if (h < 0) {
+                continue;
+            }
+            fallenLog(edits, cx + dx, h + 1, cz + dz, theme, rnd);
         }
 
         // 仙人掌
@@ -726,6 +745,31 @@ public final class IslandGenerator {
     }
 
     // ---------- 树/蘑菇 ----------
+
+    /** 横躺的枯木/倒木：保证每座岛开局都有木头资源。 */
+    private void fallenLog(List<Edit> edits, int x, int y, int z, IslandTheme theme, Random rnd) {
+        Material log = switch (theme) {
+            case NETHER -> rnd.nextBoolean() ? Material.CRIMSON_STEM : Material.WARPED_STEM;
+            case SNOWY -> Material.SPRUCE_LOG;
+            case JUNGLE -> Material.JUNGLE_LOG;
+            case CHERRY -> Material.CHERRY_LOG;
+            default -> Material.OAK_LOG;
+        };
+        boolean alongX = rnd.nextBoolean();
+        int length = 3 + rnd.nextInt(3);
+        BlockData horizontal = log.createBlockData();
+        if (horizontal instanceof org.bukkit.block.data.Orientable orientable) {
+            orientable.setAxis(alongX ? org.bukkit.Axis.X : org.bukkit.Axis.Z);
+        }
+        for (int i = 0; i < length; i++) {
+            int px = alongX ? x + i : x;
+            int pz = alongX ? z : z + i;
+            edits.add(new Edit(px, y, pz, horizontal));
+        }
+        // 一端留一截竖着的枯木桩
+        edits.add(new Edit(x, y, z, log));
+        edits.add(new Edit(x, y + 1, z, log));
+    }
 
     private void tree(List<Edit> edits, int x, int y, int z, IslandTheme theme, Random rnd) {
         switch (theme) {

@@ -55,7 +55,6 @@ public final class GameListener implements Listener {
             if (spectator != null) {
                 event.setRespawnLocation(spectator);
             }
-            player.setGameMode(org.bukkit.GameMode.SPECTATOR);
         } else if (participant != null && participant.alive() && participant.island() != null) {
             event.setRespawnLocation(participant.island().spawn());
         }
@@ -72,7 +71,7 @@ public final class GameListener implements Listener {
         plugin.rooms().onLogin(event.getPlayer());
     }
 
-    /** 掉进虚空：不受伤害，直接传回本岛出生点。 */
+    /** 掉进虚空：不受伤害，传回本岛出生点；等待阶段传回等待区。 */
     @EventHandler(ignoreCancelled = true)
     public void onMove(PlayerMoveEvent event) {
         Location to = event.getTo();
@@ -81,7 +80,7 @@ public final class GameListener implements Listener {
         }
         Player player = event.getPlayer();
         Room room = plugin.rooms().roomOf(player);
-        if (room == null || room.phase() != Room.Phase.RUNNING) {
+        if (room == null) {
             return;
         }
         if (plugin.gameWorld() == null || to.getWorld() != plugin.gameWorld()) {
@@ -89,6 +88,20 @@ public final class GameListener implements Listener {
         }
         int voidY = plugin.getConfig().getInt("map.void-y", 20);
         if (to.getY() >= voidY) {
+            return;
+        }
+        if (room.phase() == Room.Phase.WAITING || room.phase() == Room.Phase.PREPARING
+                || room.phase() == Room.Phase.STARTING) {
+            Location wait = room.waitingSpawn();
+            if (wait != null) {
+                player.teleport(wait);
+                player.setFallDistance(0f);
+                player.setVelocity(new org.bukkit.util.Vector(0, 0, 0));
+                Msg.actionBar(player, "&e你掉下去了，已把你送回等待区。");
+            }
+            return;
+        }
+        if (room.phase() != Room.Phase.RUNNING) {
             return;
         }
         Participant participant = room.participant(player);
@@ -144,16 +157,51 @@ public final class GameListener implements Listener {
         }
     }
 
-    /** 主世界里刷出的猪人一律免疫僵尸化（包括刷怪笼/自然生成/插件刷怪）。 */
-    @EventHandler
-    public void onSpawn(EntitySpawnEvent event) {
-        if (!(event.getEntity() instanceof PiglinAbstract piglin)) {
+    /**
+     * GuessTheBuild 的全局保护会取消所有非 OP 的方块破坏（主城防拆）。
+     * 本游戏对局中的玩家在自己场地里需要正常挖掘，这里在 HIGHEST 重新放行；
+     * 屏障除外（上面的 onBreak 会继续拦）。
+     */
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onBreakAllow(BlockBreakEvent event) {
+        if (event.getBlock().getType() == Material.BARRIER) {
             return;
         }
+        Room room = plugin.rooms().roomOf(event.getPlayer());
+        if (room == null || room.phase() != Room.Phase.RUNNING) {
+            return;
+        }
+        if (event.getBlock().getWorld() != plugin.gameWorld()) {
+            return;
+        }
+        event.setCancelled(false);
+    }
+
+    /** 同理，对局中允许正常放置方块。 */
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onPlaceAllow(org.bukkit.event.block.BlockPlaceEvent event) {
+        Room room = plugin.rooms().roomOf(event.getPlayer());
+        if (room == null || room.phase() != Room.Phase.RUNNING) {
+            return;
+        }
+        if (event.getBlock().getWorld() != plugin.gameWorld()) {
+            return;
+        }
+        event.setCancelled(false);
+    }
+
+    /** 主世界里刷出的猪人/疣猪兽一律免疫僵尸化（含刷怪笼/自然生成/插件刷怪）。 */
+    @EventHandler
+    public void onSpawn(EntitySpawnEvent event) {
         if (event.getEntity().getWorld() != plugin.gameWorld()) {
             return;
         }
-        piglin.setImmuneToZombification(true);
-        piglin.setConversionTime(-1);
+        if (event.getEntity() instanceof PiglinAbstract piglin) {
+            piglin.setImmuneToZombification(true);
+            piglin.setConversionTime(-1);
+        } else if (event.getEntity() instanceof org.bukkit.entity.Hoglin hoglin) {
+            hoglin.setImmuneToZombification(true);
+            hoglin.setConversionTime(-1);
+        }
     }
 }

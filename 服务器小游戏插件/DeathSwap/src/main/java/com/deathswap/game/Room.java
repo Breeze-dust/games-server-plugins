@@ -103,7 +103,10 @@ public final class Room implements WaitCountdown.Host {
     private int mobSecondsLeft;
     private int secondsElapsed;
     private int emptySeconds;
+    private int swapsDone;
     private long startMillis;
+    private Location waitingSpawn;
+    private boolean waitingBuilt;
 
     public Room(DeathSwapPlugin plugin, String id, RoomMode mode, int teamCount,
                 UUID host, int maxPlayers, int regionId) {
@@ -243,6 +246,10 @@ public final class Room implements WaitCountdown.Host {
         participants.put(participant.uuid(), participant);
         saveState(player);
         prepareWaitingPlayer(player);
+        Location wait = waitingSpawn();
+        if (wait != null) {
+            player.teleport(wait);
+        }
         HubAPI.setGame(player.getUniqueId(), GAME_NAME);
         HubAPI.announceJoin(plugin.getName(), player.getName(), id);
         broadcast("&a" + player.getName() + " 加入了房间 &e" + id + " &7(" + participants.size() + "/" + maxPlayers + ")");
@@ -274,8 +281,12 @@ public final class Room implements WaitCountdown.Host {
                 player.setGameMode(GameMode.SPECTATOR);
                 player.teleport(spectatorPoint());
             }
-        } else if (phase == Phase.WAITING) {
+        } else if (phase == Phase.WAITING || phase == Phase.PREPARING || phase == Phase.STARTING) {
             prepareWaitingPlayer(player);
+            Location wait = waitingSpawn();
+            if (wait != null) {
+                player.teleport(wait);
+            }
         } else {
             player.setGameMode(GameMode.SPECTATOR);
             player.teleport(spectatorPoint());
@@ -707,6 +718,7 @@ public final class Room implements WaitCountdown.Host {
         startMillis = System.currentTimeMillis();
         secondsElapsed = 0;
         emptySeconds = 0;
+        swapsDone = 0;
         swapSecondsLeft = Math.max(5, plugin.getConfig().getInt("swap.interval-seconds", 30));
         mobSecondsLeft = Math.max(5, plugin.getConfig().getInt("mobs.interval-seconds", 30));
         teamIslands.clear();
@@ -783,6 +795,42 @@ public final class Room implements WaitCountdown.Host {
         return spectatorPoint();
     }
 
+    /** 房间的等待区：在区域中心高处的一块封闭平台。 */
+    public Location waitingSpawn() {
+        ensureWaitingArea();
+        return waitingSpawn == null ? null : waitingSpawn.clone();
+    }
+
+    private void ensureWaitingArea() {
+        if (waitingBuilt) {
+            return;
+        }
+        World world = plugin.gameWorld();
+        if (world == null) {
+            return;
+        }
+        int surface = plugin.getConfig().getInt("map.surface-y", 96);
+        int y = plugin.getConfig().getInt("map.waiting-y", surface + 50);
+        int half = 6;
+        for (int dx = -half; dx <= half; dx++) {
+            for (int dz = -half; dz <= half; dz++) {
+                world.getBlockAt(centerX + dx, y, centerZ + dz).setType(Material.SMOOTH_STONE, false);
+                world.getBlockAt(centerX + dx, y - 1, centerZ + dz).setType(Material.STONE_BRICKS, false);
+            }
+        }
+        for (int dx = -half; dx <= half; dx++) {
+            for (int dz = -half; dz <= half; dz++) {
+                if (Math.abs(dx) == half || Math.abs(dz) == half) {
+                    for (int h = 1; h <= 3; h++) {
+                        world.getBlockAt(centerX + dx, y + h, centerZ + dz).setType(Material.BARRIER, false);
+                    }
+                }
+            }
+        }
+        waitingSpawn = new Location(world, centerX + 0.5, y + 1.0, centerZ + 0.5, 0f, 0f);
+        waitingBuilt = true;
+    }
+
     // ---------- 每秒逻辑 ----------
 
     private void tick() {
@@ -841,12 +889,18 @@ public final class Room implements WaitCountdown.Host {
             updateSidebar();
         }
 
-        mobSecondsLeft--;
-        if (mobSecondsLeft <= 0) {
-            mobSecondsLeft = Math.max(5, plugin.getConfig().getInt("mobs.interval-seconds", 30));
-            spawnMobs();
+        if (swapsDone >= mobStartAfterSwaps()) {
+            mobSecondsLeft--;
+            if (mobSecondsLeft <= 0) {
+                mobSecondsLeft = Math.max(5, plugin.getConfig().getInt("mobs.interval-seconds", 30));
+                spawnMobs();
+            }
         }
         updateSidebar();
+    }
+
+    private int mobStartAfterSwaps() {
+        return Math.max(0, plugin.getConfig().getInt("mobs.start-after-swaps", 5));
     }
 
     private boolean warnAt(int seconds) {
@@ -887,6 +941,12 @@ public final class Room implements WaitCountdown.Host {
                 player.playSound(player.getLocation(), Sound.ENTITY_ENDERMAN_TELEPORT, 1f, 1f);
                 Chat.title(player, "&d&l交换！", "&7你已经来到了别人的位置");
             }
+        }
+        swapsDone++;
+        int startAfter = mobStartAfterSwaps();
+        if (startAfter > 0 && swapsDone == startAfter) {
+            broadcast("&c怪物开始刷新了，小心！");
+            mobSecondsLeft = Math.max(5, plugin.getConfig().getInt("mobs.interval-seconds", 30));
         }
     }
 
@@ -1093,6 +1153,12 @@ public final class Room implements WaitCountdown.Host {
         }
         updateSidebar();
         Bukkit.getScheduler().runTaskLater(plugin, this::checkWin, 1L);
+        // 强制结束死亡界面：否则客户端会停在“你死了”画面，人物在别人视角里也不动。
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (player.isOnline() && player.isDead()) {
+                player.spigot().respawn();
+            }
+        }, 2L);
     }
 
     public void handleRespawn(Player player) {
@@ -1113,7 +1179,7 @@ public final class Room implements WaitCountdown.Host {
                     player.teleport(point);
                 }
             }
-        }, 2L);
+        }, 1L);
     }
 
     private void checkWin() {
@@ -1405,7 +1471,16 @@ public final class Room implements WaitCountdown.Host {
                 }
             }
         }
-        plugin.sidebar().update(key(), "&6&l死亡交换", viewers, lines);
+        List<LiveSidebar.Line> colored = new ArrayList<>(lines.size());
+        for (LiveSidebar.Line line : lines) {
+            colored.add(new LiveSidebar.Line(legacy(line.text()), line.score()));
+        }
+        plugin.sidebar().update(key(), "&6&l死亡交换", viewers, colored);
+    }
+
+    /** LiveSidebar 的条目不会自动转换 & 颜色，这里转成 § 代码。 */
+    private static String legacy(String text) {
+        return Chat.toLegacy(Chat.color(text));
     }
 
     private void updateArena() {
