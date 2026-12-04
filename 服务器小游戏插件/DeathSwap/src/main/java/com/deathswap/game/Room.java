@@ -1017,10 +1017,29 @@ public final class Room implements WaitCountdown.Host {
         if (phase != Phase.RUNNING) {
             return;
         }
+        // 有人已经在主城/别的世界（例如回大厅的瞬间、重连窗口）：先按离场处理，
+        // 绝不能把主城坐标当成交换目标，否则其他人会被一起传回大厅。
+        World gameWorld = plugin.gameWorld();
+        for (Participant participant : new ArrayList<>(participants.values())) {
+            Player player = Bukkit.getPlayer(participant.uuid());
+            if (participant.alive() && participant.online() && player != null && player.isOnline()
+                    && gameWorld != null && player.getWorld() != gameWorld) {
+                participant.setAlive(false);
+                participant.addDeath();
+                noteElimination(participant.uuid());
+                broadcast("&7" + participant.name() + " 离开了对局。");
+            }
+        }
+        checkWin();
+        if (phase != Phase.RUNNING) {
+            return;
+        }
+
         List<Participant> aliveOnline = new ArrayList<>();
         for (Participant participant : participants.values()) {
             Player player = Bukkit.getPlayer(participant.uuid());
-            if (participant.alive() && player != null && player.isOnline()) {
+            if (participant.alive() && participant.online() && player != null && player.isOnline()
+                    && gameWorld != null && player.getWorld() == gameWorld) {
                 aliveOnline.add(participant);
             }
         }
@@ -1056,8 +1075,19 @@ public final class Room implements WaitCountdown.Host {
         }
     }
 
-    private void swapSolo(List<Participant> aliveOnline) {
-        Map<UUID, Snapshot> snapshots = new HashMap<>();
+    /** 只在游戏世界内传送；防止把主城坐标当成交换目标。 */
+    private void teleportWithinGame(Player player, Location location) {
+        if (player == null || location == null) {
+            return;
+        }
+        World world = plugin.gameWorld();
+        if (world == null || location.getWorld() != world) {
+            return;
+        }
+        player.teleport(location);
+    }
+
+    private void swapSolo(List<Participant> aliveOnline) {        Map<UUID, Snapshot> snapshots = new HashMap<>();
         for (Participant participant : aliveOnline) {
             Player player = Bukkit.getPlayer(participant.uuid());
             if (player != null) {
@@ -1079,7 +1109,7 @@ public final class Room implements WaitCountdown.Host {
             if (player == null) {
                 continue;
             }
-            player.teleport(snapshot.location());
+            teleportWithinGame(player, snapshot.location());
             source.setIsland(snapshot.island());
         }
     }
@@ -1121,12 +1151,13 @@ public final class Room implements WaitCountdown.Host {
                 if (j < targetMembers.size()) {
                     Snapshot snapshot = snapshots.get(targetMembers.get(j).uuid());
                     if (snapshot != null) {
-                        player.teleport(snapshot.location());
+                        teleportWithinGame(player, snapshot.location());
                         source.setIsland(snapshot.island());
                     }
                 } else if (targetIsland != null) {
                     Location spawn = targetIsland.spawn();
-                    player.teleport(spawn.clone().add(random.nextDouble() * 4 - 2, 0, random.nextDouble() * 4 - 2));
+                    teleportWithinGame(player, spawn.clone().add(
+                            random.nextDouble() * 4 - 2, 0, random.nextDouble() * 4 - 2));
                     source.setIsland(targetIsland);
                 }
             }

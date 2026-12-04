@@ -107,6 +107,8 @@
   `world_ds` 会慢慢变大，维护时可在无房间时删掉 `world_ds` 世界文件夹让 GameWorlds 重建。
 - 屏障方块不可破坏；但玩家仍可能用烟花/珍珠等越过？珍珠撞屏障会停住，屏障一直顶到 320 格。
 - 掉虚空回传依赖 `map.void-y`，必须明显低于岛底、又高于虚空伤害高度（默认 20 安全）。
+- 交换目标只接受 `world_ds` 内的坐标：有人回大厅/在重连窗口/在别的世界时，不会把主城坐标
+  当成交换目标；这类玩家在交换前按“离场”处理（标记淘汰并播报）。
 - 等待室规则沿用 MiniGameLib `WaitCountdown`：满人或全员准备 → 3 秒开局；队列里有 OP 时只等 OP 手动开。
 - **已接入街机派对**：ArcadeParty 配置里的 `deathswap` 用 `join-command: ds party join`、
   `start-command: ds party start`。派对接管期间不发准备/开始/选队/退出道具，由派对统一切换；
