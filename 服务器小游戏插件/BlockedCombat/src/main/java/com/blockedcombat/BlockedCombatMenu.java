@@ -238,6 +238,10 @@ public final class BlockedCombatMenu {
             openMain(plugin, player);
             return;
         }
+        if (plugin.getManager().getRooms().roomOf(player) != null) {
+            Chat.send(player, "&c你已经在房间里了，先 /bc leave。");
+            return;
+        }
         if (!draft.blueprint.isReady()) {
             Chat.send(player, "&c这张蓝本还没配置完整。");
             return;
