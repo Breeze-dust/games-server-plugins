@@ -37,6 +37,10 @@ public final class RoomManager {
     }
 
     public Room create(RoomMode mode, int teamCount, Player host) {
+        return create(mode, teamCount, host, false);
+    }
+
+    public Room create(RoomMode mode, int teamCount, Player host, boolean party) {
         int maxRooms = Math.max(1, plugin.getConfig().getInt("room.max-rooms", 8));
         if (rooms.size() >= maxRooms) {
             throw new IllegalStateException("房间数已达上限（" + maxRooms + "）。");
@@ -46,10 +50,21 @@ public final class RoomManager {
         }
         String id = newId();
         int maxPlayers = Math.max(2, plugin.getConfig().getInt("room.max-players", 16));
-        Room room = new Room(plugin, id, mode, teamCount, host.getUniqueId(), maxPlayers, allocateRegion());
+        Room room = new Room(plugin, id, mode, teamCount, host.getUniqueId(), maxPlayers,
+                allocateRegion(), party);
         rooms.put(id, room);
         byPlayer.put(host.getUniqueId(), room);
         return room;
+    }
+
+    /** 正在等待开局的街机派对房间（没有返回 null）。 */
+    public Room partyRoom() {
+        for (Room room : rooms.values()) {
+            if (room.isParty() && room.phase() == Room.Phase.WAITING) {
+                return room;
+            }
+        }
+        return null;
     }
 
     public Room byId(String id) {

@@ -5,6 +5,7 @@ import com.deathswap.Msg;
 import com.deathswap.game.Room;
 import com.deathswap.game.RoomMode;
 import com.deathswap.menu.RoomMenu;
+import com.hub.api.ArcadeBridge;
 import com.hub.util.Chat;
 import org.bukkit.Bukkit;
 import org.bukkit.command.Command;
@@ -64,6 +65,7 @@ public final class DeathSwapCommand implements CommandExecutor, TabCompleter {
             }
             case "list" -> list(sender);
             case "stats" -> stats(sender, args);
+            case "party" -> party(sender, args);
             case "admin" -> admin(sender, args);
             case "help", "?" -> help(sender, label);
             default -> help(sender, label);
@@ -152,8 +154,55 @@ public final class DeathSwapCommand implements CommandExecutor, TabCompleter {
                 + " &7击杀 &e" + plugin.stats().kills(target.getUniqueId()));
     }
 
-    private void admin(CommandSender sender, String[] args) {
-        if (!sender.hasPermission("deathswap.admin")) {
+    /** 街机派对专用：join 自动创建/加入同一间房；start 由控制台直接开局。 */
+    private void party(CommandSender sender, String[] args) {
+        if (args.length < 2) {
+            Msg.send(sender, "&c用法：/ds party join|start");
+            return;
+        }
+        String action = args[1].toLowerCase(Locale.ROOT);
+        if (action.equals("join")) {
+            if (!requirePlayer(sender) || !requireUse(sender)) {
+                return;
+            }
+            Player player = (Player) sender;
+            Room current = plugin.rooms().roomOf(player);
+            if (current != null && current.isParty() && current.phase() != Room.Phase.WAITING) {
+                plugin.rooms().leave(player, false);
+            }
+            Room room = plugin.rooms().partyRoom();
+            if (room != null && System.currentTimeMillis() - room.createdAt() > 30_000L) {
+                // 上一轮派对遗留的等待房间：安静关掉，避免把新一轮玩家塞进旧房间
+                room.abandonQuietly();
+                room = null;
+            }
+            if (room == null) {
+                try {
+                    room = plugin.rooms().create(RoomMode.SOLO, 0, player, true);
+                } catch (IllegalStateException ex) {
+                    Msg.send(sender, "&c" + ex.getMessage());
+                    ArcadeBridge.aborted("deathswap");
+                    return;
+                }
+            }
+            if (!plugin.rooms().join(room.id(), player)) {
+                Msg.send(sender, "&c加入死亡交换失败。");
+            }
+            return;
+        }
+        if (action.equals("start")) {
+            Room room = plugin.rooms().partyRoom();
+            if (room == null) {
+                ArcadeBridge.aborted("deathswap");
+                return;
+            }
+            room.partyStart();
+            return;
+        }
+        Msg.send(sender, "&c用法：/ds party join|start");
+    }
+
+    private void admin(CommandSender sender, String[] args) {        if (!sender.hasPermission("deathswap.admin")) {
             Msg.send(sender, "&c你没有权限。");
             return;
         }
@@ -194,6 +243,7 @@ public final class DeathSwapCommand implements CommandExecutor, TabCompleter {
         Msg.send(sender, "&e/" + label + " leave &7- 离开房间");
         Msg.send(sender, "&e/" + label + " list &7- 房间列表");
         Msg.send(sender, "&e/" + label + " stats [玩家] &7- 查看战绩");
+        Msg.send(sender, "&e/" + label + " party join|start &7- 街机派对专用");
         if (sender.hasPermission("deathswap.admin")) {
             Msg.send(sender, "&e/" + label + " admin reload|stop <房间号> &7- 管理员命令");
         }
@@ -219,7 +269,7 @@ public final class DeathSwapCommand implements CommandExecutor, TabCompleter {
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         List<String> out = new ArrayList<>();
         if (args.length == 1) {
-            for (String sub : List.of("menu", "create", "join", "start", "leave", "list", "stats", "help")) {
+            for (String sub : List.of("menu", "create", "join", "start", "leave", "list", "stats", "party", "help")) {
                 if (sub.startsWith(args[0].toLowerCase(Locale.ROOT))) {
                     out.add(sub);
                 }
@@ -251,6 +301,12 @@ public final class DeathSwapCommand implements CommandExecutor, TabCompleter {
                 for (Player player : Bukkit.getOnlinePlayers()) {
                     if (player.getName().toLowerCase(Locale.ROOT).startsWith(args[1].toLowerCase(Locale.ROOT))) {
                         out.add(player.getName());
+                    }
+                }
+            } else if (sub.equals("party")) {
+                for (String option : List.of("join", "start")) {
+                    if (option.startsWith(args[1].toLowerCase(Locale.ROOT))) {
+                        out.add(option);
                     }
                 }
             }

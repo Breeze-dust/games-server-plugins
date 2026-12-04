@@ -12,6 +12,7 @@
   - `/ds create solo` / `/ds create team <2-4>`
   - `/ds join <房间号>`、`/ds start`（房主/管理员）、`/ds leave`、`/ds list`、`/ds stats [玩家]`
   - `/ds admin reload|stop <房间号>`（`deathswap.admin`）
+  - `/ds party join|start`（街机派对专用：自动创建/加入同一间房、控制台开局）
 - **权限**：`deathswap.use`（默认 true）、`deathswap.admin`（默认 op）
 - **数据目录**：`plugins/DeathSwap/`（`config.yml`、`regions.yml` 区域计数器、旧 `data.yml` 迁移用）
 - **玩家记录**：命名空间 `deathswap`，键 `games/wins/kills.<uuid>` + `names.<uuid>`，写进 `MiniGameLib/players.yml`
@@ -107,7 +108,10 @@
 - 屏障方块不可破坏；但玩家仍可能用烟花/珍珠等越过？珍珠撞屏障会停住，屏障一直顶到 320 格。
 - 掉虚空回传依赖 `map.void-y`，必须明显低于岛底、又高于虚空伤害高度（默认 20 安全）。
 - 等待室规则沿用 MiniGameLib `WaitCountdown`：满人或全员准备 → 3 秒开局；队列里有 OP 时只等 OP 手动开。
-  DeathSwap 不在街机派对池子里，构造时已调用 `exemptFromGlobalSuppression()`。
+- **已接入街机派对**：ArcadeParty 配置里的 `deathswap` 用 `join-command: ds party join`、
+  `start-command: ds party start`。派对接管期间不发准备/开始/选队/退出道具，由派对统一切换；
+  对局结束会按淘汰顺序把前三名通过 `ArcadeBridge.report("deathswap", …)` 上报星星。
+  派对超时切到下一局时，本房间会安静释放，不会把玩家从下一局抢回来。
 
 ## 验证方法
 

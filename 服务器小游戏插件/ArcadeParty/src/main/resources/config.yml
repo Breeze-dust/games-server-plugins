@@ -221,6 +221,13 @@ games:
     max-players: 16
     join-command: 'seatgrab join'
     start-command: 'seatgrab start'
+  deathswap:
+    display: 死亡交换
+    enabled: true
+    arena-aware: false
+    max-players: 16
+    join-command: 'ds party join'
+    start-command: 'ds party start'
 
 # 配置版本（迁移用，不要手改）
 config-version: 1
