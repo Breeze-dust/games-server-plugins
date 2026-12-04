@@ -28,9 +28,9 @@
     - `world`（默认 `world_bc_rooms`，不存在会自动建虚空世界；必须和蓝本世界不同）
     - `gap`（房间格子间隔，默认 64）、`columns`（每行几个，默认 3）、`max-rooms`（默认 8）
     - `base-size`（2 人时边长，默认 24）、`per-player`（每多 1 人加多少，默认 4）、`max-size`（边长上限，默认 64）
-    - `height`（0 = 蓝本高度）、`y`（0 = 蓝本 minY）、`spawn-y-percent`（出生高度比例，默认 0.35）
+    - `height`（0 = 蓝本高度）、`y`（0 = 蓝本 minY）、`spawn-y-percent`（出生高度比例，默认 0.5 = 场地中心高度）、`spawn-inset`（出生点离边缘的最小格数，默认 5）
   - **尺寸公式**：`target = base-size + per-player × (人数 - 2)`，封顶 `max-size` 和蓝本较长边；实际 X/Z 按蓝本长宽比例缩放，居中放进房间格子。
-  - **出生点**：团队模式生成「队伍数」个（`max(2, min(teams, 人数))`）；单人混战生成「人数」个。全部在场地内环形自动分布，不需要 OP 摆。
+  - **出生点**：团队模式生成「队伍数」个（`max(2, min(teams, 人数))`）；单人混战生成「人数」个。全部在场地**内圈**（离边缘至少 `spawn-inset` 格）环形分布，高度默认在场地中心（`spawn-y-percent: 0.5`），不需要 OP 摆。
   - 关服时 `shutdown()` 只把蓝本写回 `config.yml`，**房间临时场地不写盘**；运行中手改线上 `config.yml` 仍会被关服时的内存值覆盖，按工程约定先停服再覆盖。
 - **每局规则**：
   - 房间格子里：实际场地外全部是**基岩**；场地底部和四壁是**基岩**；顶上是 **GLASS**，且只在这一层不可破坏（`BlockedCombatListener#isSealed`）。想换顶部材质/形状改 `BlockedCombatManager#pickBlock`。

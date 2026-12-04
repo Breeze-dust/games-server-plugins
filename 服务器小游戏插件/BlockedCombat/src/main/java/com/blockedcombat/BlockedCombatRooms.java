@@ -209,19 +209,25 @@ public final class BlockedCombatRooms {
             out.add(new Location(world, cx + 0.5, yy, cz + 0.5));
             return out;
         }
-        double rx = Math.max(2.0, (maxX - minX) / 2.0 - 2.0);
-        double rz = Math.max(2.0, (maxZ - minZ) / 2.0 - 2.0);
+        // 内圈：离边缘至少 spawn-inset 格，避免出生口袋贴着基岩外壳
+        int inset = spawnInset();
+        double rx = Math.max(2.0, (maxX - minX) / 2.0 - inset);
+        double rz = Math.max(2.0, (maxZ - minZ) / 2.0 - inset);
+        int clampMinX = Math.min(cx, minX + inset);
+        int clampMaxX = Math.max(cx, maxX - inset);
+        int clampMinZ = Math.min(cz, minZ + inset);
+        int clampMaxZ = Math.max(cz, maxZ - inset);
         Set<String> used = new LinkedHashSet<>();
         for (int i = 0; i < count; i++) {
             double angle = 2 * Math.PI * i / count;
             int x = (int) Math.round(cx + rx * Math.cos(angle));
             int z = (int) Math.round(cz + rz * Math.sin(angle));
-            x = Math.max(minX + 2, Math.min(maxX - 2, x));
-            z = Math.max(minZ + 2, Math.min(maxZ - 2, z));
+            x = Math.max(clampMinX, Math.min(clampMaxX, x));
+            z = Math.max(clampMinZ, Math.min(clampMaxZ, z));
             String key = x + ":" + z;
             int guard = 0;
             while (!used.add(key) && guard++ < count) {
-                x = x >= maxX - 2 ? minX + 2 : x + 1;
+                x = x >= clampMaxX ? clampMinX : x + 1;
                 key = x + ":" + z;
             }
             out.add(new Location(world, x + 0.5, yy, z + 0.5));
@@ -414,7 +420,14 @@ public final class BlockedCombatRooms {
 
     private double spawnYPercent() {
         return Math.max(0.05, Math.min(0.95,
-                plugin.getConfig().getDouble("rooms.spawn-y-percent", 0.35)));
+                plugin.getConfig().getDouble("rooms.spawn-y-percent", 0.5)));
+    }
+
+    /** 出生点离场地边缘的最小距离（格）。 */
+    private int spawnInset() {
+        int maxInset = 12;
+        return Math.max(2, Math.min(maxInset,
+                plugin.getConfig().getInt("rooms.spawn-inset", 5)));
     }
 
     private int roomHeight(BlockedCombatArena blueprint) {
