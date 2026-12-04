@@ -37,7 +37,7 @@ public class Match {
     public enum State {
         WAITING("等待玩家"),
         COUNTDOWN("准备中"),
-        PLAYING("进行中"),
+        PLAYING("游戏中"),
         ENDING("结算中"),
         CLOSED("已关闭");
 
@@ -333,6 +333,9 @@ public class Match {
         giveBoard(player);
         if (state != State.WAITING) {
             plugin.names().setTeamColor(player, team);
+        } else {
+            // 等待阶段也要立刻把 TAB 名字染成队伍颜色
+            plugin.names().refresh();
         }
         updateBoards();
         updateTabAll();
@@ -360,6 +363,8 @@ public class Match {
         giveWaitingItems(player);
         updateBoards();
         updateTabAll();
+        // 换队后立刻刷新 TAB 列表名字的颜色
+        plugin.names().refresh();
         sound(player, Sound.CLICK, 1.0F, 1.2F);
         return true;
     }
@@ -462,6 +467,8 @@ public class Match {
         }
         if (state != State.WAITING) {
             plugin.names().setTeamColor(player, mp.getTeam());
+        } else {
+            plugin.names().refresh();
         }
         plugin.lang().title(player, "&a&l欢迎回来", "&f你已重新加入比赛");
         updateBoards();

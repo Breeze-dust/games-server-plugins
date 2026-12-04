@@ -59,7 +59,8 @@ public class TabService {
 
     private String matchHeader(Match match) {
         return fill(plugin.config().tabHeader)
-                + "\n&7" + match.arena().display() + " &8| &f" + match.format().display();
+                + "\n&7" + match.arena().display() + " &8| &f" + match.format().display()
+                + " &7(&f" + match.maxPlayers() + "人模式&7)";
     }
 
     private String matchFooter(Match match, Player player) {

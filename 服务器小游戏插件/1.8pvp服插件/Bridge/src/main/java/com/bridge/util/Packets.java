@@ -1,14 +1,18 @@
 package com.bridge.util;
 
 import net.minecraft.server.v1_8_R3.ChatComponentText;
+import net.minecraft.server.v1_8_R3.EntityPlayer;
 import net.minecraft.server.v1_8_R3.IChatBaseComponent;
 import net.minecraft.server.v1_8_R3.PacketPlayOutChat;
+import net.minecraft.server.v1_8_R3.PacketPlayOutPlayerInfo;
 import net.minecraft.server.v1_8_R3.PacketPlayOutPlayerListHeaderFooter;
 import net.minecraft.server.v1_8_R3.PacketPlayOutTitle;
+import org.bukkit.Bukkit;
 import org.bukkit.craftbukkit.v1_8_R3.entity.CraftPlayer;
 import org.bukkit.entity.Player;
 
 import java.lang.reflect.Field;
+import java.util.List;
 
 /**
  * 1.8.8 原生数据包封装：标题、动作栏、TAB 页眉页脚。
@@ -19,6 +23,8 @@ public final class Packets {
 
     private static Field headerField;
     private static Field footerField;
+    private static Field infoListField;
+    private static Field infoDisplayField;
 
     static {
         try {
@@ -29,6 +35,17 @@ public final class Packets {
         } catch (Throwable t) {
             headerField = null;
             footerField = null;
+        }
+        try {
+            infoListField = PacketPlayOutPlayerInfo.class.getDeclaredField("b");
+            infoListField.setAccessible(true);
+            Class<?> dataClass = Class.forName("net.minecraft.server.v1_8_R3.PacketPlayOutPlayerInfo$PlayerInfoData");
+            // 1.8.8: b=latency(int) c=gamemode d=GameProfile e=displayName(IChatBaseComponent)
+            infoDisplayField = dataClass.getDeclaredField("e");
+            infoDisplayField.setAccessible(true);
+        } catch (Throwable t) {
+            infoListField = null;
+            infoDisplayField = null;
         }
     }
 
@@ -93,6 +110,43 @@ public final class Packets {
 
     private static Object connection(Player player) {
         return ((CraftPlayer) player).getHandle().playerConnection;
+    }
+
+    /**
+     * 修改某玩家在所有人 TAB 列表里的显示名。
+     * <p>
+     * Bukkit 的 setPlayerListName 限制 16 字符，装不下「[模式] 队伍色名字」，
+     * 这里直接发 player_info 的 UPDATE_DISPLAY_NAME 包，绕过长度限制。
+     * 反射失败时退回 Bukkit API（超长截断），只影响显示。
+     */
+    public static void playerListName(Player target, String legacyText) {
+        if (target == null || !target.isOnline() || legacyText == null) {
+            return;
+        }
+        try {
+            if (infoListField != null && infoDisplayField != null) {
+                EntityPlayer handle = ((CraftPlayer) target).getHandle();
+                PacketPlayOutPlayerInfo packet = new PacketPlayOutPlayerInfo(
+                        PacketPlayOutPlayerInfo.EnumPlayerInfoAction.UPDATE_DISPLAY_NAME, handle);
+                IChatBaseComponent component = json(legacyText);
+                List<?> data = (List<?>) infoListField.get(packet);
+                for (Object item : data) {
+                    infoDisplayField.set(item, component);
+                }
+                for (Player receiver : Bukkit.getOnlinePlayers()) {
+                    send(receiver, packet);
+                }
+                return;
+            }
+        } catch (Throwable ignored) {
+            // 反射失败走下面的 API 降级
+        }
+        try {
+            String cut = legacyText.length() > 16 ? legacyText.substring(0, 16) : legacyText;
+            target.setPlayerListName(cut);
+        } catch (Throwable ignored) {
+            // 显示失败不影响游戏逻辑
+        }
     }
 
     private static void send(Player player, net.minecraft.server.v1_8_R3.Packet<?> packet) {
