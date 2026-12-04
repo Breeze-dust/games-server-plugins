@@ -827,8 +827,14 @@ public final class Room implements WaitCountdown.Host {
         player.getInventory().clear();
         player.getInventory().setArmorContents(new ItemStack[4]);
         player.getInventory().setItemInOffHand(null);
-        // 开局给一组牛排，放在物品栏最后一格
-        player.getInventory().setItem(35, new ItemStack(Material.COOKED_BEEF, 64));
+        // 开局一套石质工具
+        player.getInventory().setItem(0, new ItemStack(Material.STONE_SWORD));
+        player.getInventory().setItem(1, new ItemStack(Material.STONE_PICKAXE));
+        player.getInventory().setItem(2, new ItemStack(Material.STONE_AXE));
+        player.getInventory().setItem(3, new ItemStack(Material.STONE_SHOVEL));
+        player.getInventory().setItem(4, new ItemStack(Material.STONE_HOE));
+        // 一组牛排放在快捷栏最后一格（槽位 8）
+        player.getInventory().setItem(8, new ItemStack(Material.COOKED_BEEF, 64));
         player.setHealth(player.getMaxHealth());
         player.setFoodLevel(20);
         player.setSaturation(5f);

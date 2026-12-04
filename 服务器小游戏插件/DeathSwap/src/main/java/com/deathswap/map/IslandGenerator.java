@@ -430,21 +430,46 @@ public final class IslandGenerator {
                     }
                 }
             }
-            // 洞底岩浆 + 岩浆块边
-            for (int dx = -rx; dx <= rx; dx++) {
-                for (int dz = -rz; dz <= rz; dz++) {
-                    if ((double) (dx * dx) / (rx * rx) + (double) (dz * dz) / (rz * rz) > 0.6) {
-                        continue;
-                    }
-                    int y = cy - ry + 1;
-                    if (y <= bottom + 2 || y >= top - 6) {
-                        continue;
-                    }
-                    edits.add(new Edit(cx + dx, y, cz + dz, Material.LAVA));
-                    if (rnd.nextInt(4) == 0) {
-                        edits.add(new Edit(cx + dx, y + 1, cz + dz, Material.MAGMA_BLOCK));
+            // 洞底零散的单格岩浆：用石头围成 1×1 小坑，避免流成岩浆湖
+            int lavaSpots = 2 + rnd.nextInt(4);
+            List<int[]> placedLava = new ArrayList<>();
+            for (int l = 0; l < lavaSpots; l++) {
+                int lx = cx + rnd.nextInt(rx * 2 + 1) - rx;
+                int lz = cz + rnd.nextInt(rz * 2 + 1) - rz;
+                int ly = cy - ry + 1 + rnd.nextInt(Math.max(1, ry * 2 - 1));
+                if (ly <= bottom + 2 || ly >= top - 6) {
+                    continue;
+                }
+                double ld = (double) ((lx - cx) * (lx - cx)) / (rx * rx)
+                        + (double) ((ly - cy) * (ly - cy)) / (ry * ry)
+                        + (double) ((lz - cz) * (lz - cz)) / (rz * rz);
+                if (ld > 0.75) {
+                    continue;
+                }
+                boolean tooClose = false;
+                for (int[] placed : placedLava) {
+                    if (Math.max(Math.abs(placed[0] - lx), Math.abs(placed[2] - lz)) < 3
+                            && Math.abs(placed[1] - ly) < 3) {
+                        tooClose = true;
+                        break;
                     }
                 }
+                if (tooClose) {
+                    continue;
+                }
+                placedLava.add(new int[]{lx, ly, lz});
+                for (int ox = -1; ox <= 1; ox++) {
+                    for (int oz = -1; oz <= 1; oz++) {
+                        if (ox == 0 && oz == 0) {
+                            continue;
+                        }
+                        edits.add(new Edit(lx + ox, ly, lz + oz, Material.STONE));
+                        edits.add(new Edit(lx + ox, ly - 1, lz + oz, Material.STONE));
+                    }
+                }
+                edits.add(new Edit(lx, ly - 1, lz, Material.STONE));
+                edits.add(new Edit(lx, ly, lz, Material.LAVA));
+                edits.add(new Edit(lx, ly + 1, lz, Material.AIR));
             }
             // 洞穴里的滴水石/发光石
             int features = island.theme() == IslandTheme.DRIPSTONE ? 18 : 8;
@@ -519,8 +544,11 @@ public final class IslandGenerator {
 
     private void surfacePonds(List<Edit> edits, Island island, Random rnd, int[][] heights,
                               int off, List<int[]> ponds) {
+        // 地表不再生成岩浆（地狱岛也不生成岩浆池）；其他主题只生成水池
+        if (island.theme() == IslandTheme.NETHER) {
+            return;
+        }
         int count = 1 + rnd.nextInt(2);
-        boolean lava = island.theme() == IslandTheme.NETHER;
         for (int p = 0; p < count; p++) {
             double angle = rnd.nextDouble() * Math.PI * 2;
             double dist = rnd.nextDouble() * island.radius() * 0.5;
@@ -541,14 +569,13 @@ public final class IslandGenerator {
                     }
                     double d = Math.hypot(dx, dz);
                     if (d <= pondR) {
-                        edits.add(new Edit(px + dx, h, pz + dz, lava ? Material.LAVA : Material.WATER));
-                        edits.add(new Edit(px + dx, h - 1, pz + dz, lava ? Material.LAVA : Material.WATER));
+                        edits.add(new Edit(px + dx, h, pz + dz, Material.WATER));
+                        edits.add(new Edit(px + dx, h - 1, pz + dz, Material.WATER));
                         edits.add(new Edit(px + dx, h + 1, pz + dz, Material.AIR));
                         edits.add(new Edit(px + dx, h + 2, pz + dz, Material.AIR));
                     } else if (d <= pondR + 1.5) {
                         edits.add(new Edit(px + dx, h, pz + dz,
-                                lava ? Material.MAGMA_BLOCK
-                                        : (island.theme() == IslandTheme.DESERT ? Material.SAND : Material.GRAVEL)));
+                                island.theme() == IslandTheme.DESERT ? Material.SAND : Material.GRAVEL));
                     }
                 }
             }
@@ -753,21 +780,20 @@ public final class IslandGenerator {
                 break;
         }
 
-        // 恶地/蘑菇岛加一点“能伤到人”的东西：凋灵玫瑰与岩浆坑
+        // 蘑菇岛/末地岛的地表危险点：单格岩浆 + 岩浆块围边（不生成岩浆湖）
         if (theme == IslandTheme.MUSHROOM || theme == IslandTheme.END) {
             int dx = rnd.nextInt(r - 6) - (r - 6) / 2;
             int dz = rnd.nextInt(r - 6) - (r - 6) / 2;
             int h = (dx + off >= 0 && dz + off >= 0 && dx + off < heights.length && dz + off < heights.length)
                     ? heights[dx + off][dz + off] : -1;
             if (h > 0) {
-                for (int ax = -2; ax <= 2; ax++) {
-                    for (int az = -2; az <= 2; az++) {
-                        if (ax * ax + az * az <= 3) {
-                            edits.add(new Edit(cx + dx + ax, h, cz + dz + az, Material.LAVA));
-                            edits.add(new Edit(cx + dx + ax, h + 1, cz + dz + az, Material.AIR));
-                        }
+                for (int ax = -1; ax <= 1; ax++) {
+                    for (int az = -1; az <= 1; az++) {
+                        edits.add(new Edit(cx + dx + ax, h, cz + dz + az, Material.MAGMA_BLOCK));
                     }
                 }
+                edits.add(new Edit(cx + dx, h, cz + dz, Material.LAVA));
+                edits.add(new Edit(cx + dx, h + 1, cz + dz, Material.AIR));
             }
         }
     }
