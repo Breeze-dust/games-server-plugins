@@ -84,6 +84,12 @@ games:
   color: 'd'
   command: ddi join
   join-prefix: ddi join
+- icon: IRON_PICKAXE
+  name: 惊天矿工团
+  alias: 惊天矿工团
+  color: '6'
+  command: bc join
+  join-prefix: bc join
 
 # tab 列表设置
 tab:
@@ -221,6 +227,13 @@ menu:
       - '&7每队一条禁止词条，做了就扣命'
       - '&7最后活着的队伍获胜'
       action: game:不要做挑战
+    '26':
+      material: IRON_PICKAXE
+      name: '&6&l惊天矿工团'
+      lore:
+      - '&7随机方块竞技场里挖矿、找木桶、发育、混战'
+      - '&7生命用完转旁观，活到最后的一方获胜'
+      action: game:惊天矿工团
   rows: 6
   sub:
     天坑:
