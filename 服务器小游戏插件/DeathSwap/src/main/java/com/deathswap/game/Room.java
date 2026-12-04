@@ -281,6 +281,7 @@ public final class Room implements WaitCountdown.Host {
                 player.setGameMode(GameMode.SPECTATOR);
                 player.teleport(spectatorPoint());
             }
+            applyPlayerTime(player);
         } else if (phase == Phase.WAITING || phase == Phase.PREPARING || phase == Phase.STARTING) {
             prepareWaitingPlayer(player);
             Location wait = waitingSpawn();
@@ -410,6 +411,7 @@ public final class Room implements WaitCountdown.Host {
         player.setGameMode(GameMode.ADVENTURE);
         player.setAllowFlight(false);
         player.setFlying(false);
+        player.resetPlayerTime();
         player.getInventory().clear();
         player.getInventory().setArmorContents(new ItemStack[4]);
         player.getInventory().setItemInOffHand(null);
@@ -556,8 +558,12 @@ public final class Room implements WaitCountdown.Host {
         world.setDifficulty(Difficulty.HARD);
         world.setPVP(true);
         world.setGameRule(GameRule.KEEP_INVENTORY, true);
-        world.setGameRule(GameRule.DO_MOB_SPAWNING, true);
+        // 关闭自然刷怪；怪物只由插件的定制刷怪和刷怪笼产生
+        world.setGameRule(GameRule.DO_MOB_SPAWNING, false);
         world.setGameRule(GameRule.DO_MOB_LOOT, true);
+        // 开局固定白天，不再自然流逝；第 N 次交换时由玩家时间切到夜晚
+        world.setGameRule(GameRule.DO_DAYLIGHT_CYCLE, false);
+        world.setTime(startTime());
 
         int islandCount = mode == RoomMode.SOLO
                 ? Math.max(2, participants.size())
@@ -757,6 +763,7 @@ public final class Room implements WaitCountdown.Host {
             if (player != null && player.isOnline()) {
                 participant.setOnline(true);
                 prepareFightingPlayer(player);
+                applyPlayerTime(player);
                 HubAPI.setPlaying(player.getUniqueId(), GAME_NAME);
                 if (participant.island() != null) {
                     player.teleport(spawnOf(participant));
@@ -908,7 +915,7 @@ public final class Room implements WaitCountdown.Host {
             updateSidebar();
         }
 
-        if (swapsDone >= mobStartAfterSwaps()) {
+        if (mobsEnabled() && swapsDone >= mobStartAfterSwaps()) {
             mobSecondsLeft--;
             if (mobSecondsLeft <= 0) {
                 mobSecondsLeft = Math.max(5, plugin.getConfig().getInt("mobs.interval-seconds", 30));
@@ -920,6 +927,31 @@ public final class Room implements WaitCountdown.Host {
 
     private int mobStartAfterSwaps() {
         return Math.max(0, plugin.getConfig().getInt("mobs.start-after-swaps", 5));
+    }
+
+    private boolean mobsEnabled() {
+        return plugin.getConfig().getBoolean("mobs.enabled", true);
+    }
+
+    private long startTime() {
+        return plugin.getConfig().getLong("map.start-time", 1000L);
+    }
+
+    private int nightAtSwaps() {
+        return Math.max(0, plugin.getConfig().getInt("map.night-at-swaps", 5));
+    }
+
+    private long nightTime() {
+        return plugin.getConfig().getLong("map.night-time", 18000L);
+    }
+
+    /** 用客户端时间给每个玩家显示白天/夜晚（同一世界里多个房间互不影响）。 */
+    private void applyPlayerTime(Player player) {
+        if (player == null) {
+            return;
+        }
+        long time = (nightAtSwaps() > 0 && swapsDone >= nightAtSwaps()) ? nightTime() : startTime();
+        player.setPlayerTime(time, false);
     }
 
     private boolean warnAt(int seconds) {
@@ -966,6 +998,13 @@ public final class Room implements WaitCountdown.Host {
         if (startAfter > 0 && swapsDone == startAfter) {
             broadcast("&c怪物开始刷新了，小心！");
             mobSecondsLeft = Math.max(5, plugin.getConfig().getInt("mobs.interval-seconds", 30));
+        }
+        if (nightAtSwaps() > 0 && swapsDone == nightAtSwaps()) {
+            for (Player player : onlinePlayers()) {
+                applyPlayerTime(player);
+                player.playSound(player.getLocation(), Sound.AMBIENT_CAVE, 1f, 0.8f);
+            }
+            broadcast("&9天色暗了下来……");
         }
     }
 
@@ -1049,7 +1088,7 @@ public final class Room implements WaitCountdown.Host {
     // ---------- 定制刷怪 ----------
 
     private void spawnMobs() {
-        if (phase != Phase.RUNNING) {
+        if (phase != Phase.RUNNING || !mobsEnabled()) {
             return;
         }
         int min = Math.max(0, plugin.getConfig().getInt("mobs.min-per-island", 1));
@@ -1488,6 +1527,7 @@ public final class Room implements WaitCountdown.Host {
         player.setAllowFlight(false);
         player.setFlying(false);
         player.setCanPickupItems(true);
+        player.resetPlayerTime();
         for (PotionEffect effect : new ArrayList<>(player.getActivePotionEffects())) {
             player.removePotionEffect(effect.getType());
         }

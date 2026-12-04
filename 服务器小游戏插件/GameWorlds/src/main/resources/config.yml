@@ -127,7 +127,8 @@ worlds:
     fixed-time: -1
     difficulty: HARD
     pvp: true
-    mob-spawning: true
+    # Natural spawning is off; DeathSwap spawns its own mobs after round 5.
+    mob-spawning: false
     weather-cycle: true
     fire-spread: true
     mob-griefing: true

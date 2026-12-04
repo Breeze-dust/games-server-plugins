@@ -34,6 +34,8 @@
 6. 每个房间在专用世界里占用一块独立远端区域（`regions.yml` 递增编号），互不干扰。
 7. 开局后不接新人；掉线保留席位，重连回本局（并还原对局背包）；单人掉线超过
    `room.offline-eliminate-seconds`（默认 120 秒）按淘汰处理；全员掉线超过 `room.empty-grace-seconds` 关房。
+8. 开局固定白天（`map.start-time`，默认 1000）；第 `map.night-at-swaps`（默认 5）次交换后
+   天空切换为夜晚（`map.night-time`，默认 18000）。时间用客户端时间实现，多房间互不影响。
 
 ## 地图生成
 
@@ -65,7 +67,10 @@
 
 每 `mobs.interval-seconds`（默认 30 秒）每座岛刷 `min/max-per-island` 只本主题敌对怪，
 全部随机头盔（防日晒）+ 随机护甲/武器，装备强度随对局时间（每 3 分钟一档）提升；
-每岛同时存活怪物上限 `mobs.max-per-island-alive`。自然刷怪同时开启。
+每岛同时存活怪物上限 `mobs.max-per-island-alive`。
+**自然刷怪已关闭**（GameWorlds `world_ds.mob-spawning: false`，插件也会设置 `doMobSpawning=false`），
+只有第 5 次交换后的**定制刷怪**和岛下的**刷怪笼**会出怪；
+`mobs.enabled: false` 可完全关闭定制刷怪，`map.mob-spawner-count: 0` 可移除刷怪笼。
 **自定义刷怪默认在第 5 次交换之后才开始**（`mobs.start-after-swaps`，设 0 = 开局就刷）。
 
 ## 关键文件
@@ -88,6 +93,8 @@
 - `room.min-players` / `max-players` / `max-rooms` / `region-spacing` / `start-countdown-seconds`
 - `swap.interval-seconds`（默认 30）、`swap.warnings`（默认 `[5,3,2,1]`）
 - `map.island-radius`（20）、`ring-radius`（160）、`surface-y`（96）、`depth`（48）、`barrier-top-y`（320）、`void-y`（20）、`max-build-y`（176，最高建筑高度）
+- `map.start-time`（1000，开局白天）、`map.night-at-swaps`（5，第几次交换后入夜）、`map.night-time`（18000）
+- `mobs.enabled`（true，定制刷怪开关）、`mobs.start-after-swaps`（5）
 - `map.mob-spawner-count`、`map.blocks-per-tick`（生成速度，默认 12000）
 - `mobs.interval-seconds`、`mobs.min/max-per-island`、`mobs.max-per-island-alive`
 

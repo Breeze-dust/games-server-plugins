@@ -44,6 +44,12 @@ map:
   void-y: 20
   # 最高建筑高度（Y）：超过这个高度不能放方块；默认岛面 + 80
   max-build-y: 176
+  # 开局时间（tick；1000=白天）
+  start-time: 1000
+  # 第几次交换后变成夜晚（0=不切换）
+  night-at-swaps: 5
+  # 夜晚时间（tick；18000=夜晚）
+  night-time: 18000
   # 每座岛地下刷怪笼数量
   mob-spawner-count: 2
   # 每 tick 写入多少个方块（生成地图的速度，过大会卡服）
@@ -61,6 +67,8 @@ wood:
   forest-multiplier: 2.0
 
 mobs:
+  # 是否启用插件的定制刷怪（自然刷怪已关闭）
+  enabled: true
   # 第几次交换之后才开始刷怪（默认 5；设 0 = 开局就刷）
   start-after-swaps: 5
   # 自定义刷怪间隔（秒）

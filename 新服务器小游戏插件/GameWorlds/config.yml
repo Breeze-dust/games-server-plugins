@@ -142,7 +142,8 @@ worlds:
     fixed-time: -1
     difficulty: HARD
     pvp: true
-    mob-spawning: true
+    # 自然刷怪关闭；怪物由 DeathSwap 在第 5 次交换后自行刷新
+    mob-spawning: false
     weather-cycle: true
     fire-spread: true
     mob-griefing: true
