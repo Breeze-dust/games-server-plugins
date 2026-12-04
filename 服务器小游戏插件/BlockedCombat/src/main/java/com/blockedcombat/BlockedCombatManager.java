@@ -119,6 +119,7 @@ public class BlockedCombatManager {
         }
         data = PlayerStats.load(NAMESPACE, new File(plugin.getDataFolder(), "data.yml"));
         plugin.getLogger().info("已载入 " + arenas.size() + " 个场。");
+        warnSpawnProtection();
 
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             HubAPI.registerGame(GAME, GAME, "IRON_PICKAXE", "6");
@@ -128,8 +129,37 @@ public class BlockedCombatManager {
         }, 40L);
     }
 
-    public void shutdown() {
-        for (BukkitTask task : timers.values()) {
+    /**
+     * 原版出生点保护会让非 OP 在出生点半径内挖不动方块（BlockBreakEvent 之前就拦掉），
+     * 场地如果框在主世界出生点附近，开局会全队挖不动。启动时直接提醒。
+     */
+    private void warnSpawnProtection() {
+        int radius = Bukkit.getServer().getSpawnRadius();
+        if (radius <= 0) {
+            return;
+        }
+        World respawn = Bukkit.getServer().getRespawnWorld();
+        if (respawn == null) {
+            return;
+        }
+        Location spawn = respawn.getSpawnLocation();
+        for (BlockedCombatArena arena : arenas.values()) {
+            if (!arena.hasGeometry() || !respawn.equals(arena.getWorld())) {
+                continue;
+            }
+            int dx = Math.max(Math.abs(arena.minX() - spawn.getBlockX()),
+                    Math.abs(arena.maxX() - spawn.getBlockX()));
+            int dz = Math.max(Math.abs(arena.minZ() - spawn.getBlockZ()),
+                    Math.abs(arena.maxZ() - spawn.getBlockZ()));
+            if (Math.max(dx, dz) <= radius) {
+                plugin.getLogger().warning("场 " + arena.getName() + " 在 " + respawn.getName()
+                        + " 出生点保护范围（" + radius + " 格）内：非 OP 玩家会挖不动方块。"
+                        + "请把 server.properties 的 spawn-protection 设为 0，或把场地建到别的世界。");
+            }
+        }
+    }
+
+    public void shutdown() {        for (BukkitTask task : timers.values()) {
             task.cancel();
         }
         timers.clear();
