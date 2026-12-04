@@ -15,6 +15,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.entity.CreatureSpawnEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntitySpawnEvent;
@@ -222,6 +223,23 @@ public final class GameListener implements Listener {
             return;
         }
         event.setCancelled(false);
+    }
+
+    /**
+     * 彻底关闭 world_ds 的原版自然生成（白天黑夜都不刷）。
+     * 只拦截自然来源；插件定制刷怪（CUSTOM）和刷怪笼（SPAWNER）不受影响。
+     */
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onNaturalSpawn(CreatureSpawnEvent event) {
+        if (event.getEntity().getWorld() != plugin.gameWorld()) {
+            return;
+        }
+        switch (event.getSpawnReason()) {
+            case NATURAL, CHUNK_GEN, PATROL, RAID, VILLAGE_INVASION, REINFORCEMENTS ->
+                    event.setCancelled(true);
+            default -> {
+            }
+        }
     }
 
     /** 主世界里刷出的猪人/疣猪兽一律免疫僵尸化（含刷怪笼/自然生成/插件刷怪）。 */
