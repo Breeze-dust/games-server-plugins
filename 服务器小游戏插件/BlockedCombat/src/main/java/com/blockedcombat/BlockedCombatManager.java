@@ -437,7 +437,7 @@ public class BlockedCombatManager {
         msg(p, "&a你已加入 &e" + label + "&a，等待开始…");
         broadcast(arena, "&e" + p.getName() + "&f 加入了（&e" + arena.getPlayers().size() + "&f 人）");
         HubAPI.announceJoin(GAME, p.getName(),
-                room == null ? arenaName : room.blueprint().getName());
+                room == null ? arenaName : room.id());
         updateWaitCountdown(arena);
         reportArena(arena);
         return true;
