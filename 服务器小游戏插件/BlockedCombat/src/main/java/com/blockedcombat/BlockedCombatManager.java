@@ -6,6 +6,7 @@ import com.hub.api.HubAPI;
 import com.hub.data.PlayerStats;
 import com.hub.util.Chat;
 import com.hub.util.LiveSidebar;
+import com.hub.util.ReadyItems;
 import com.hub.util.StartCountdown;
 import com.hub.util.WaitCountdown;
 import org.bukkit.Bukkit;
@@ -87,6 +88,8 @@ public class BlockedCombatManager {
     private final Map<World, WorldRuleBackup> worldBackups = new LinkedHashMap<>();
     private final Map<World, Integer> worldRefs = new LinkedHashMap<>();
 
+    private BlockedCombatRooms rooms;
+
     private StartCountdown startCountdown;
     private YamlConfiguration data;
 
@@ -110,6 +113,7 @@ public class BlockedCombatManager {
 
     public void load() {
         startCountdown = new StartCountdown(plugin);
+        rooms = new BlockedCombatRooms(plugin, this);
         ConfigurationSection sec = plugin.getConfig().getConfigurationSection("arenas");
         if (sec != null) {
             for (String name : sec.getKeys(false)) {
@@ -118,7 +122,7 @@ public class BlockedCombatManager {
             }
         }
         data = PlayerStats.load(NAMESPACE, new File(plugin.getDataFolder(), "data.yml"));
-        plugin.getLogger().info("已载入 " + arenas.size() + " 个场。");
+        plugin.getLogger().info("已载入 " + arenas.size() + " 张蓝本。");
         warnSpawnProtection();
 
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
@@ -159,7 +163,11 @@ public class BlockedCombatManager {
         }
     }
 
-    public void shutdown() {        for (BukkitTask task : timers.values()) {
+    public void shutdown() {
+        if (rooms != null) {
+            rooms.shutdown();
+        }
+        for (BukkitTask task : timers.values()) {
             task.cancel();
         }
         timers.clear();
@@ -212,12 +220,43 @@ public class BlockedCombatManager {
         return name == null ? null : arenas.get(name);
     }
 
-    public BlockedCombatArena arenaOf(UUID id) {
-        String name = playerArena.get(id);
-        return name == null ? null : arenas.get(name);
+    /** 蓝本或房间临时场地都查。 */
+    public BlockedCombatArena getArenaAny(String name) {
+        if (name == null) {
+            return null;
+        }
+        BlockedCombatArena arena = arenas.get(name);
+        if (arena != null) {
+            return arena;
+        }
+        BlockedCombatRoom room = rooms == null ? null : rooms.byArenaName(name);
+        return room == null ? null : room.arena();
     }
 
-    /** 这个坐标属于哪个场地（按区域精确判定）。 */
+    public BlockedCombatRoom roomOfArena(BlockedCombatArena arena) {
+        return arena == null || rooms == null ? null : rooms.byArenaName(arena.getName());
+    }
+
+    public BlockedCombatRooms getRooms() {
+        return rooms;
+    }
+
+    /** 房间被强制移除时清掉玩家映射（离线玩家也要清）。 */
+    public void forgetPlayer(UUID id) {
+        if (id == null) {
+            return;
+        }
+        playerArena.remove(id);
+        HubAPI.clearGame(id);
+        HubAPI.setTabNameColor(id, null);
+    }
+
+    public BlockedCombatArena arenaOf(UUID id) {
+        String name = playerArena.get(id);
+        return name == null ? null : getArenaAny(name);
+    }
+
+    /** 这个坐标属于哪个场地（按区域精确判定，蓝本和房间都算）。 */
     public BlockedCombatArena arenaAt(Location loc) {
         if (loc == null || loc.getWorld() == null) {
             return null;
@@ -225,6 +264,14 @@ public class BlockedCombatManager {
         for (BlockedCombatArena arena : arenas.values()) {
             if (arena.contains(loc, 0)) {
                 return arena;
+            }
+        }
+        if (rooms != null) {
+            for (BlockedCombatRoom room : rooms.all()) {
+                BlockedCombatArena arena = room.arena();
+                if (arena.contains(loc, 0) || arena.containsFill(loc)) {
+                    return arena;
+                }
             }
         }
         return null;
@@ -336,32 +383,33 @@ public class BlockedCombatManager {
     }
 
     public boolean join(Player p, String arenaName) {
-        BlockedCombatArena arena = arenas.get(arenaName);
+        BlockedCombatArena arena = getArenaAny(arenaName);
         if (arena == null) {
-            msg(p, "&c场 &e" + arenaName + "&c 不存在。");
+            msg(p, "&c房间/场地不存在或已结束。");
             return false;
         }
         UUID id = p.getUniqueId();
         if (playerArena.containsKey(id)) {
-            msg(p, "&c你已在其他场。");
+            msg(p, "&c你已在其他房间。");
             return false;
         }
         if (arena.getState() == BlockedCombatArena.State.RUNNING || arena.isFilling()) {
-            msg(p, "&c该场正在游戏中。");
+            msg(p, "&c该房间正在游戏中。");
             return false;
         }
         if (!arena.isReady()) {
-            msg(p, "&c该场还没建好：OP 需要 /bc pos1、pos2、spawn auto、lobby、build。");
+            msg(p, "&c这个房间还没有准备好。");
             return false;
         }
         if (lobbyInside(arena)) {
-            msg(p, "&c等待点在场地区域里面，开局会被随机方块埋住。请 OP 把 /bc lobby 设到场外。");
+            msg(p, "&c等待点在蓝本区域里面，开局会被随机方块埋住。请 OP 把 /bc lobby 设到场外。");
             return false;
         }
         if (arena.getPlayers().size() >= maxPlayers()) {
             msg(p, "&c人数已满（上限 &e" + maxPlayers() + "&c）。");
             return false;
         }
+        BlockedCombatRoom room = roomOfArena(arena);
         playerArena.put(id, arenaName);
         arena.getPlayers().add(id);
         arena.getNames().put(id, p.getName());
@@ -382,12 +430,14 @@ public class BlockedCombatManager {
         HubAPI.setGame(id, GAME);
         giveLeaveBed(p);
         wait(arena).giveReadyItem(p);
-        if (p.isOp()) {
+        if (p.isOp() || (room != null && room.isHost(id))) {
             giveStartPaper(p);
         }
-        msg(p, "&a你已加入 &e" + arenaName + "&a，等待开始…");
+        String label = room == null ? arenaName : room.id();
+        msg(p, "&a你已加入 &e" + label + "&a，等待开始…");
         broadcast(arena, "&e" + p.getName() + "&f 加入了（&e" + arena.getPlayers().size() + "&f 人）");
-        HubAPI.announceJoin(GAME, p.getName(), arenaName);
+        HubAPI.announceJoin(GAME, p.getName(),
+                room == null ? arenaName : room.blueprint().getName());
         updateWaitCountdown(arena);
         reportArena(arena);
         return true;
@@ -406,8 +456,9 @@ public class BlockedCombatManager {
             }
             return;
         }
-        BlockedCombatArena arena = arenas.get(arenaName);
+        BlockedCombatArena arena = getArenaAny(arenaName);
         if (arena != null) {
+            BlockedCombatRoom room = roomOfArena(arena);
             boolean wasActive = arena.getPlayers().remove(id);
             arena.getNames().remove(id);
             arena.getTeamOf().remove(id);
@@ -428,15 +479,23 @@ public class BlockedCombatManager {
                     reportArena(arena);
                 }
             } else {
-                updateWaitCountdown(arena);
-                reportArena(arena);
+                if (room != null) {
+                    rooms.onPlayerLeave(room, p);
+                }
+                if (room == null || rooms.byId(room.id()) != null) {
+                    updateWaitCountdown(arena);
+                    reportArena(arena);
+                }
             }
         }
         if (!silent) {
             p.setInvulnerable(false);
             p.setGameMode(GameMode.SURVIVAL);
+            clearGameItems(p);
             HubAPI.teleportToLobby(p);
             msg(p, "&7你已离开。");
+        } else if (p.isOnline()) {
+            clearGameItems(p);
         }
     }
 
@@ -446,10 +505,12 @@ public class BlockedCombatManager {
         if (arenaName == null) {
             return;
         }
-        BlockedCombatArena arena = arenas.get(arenaName);
+        BlockedCombatArena arena = getArenaAny(arenaName);
         if (arena == null) {
             return;
         }
+        clearGameItems(p);
+        BlockedCombatRoom room = roomOfArena(arena);
         boolean wasActive = arena.getPlayers().remove(id);
         arena.getNames().remove(id);
         arena.getTeamOf().remove(id);
@@ -470,8 +531,13 @@ public class BlockedCombatManager {
                 reportArena(arena);
             }
         } else {
-            updateWaitCountdown(arena);
-            reportArena(arena);
+            if (room != null) {
+                rooms.onPlayerLeave(room, p);
+            }
+            if (room == null || rooms.byId(room.id()) != null) {
+                updateWaitCountdown(arena);
+                reportArena(arena);
+            }
         }
     }
 
@@ -485,21 +551,25 @@ public class BlockedCombatManager {
     }
 
     public boolean start(Player op, String arenaName) {
-        BlockedCombatArena arena = arenas.get(arenaName);
+        BlockedCombatArena arena = getArenaAny(arenaName);
         if (arena == null) {
-            msg(op, "&c场不存在。");
+            msg(op, "&c房间/场地不存在。");
             return false;
         }
         if (arena.getState() == BlockedCombatArena.State.RUNNING || arena.isFilling()) {
-            msg(op, "&c该场已经在游戏中了。");
+            msg(op, "&c该房间已经在游戏中了。");
             return false;
         }
+        BlockedCombatRoom room = roomOfArena(arena);
+        if (room != null) {
+            rooms.prepare(room);
+        }
         if (!arena.isReady()) {
-            msg(op, "&c场地未建好：需要 /bc pos1、pos2、spawn auto、lobby、build。");
+            msg(op, "&c房间还没有准备好。");
             return false;
         }
         if (lobbyInside(arena)) {
-            msg(op, "&c等待点在场地区域里面，开局会把玩家埋住。请把 /bc lobby 设到场外。");
+            msg(op, "&c等待点在蓝本区域里面，开局会把玩家埋住。请把 /bc lobby 设到场外。");
             return false;
         }
         int online = 0;
@@ -516,8 +586,8 @@ public class BlockedCombatManager {
         int teamsUsed = teamsUsed(arena);
         int needed = arena.getMode() == BlockedCombatArena.Mode.TEAM ? teamsUsed : online;
         if (arena.getSpawns().size() < needed) {
-            msg(op, "&c出生点不够：这个玩法需要 &e" + needed + "&c 个，场地只有 &e"
-                    + arena.getSpawns().size() + "&c 个。OP 用 &e/bc spawn auto " + needed + "&c 生成。");
+            msg(op, "&c出生点生成失败（需要 &e" + needed + "&c 个，实际 &e"
+                    + arena.getSpawns().size() + "&c 个），请重试或调整蓝本尺寸。");
             return false;
         }
 
@@ -540,7 +610,8 @@ public class BlockedCombatManager {
             p.setGameMode(GameMode.ADVENTURE);
             p.setInvulnerable(true);
             p.getInventory().clear();
-            p.setHealth(maxHealth(p));            p.setFoodLevel(20);
+            p.setHealth(maxHealth(p));
+            p.setFoodLevel(20);
             p.setFireTicks(0);
             p.teleport(arena.getLobby());
             p.setVelocity(new Vector(0, 0, 0));
@@ -617,7 +688,10 @@ public class BlockedCombatManager {
         final BlockedCombatArena arena;
         final long round;
         final World world;
+        /** 整个槽位（槽位外清空气）。 */
         final int minX, minY, minZ, maxX, maxY, maxZ;
+        /** 实际游戏区域（只在这里随机填充，外壳用基岩/玻璃）。 */
+        final int playMinX, playMinY, playMinZ, playMaxX, playMaxY, playMaxZ;
         final List<int[]> safeCenters;
         final BlockPool pool;
         final BlockPool safePool;
@@ -636,6 +710,7 @@ public class BlockedCombatManager {
 
         FillJob(BlockedCombatArena arena, long round, World world,
                 int minX, int minY, int minZ, int maxX, int maxY, int maxZ,
+                int playMinX, int playMinY, int playMinZ, int playMaxX, int playMaxY, int playMaxZ,
                 List<int[]> safeCenters, BlockPool pool, BlockPool safePool,
                 Map<Material, Integer> barrelLoot, boolean preview, Player requester, Runnable onDone) {
             this.arena = arena;
@@ -647,6 +722,12 @@ public class BlockedCombatManager {
             this.maxX = maxX;
             this.maxY = maxY;
             this.maxZ = maxZ;
+            this.playMinX = playMinX;
+            this.playMinY = playMinY;
+            this.playMinZ = playMinZ;
+            this.playMaxX = playMaxX;
+            this.playMaxY = playMaxY;
+            this.playMaxZ = playMaxZ;
             this.safeCenters = safeCenters;
             this.pool = pool;
             this.safePool = safePool;
@@ -658,6 +739,11 @@ public class BlockedCombatManager {
             this.y = minY;
             this.z = minZ;
             this.total = (long) (maxX - minX + 1) * (maxY - minY + 1) * (maxZ - minZ + 1);
+        }
+
+        boolean inPlay(int x, int y, int z) {
+            return x >= playMinX && x <= playMaxX && y >= playMinY && y <= playMaxY
+                    && z >= playMinZ && z <= playMaxZ;
         }
 
         boolean advance() {
@@ -694,7 +780,9 @@ public class BlockedCombatManager {
             msg(requester, "&c场地没有框好。");
             return;
         }
-        long volume = arena.volume();
+        long volume = (long) (arena.fillMaxX() - arena.fillMinX() + 1)
+                * (arena.fillMaxY() - arena.fillMinY() + 1)
+                * (arena.fillMaxZ() - arena.fillMinZ() + 1);
         if (volume > maxVolume()) {
             msg(requester, "&c区域太大（&e" + volume + "&c 格，上限 &e" + maxVolume() + "&c）。");
             if (!preview) {
@@ -718,17 +806,19 @@ public class BlockedCombatManager {
         Map<Material, Integer> loot = buildBarrelLoot();
 
         FillJob job = new FillJob(arena, round, world,
+                arena.fillMinX(), arena.fillMinY(), arena.fillMinZ(),
+                arena.fillMaxX(), arena.fillMaxY(), arena.fillMaxZ(),
                 arena.minX(), arena.minY(), arena.minZ(), arena.maxX(), arena.maxY(), arena.maxZ(),
                 safeCenters, pool, safePool, loot, preview, requester, onDone);
         fills.put(arena.getName(), job);
         arena.setFilling(true);
 
         // 先把区域内的非玩家实体清掉，避免旧怪/掉落物混进新地图
-        int sizeX = arena.maxX() - arena.minX() + 1;
-        int sizeY = arena.maxY() - arena.minY() + 1;
-        int sizeZ = arena.maxZ() - arena.minZ() + 1;
+        int sizeX = arena.fillMaxX() - arena.fillMinX() + 1;
+        int sizeY = arena.fillMaxY() - arena.fillMinY() + 1;
+        int sizeZ = arena.fillMaxZ() - arena.fillMinZ() + 1;
         for (Entity entity : world.getNearbyEntities(
-                new Location(world, arena.minX(), arena.minY(), arena.minZ()),
+                new Location(world, arena.fillMinX(), arena.fillMinY(), arena.fillMinZ()),
                 sizeX, sizeY, sizeZ)) {
             if (!(entity instanceof Player)) {
                 entity.remove();
@@ -791,6 +881,21 @@ public class BlockedCombatManager {
     }
 
     private Material pickBlock(FillJob job, int x, int y, int z) {
+        if (!job.inPlay(x, y, z)) {
+            // 房间槽位里、实际场地外的部分全部补基岩
+            return Material.BEDROCK;
+        }
+        // 封闭外壳：最底层和四壁基岩，最顶层不可破坏玻璃
+        if (y == job.playMinY) {
+            return Material.BEDROCK;
+        }
+        if (y == job.playMaxY) {
+            return Material.GLASS;
+        }
+        if (x == job.playMinX || x == job.playMaxX
+                || z == job.playMinZ || z == job.playMaxZ) {
+            return Material.BEDROCK;
+        }
         boolean safe = false;
         int safeSq = safeRadius() * safeRadius();
         if (safeSq > 0) {
@@ -903,7 +1008,7 @@ public class BlockedCombatManager {
                 continue;
             }
             Location spawn = arena.getSpawnOf().getOrDefault(id, arena.getLobby());
-            carveSpawn(p.getWorld(), spawn);
+            carveSpawn(spawn.getWorld(), spawn);
             p.teleport(spawn);
             p.setGameMode(GameMode.SURVIVAL);
             p.setInvulnerable(false);
@@ -983,6 +1088,29 @@ public class BlockedCombatManager {
         BukkitTask task = timers.remove(arenaName);
         if (task != null) {
             task.cancel();
+        }
+    }
+
+    private void cancelFill(BlockedCombatArena arena) {
+        FillJob job = fills.remove(arena.getName());
+        if (job != null) {
+            job.done = true;
+            job.cancel();
+        }
+        arena.setFilling(false);
+    }
+
+    /** 房间结束时清掉这个临时场地的等待倒计时/填图任务/侧边栏。 */
+    public void cleanupRoomArena(BlockedCombatArena arena) {
+        cancelFill(arena);
+        cancelTimer(arena.getName());
+        liveSidebar.hide("blockedcombat:" + arena.getName());
+        WaitCountdown countdown = waits.remove(arena.getName());
+        if (countdown != null) {
+            for (UUID id : new ArrayList<>(arena.getPlayers())) {
+                countdown.removeReady(id);
+            }
+            countdown.cancel();
         }
     }
 
@@ -1205,6 +1333,9 @@ public class BlockedCombatManager {
     }
 
     public void reportArena(BlockedCombatArena arena) {
+        if (arena.isEphemeral()) {
+            return;
+        }
         boolean playing = arena.getState() == BlockedCombatArena.State.RUNNING;
         String extra = null;
         if (arena.isFilling()) {
@@ -1293,6 +1424,16 @@ public class BlockedCombatManager {
         }
         arena.setState(BlockedCombatArena.State.WAITING);
         cancelTimer(arena.getName());
+        cancelFill(arena);
+        if (startCountdown != null) {
+            startCountdown.cancel("blockedcombat:" + arena.getName());
+        }
+        WaitCountdown countdown = waits.get(arena.getName());
+        if (countdown != null) {
+            for (UUID id : new ArrayList<>(arena.getPlayers())) {
+                countdown.removeReady(id);
+            }
+        }
         liveSidebar.hide("blockedcombat:" + arena.getName());
 
         List<Score> scores = rank(arena);
@@ -1395,6 +1536,13 @@ public class BlockedCombatManager {
         arena.getNames().clear();
         arena.resetRoundState();
         arena.setFilling(false);
+        if (arena.isEphemeral()) {
+            BlockedCombatRoom room = rooms.byArenaName(arena.getName());
+            if (room != null) {
+                rooms.removeRoom(room);
+            }
+            return;
+        }
         reportArena(arena);
         updateWaitCountdown(arena);
     }
@@ -1507,7 +1655,8 @@ public class BlockedCombatManager {
     public boolean removeArena(String name) {
         BlockedCombatArena arena = arenas.get(name);
         if (arena == null || arena.getState() == BlockedCombatArena.State.RUNNING
-                || arena.isFilling() || !arena.getPlayers().isEmpty()) {
+                || arena.isFilling() || !arena.getPlayers().isEmpty()
+                || (rooms != null && rooms.inUse(name))) {
             return false;
         }
         WaitCountdown countdown = waits.remove(name);
@@ -1525,7 +1674,8 @@ public class BlockedCombatManager {
         BlockedCombatArena arena = arenas.get(oldName);
         if (arena == null || !validName(newName) || arenas.containsKey(newName)
                 || arena.getState() == BlockedCombatArena.State.RUNNING
-                || arena.isFilling() || !arena.getPlayers().isEmpty()) {
+                || arena.isFilling() || !arena.getPlayers().isEmpty()
+                || (rooms != null && rooms.inUse(oldName))) {
             return false;
         }
         WaitCountdown countdown = waits.remove(oldName);
@@ -1651,11 +1801,7 @@ public class BlockedCombatManager {
     // ---------- 道具 ----------
 
     public void giveLeaveBed(Player p) {
-        if (WaitCountdown.isGloballySuppressed()) {
-            return;
-        }
-        ItemStack bed = new ItemStack(Material.RED_BED);
-        ItemMeta meta = bed.getItemMeta();
+        ItemStack bed = new ItemStack(Material.RED_BED);        ItemMeta meta = bed.getItemMeta();
         if (meta != null) {
             meta.displayName(Chat.noItalic(Chat.color("&c退出游戏 &7(右键)")));
             meta.getPersistentDataContainer().set(leaveBedKey, PersistentDataType.BYTE, (byte) 1);
@@ -1691,13 +1837,34 @@ public class BlockedCombatManager {
         return meta != null && meta.getPersistentDataContainer().has(key, PersistentDataType.BYTE);
     }
 
+    /** 离开房间/回大厅时清掉准备染料、退出床、开始纸。 */
+    private void clearGameItems(Player p) {
+        ItemStack[] contents = p.getInventory().getContents();
+        boolean changed = false;
+        for (int i = 0; i < contents.length; i++) {
+            ItemStack item = contents[i];
+            if (item == null) {
+                continue;
+            }
+            if (ReadyItems.isReadyItem(item) || isLeaveBed(item) || isStartPaper(item)) {
+                p.getInventory().setItem(i, null);
+                changed = true;
+            }
+        }
+        if (changed) {
+            p.updateInventory();
+        }
+    }
+
     public void handleStartPaper(Player p) {
         BlockedCombatArena arena = arenaOf(p.getUniqueId());
         if (arena == null || arena.getState() != BlockedCombatArena.State.WAITING) {
             return;
         }
-        if (!p.isOp() && !p.hasPermission("bc.admin")) {
-            msg(p, "&c只有管理员（OP 或 bc.admin）可以开始。");
+        BlockedCombatRoom room = roomOfArena(arena);
+        boolean host = room != null && room.isHost(p.getUniqueId());
+        if (!p.isOp() && !p.hasPermission("bc.admin") && !host) {
+            msg(p, "&c只有房主或管理员可以开始。");
             return;
         }
         start(p, arena.getName());

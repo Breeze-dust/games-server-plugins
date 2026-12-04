@@ -88,8 +88,8 @@ games:
   name: 惊天矿工团
   alias: 惊天矿工团
   color: '6'
-  command: bc join
-  join-prefix: bc join
+  command: bc menu
+  join-prefix: bc menu
 
 # tab 列表设置
 tab:
@@ -231,9 +231,10 @@ menu:
       material: IRON_PICKAXE
       name: '&6&l惊天矿工团'
       lore:
-      - '&7随机方块竞技场里挖矿、找木桶、发育、混战'
-      - '&7生命用完转旁观，活到最后的一方获胜'
-      action: game:惊天矿工团
+      - '&7创建/加入房间，每局随机方块竞技场'
+      - '&7人数越多场地越大，出生点自动生成'
+      - '&7挖矿、找木桶、发育、混战'
+      action: cmd:bc menu
   rows: 6
   sub:
     天坑:

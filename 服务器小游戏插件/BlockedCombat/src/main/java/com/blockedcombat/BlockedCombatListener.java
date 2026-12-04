@@ -52,6 +52,10 @@ public class BlockedCombatListener implements Listener {
             return;
         }
         Player player = event.getPlayer();
+        if (isSealed(arena, block)) {
+            event.setCancelled(true);
+            return;
+        }
         if (arena.getState() != BlockedCombatArena.State.RUNNING
                 || !manager().isParticipant(arena, player.getUniqueId())
                 || arena.getLives().getOrDefault(player.getUniqueId(), 0) <= 0) {
@@ -249,7 +253,8 @@ public class BlockedCombatListener implements Listener {
             event.setCancelled(true);
             return;
         }
-        event.blockList().removeIf(block -> !arena.contains(block.getLocation(), 0));
+        event.blockList().removeIf(block ->
+                !arena.contains(block.getLocation(), 0) || isSealed(arena, block));
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)
@@ -262,7 +267,16 @@ public class BlockedCombatListener implements Listener {
             event.setCancelled(true);
             return;
         }
-        event.blockList().removeIf(block -> !arena.contains(block.getLocation(), 0));
+        event.blockList().removeIf(block ->
+                !arena.contains(block.getLocation(), 0) || isSealed(arena, block));
+    }
+
+    /** 场地外壳：基岩与顶层的玻璃永远不可破坏。 */
+    private boolean isSealed(BlockedCombatArena arena, Block block) {
+        if (block.getType() == Material.BEDROCK) {
+            return true;
+        }
+        return block.getType() == Material.GLASS && block.getY() == arena.maxY();
     }
 
     @EventHandler

@@ -22,6 +22,7 @@ public class BlockedCombatPlugin extends JavaPlugin {
             bc.setTabCompleter(command);
         }
         getServer().getPluginManager().registerEvents(new BlockedCombatListener(this), this);
+        getServer().getPluginManager().registerEvents(new BlockedCombatMenuListener(this), this);
         HubAPI.registerLobbyHandler(player -> manager.leave(player, true));
 
         getLogger().info("惊天矿工团（BlockedCombat）已启用。");

@@ -40,6 +40,11 @@ public class BlockedCombatArena {
     private int teams = 4;
     /** /bc build 生成过一次随机预览图。 */
     private boolean built;
+    /** 房间用的临时场地：不进 config、不上报主城菜单。 */
+    private boolean ephemeral;
+    /** 随机填充范围（房间副本的整格槽位）；不设时等于 pos1/pos2 区域。 */
+    private boolean hasFillBounds;
+    private int fillMinX, fillMinY, fillMinZ, fillMaxX, fillMaxY, fillMaxZ;
 
     // ---------- 运行时 ----------
     private State state = State.WAITING;
@@ -137,6 +142,69 @@ public class BlockedCombatArena {
         this.built = built;
     }
 
+    public boolean isEphemeral() {
+        return ephemeral;
+    }
+
+    public void setEphemeral(boolean ephemeral) {
+        this.ephemeral = ephemeral;
+    }
+
+    /** 房间副本：pos1/pos2 = 实际游戏区域，fill = 整个槽位（槽位外清成空气）。 */
+    public void setFillBounds(int minX, int minY, int minZ, int maxX, int maxY, int maxZ) {
+        this.hasFillBounds = true;
+        this.fillMinX = minX;
+        this.fillMinY = minY;
+        this.fillMinZ = minZ;
+        this.fillMaxX = maxX;
+        this.fillMaxY = maxY;
+        this.fillMaxZ = maxZ;
+    }
+
+    public void clearFillBounds() {
+        this.hasFillBounds = false;
+    }
+
+    public boolean hasFillBounds() {
+        return hasFillBounds;
+    }
+
+    public int fillMinX() {
+        return hasFillBounds ? fillMinX : minX();
+    }
+
+    public int fillMinY() {
+        return hasFillBounds ? fillMinY : minY();
+    }
+
+    public int fillMinZ() {
+        return hasFillBounds ? fillMinZ : minZ();
+    }
+
+    public int fillMaxX() {
+        return hasFillBounds ? fillMaxX : maxX();
+    }
+
+    public int fillMaxY() {
+        return hasFillBounds ? fillMaxY : maxY();
+    }
+
+    public int fillMaxZ() {
+        return hasFillBounds ? fillMaxZ : maxZ();
+    }
+
+    /** 坐标是否落在整格填充范围（房间槽位）里。 */
+    public boolean containsFill(Location loc) {
+        if (!hasFillBounds || loc == null || loc.getWorld() == null || !loc.getWorld().equals(getWorld())) {
+            return false;
+        }
+        int x = loc.getBlockX();
+        int y = loc.getBlockY();
+        int z = loc.getBlockZ();
+        return x >= fillMinX && x <= fillMaxX && y >= fillMinY && y <= fillMaxY
+                && z >= fillMinZ && z <= fillMaxZ;
+    }
+
     public State getState() {
         return state;
     }
@@ -215,9 +283,9 @@ public class BlockedCombatArena {
                 && pos1.getWorld().equals(pos2.getWorld());
     }
 
-    /** 可以等待/开局：区域 + 等待点 + 至少一个出生点 + 已生成预览。 */
+    /** 可以开房：区域 + 等待点（等待点所在世界必须已加载）。 */
     public boolean isReady() {
-        return hasGeometry() && lobby != null && !spawns.isEmpty() && built;
+        return hasGeometry() && lobby != null && lobby.getWorld() != null;
     }
 
     public World getWorld() {
@@ -269,8 +337,7 @@ public class BlockedCombatArena {
     }
 
     /** 两个出生点是否太近（口袋会重叠）。 */
-    public static boolean tooClose(Location a, Location b, int minDistance) {
-        if (a == null || b == null || a.getWorld() == null || !a.getWorld().equals(b.getWorld())) {
+    public static boolean tooClose(Location a, Location b, int minDistance) {        if (a == null || b == null || a.getWorld() == null || !a.getWorld().equals(b.getWorld())) {
             return false;
         }
         int dx = Math.abs(a.getBlockX() - b.getBlockX());
