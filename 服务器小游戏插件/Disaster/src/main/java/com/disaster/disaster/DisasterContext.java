@@ -45,6 +45,7 @@ public final class DisasterContext {
     private final Set<UUID> spawned = new LinkedHashSet<>();
     private final Map<UUID, List<PotionEffectType>> effects = new HashMap<>();
     private final Set<UUID> noGravity = new LinkedHashSet<>();
+    private final Set<UUID> weatherPlayers = new LinkedHashSet<>();
 
     public DisasterContext(DisasterPlugin plugin, DisasterArena arena, String disasterId) {
         this.plugin = plugin;
@@ -177,6 +178,15 @@ public final class DisasterContext {
         }
     }
 
+    /** 只改这名玩家自己的天气，不影响同一世界里的其它房间。 */
+    public void weather(Player player, org.bukkit.WeatherType type) {
+        if (player == null) {
+            return;
+        }
+        player.setPlayerWeather(type);
+        weatherPlayers.add(player.getUniqueId());
+    }
+
     public void setMoveHook(MoveHook hook) {
         arena.setMoveHook(this, hook);
     }
@@ -228,6 +238,14 @@ public final class DisasterContext {
             }
         }
         noGravity.clear();
+
+        for (UUID id : weatherPlayers) {
+            Player player = Bukkit.getPlayer(id);
+            if (player != null) {
+                player.resetPlayerWeather();
+            }
+        }
+        weatherPlayers.clear();
 
         arena.clearHooks(this);
     }

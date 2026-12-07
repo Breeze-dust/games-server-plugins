@@ -30,7 +30,7 @@ public class BlizzardDisaster implements Disaster {
         timer++;
         for (Player player : ctx.alive()) {
             player.getWorld().spawnParticle(Particle.SNOWFLAKE,
-                    player.getLocation().add(0.0, 1.0, 0.0), 12, 2.0, 2.0, 2.0, 0.02);
+                    player.getLocation().add(0.0, 1.0, 0.0), 30, 3.0, 2.0, 3.0, 0.02);
             ctx.effect(player, PotionEffectType.SLOWNESS, 3, 1);
             if (timer % 3 == 0) {
                 player.damage(1.0);

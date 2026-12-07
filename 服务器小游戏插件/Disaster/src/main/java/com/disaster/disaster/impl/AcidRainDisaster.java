@@ -5,8 +5,10 @@ import com.disaster.disaster.DisasterContext;
 import com.disaster.disaster.DisasterDef;
 import org.bukkit.Location;
 import org.bukkit.Particle;
+import org.bukkit.WeatherType;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
+import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 
 public class AcidRainDisaster implements Disaster {
@@ -24,28 +26,34 @@ public class AcidRainDisaster implements Disaster {
     @Override
     public void start(DisasterContext ctx) {
         timer = 0;
+        for (Player player : ctx.alive()) {
+            ctx.weather(player, WeatherType.DOWNFALL);
+        }
         ctx.broadcast("&a&l酸雨 &7正在腐蚀一切！");
     }
 
     @Override
     public void pulse(DisasterContext ctx) {
         timer++;
-        if (timer % 2 != 0) {
-            return;
-        }
         for (Player player : ctx.alive()) {
+            ctx.weather(player, WeatherType.DOWNFALL);
             Location loc = player.getLocation();
             World world = loc.getWorld();
             if (world == null) {
                 continue;
             }
+            // 玩家头顶的雨滴，让「下雨」不只存在于状态栏
+            world.spawnParticle(Particle.FALLING_WATER,
+                    loc.clone().add(0.0, 4.0, 0.0), 18, 2.5, 1.0, 2.5, 0.0);
+            if (timer % 2 != 0) {
+                continue;
+            }
             if (world.getHighestBlockYAt(loc) > loc.getBlockY()) {
                 continue;
             }
-            world.spawnParticle(Particle.HAPPY_VILLAGER, loc.add(0.0, 1.0, 0.0),
-                    8, 0.6, 1.0, 0.6, 0.0);
-            player.addPotionEffect(new org.bukkit.potion.PotionEffect(
-                    PotionEffectType.POISON, 100, 0));
+            world.spawnParticle(Particle.HAPPY_VILLAGER, loc.clone().add(0.0, 1.0, 0.0),
+                    10, 0.7, 1.0, 0.7, 0.0);
+            player.addPotionEffect(new PotionEffect(PotionEffectType.POISON, 100, 0));
             player.damage(1.0);
             ctx.tag(player, 4000L);
         }

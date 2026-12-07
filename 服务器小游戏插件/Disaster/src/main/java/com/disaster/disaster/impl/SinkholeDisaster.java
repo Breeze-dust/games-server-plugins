@@ -6,7 +6,6 @@ import com.disaster.disaster.DisasterDef;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
-import org.bukkit.entity.Player;
 
 public class SinkholeDisaster implements Disaster {
 
@@ -20,17 +19,17 @@ public class SinkholeDisaster implements Disaster {
 
     @Override
     public void start(DisasterContext ctx) {
-        ctx.broadcast("&8&l地面开始塌陷！");
+        ctx.broadcast("&8&l地面开始随机塌陷！");
     }
 
     @Override
     public void pulse(DisasterContext ctx) {
-        Player player = ctx.randomAlive();
-        if (player == null) {
+        // 随机挑场地里的地面，不追人
+        Location center = ctx.randomGround(3.0);
+        if (center == null) {
             return;
         }
-        World world = player.getWorld();
-        Location center = player.getLocation();
+        World world = center.getWorld();
         int radius = 2;
         int depth = 4;
         for (int dx = -radius; dx <= radius; dx++) {
@@ -47,6 +46,5 @@ public class SinkholeDisaster implements Disaster {
                 }
             }
         }
-        ctx.tag(player, 4000L);
     }
 }
