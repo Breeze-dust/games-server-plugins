@@ -19,6 +19,7 @@ public class ZeroGravityDisaster implements Disaster {
     public void start(DisasterContext ctx) {
         for (Player player : ctx.alive()) {
             ctx.noGravity(player, true);
+            ctx.allowFlight(player, true);
         }
         ctx.broadcast("&d&l零重力 &7——你飘起来了！");
     }
@@ -27,6 +28,7 @@ public class ZeroGravityDisaster implements Disaster {
     public void pulse(DisasterContext ctx) {
         for (Player player : ctx.alive()) {
             ctx.noGravity(player, true);
+            ctx.allowFlight(player, true);
         }
     }
 
@@ -34,6 +36,7 @@ public class ZeroGravityDisaster implements Disaster {
     public void stop(DisasterContext ctx) {
         for (Player player : ctx.alive()) {
             ctx.noGravity(player, false);
+            ctx.allowFlight(player, false);
         }
     }
 }

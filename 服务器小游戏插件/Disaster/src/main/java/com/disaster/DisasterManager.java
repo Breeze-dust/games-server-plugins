@@ -152,6 +152,9 @@ public final class DisasterManager {
             for (UUID id : new ArrayList<>(arena.getPlayers())) {
                 Player player = Bukkit.getPlayer(id);
                 if (player != null) {
+                    player.setGravity(true);
+                    player.setAllowFlight(false);
+                    player.setFlying(false);
                     ArenaBorder.clear(player);
                     HubAPI.clearGame(id);
                     HubAPI.teleportToLobby(player);
@@ -328,6 +331,8 @@ public final class DisasterManager {
 
         player.getInventory().clear();
         player.setGameMode(GameMode.ADVENTURE);
+        player.setAllowFlight(false);
+        player.setFlying(false);
         player.setHealth(20.0);
         player.setFoodLevel(20);
         player.getActivePotionEffects().forEach(effect -> player.removePotionEffect(effect.getType()));
@@ -468,6 +473,8 @@ public final class DisasterManager {
 
         HubAPI.clearGame(id);
         ArenaBorder.clear(player);
+        player.setAllowFlight(false);
+        player.setFlying(false);
         if (!silent) {
             player.setGameMode(GameMode.SURVIVAL);
             player.setHealth(20.0);
@@ -901,6 +908,8 @@ public final class DisasterManager {
                     scale.setBaseValue(1.0);
                 }
                 player.setGravity(true);
+                player.setAllowFlight(false);
+                player.setFlying(false);
                 ArenaBorder.clear(player);
                 HubAPI.teleportToLobby(player);
             }

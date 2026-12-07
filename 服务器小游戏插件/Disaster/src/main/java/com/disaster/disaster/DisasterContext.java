@@ -46,6 +46,7 @@ public final class DisasterContext {
     private final Map<UUID, List<PotionEffectType>> effects = new HashMap<>();
     private final Set<UUID> noGravity = new LinkedHashSet<>();
     private final Set<UUID> weatherPlayers = new LinkedHashSet<>();
+    private final Map<UUID, Boolean> originalFlight = new HashMap<>();
 
     public DisasterContext(DisasterPlugin plugin, DisasterArena arena, String disasterId) {
         this.plugin = plugin;
@@ -187,6 +188,27 @@ public final class DisasterContext {
         weatherPlayers.add(player.getUniqueId());
     }
 
+    /**
+     * 临时放开飞行权限。原版会在玩家连续离地约 4 秒时踢人（"Flying is not enabled"），
+     * 零重力/龙卷风这种长时间滞空的灾难必须放开一下。
+     */
+    public void allowFlight(Player player, boolean allow) {
+        if (player == null) {
+            return;
+        }
+        UUID id = player.getUniqueId();
+        if (allow) {
+            originalFlight.putIfAbsent(id, player.getAllowFlight());
+            player.setAllowFlight(true);
+        } else {
+            Boolean original = originalFlight.remove(id);
+            player.setAllowFlight(original != null && original);
+            if (!player.getAllowFlight()) {
+                player.setFlying(false);
+            }
+        }
+    }
+
     public void setMoveHook(MoveHook hook) {
         arena.setMoveHook(this, hook);
     }
@@ -246,6 +268,17 @@ public final class DisasterContext {
             }
         }
         weatherPlayers.clear();
+
+        for (Map.Entry<UUID, Boolean> entry : originalFlight.entrySet()) {
+            Player player = Bukkit.getPlayer(entry.getKey());
+            if (player != null) {
+                player.setAllowFlight(entry.getValue());
+                if (!player.getAllowFlight()) {
+                    player.setFlying(false);
+                }
+            }
+        }
+        originalFlight.clear();
 
         arena.clearHooks(this);
     }
