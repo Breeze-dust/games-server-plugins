@@ -348,6 +348,20 @@ public final class DisasterListener implements Listener {
         }
     }
 
+    /** 放开 allowFlight 是为了躲原版反飞行踢人，但不允许玩家真的起飞。 */
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onToggleFlight(org.bukkit.event.player.PlayerToggleFlightEvent event) {
+        if (!event.isFlying()) {
+            return;
+        }
+        Player player = event.getPlayer();
+        DisasterArena arena = manager.arenaOf(player);
+        if (arena != null && arena.isLive() && arena.isAlive(player.getUniqueId())) {
+            event.setCancelled(true);
+            player.setFlying(false);
+        }
+    }
+
     /** 本插件刷出来的僵尸不允许白天自燃。 */
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onCombust(org.bukkit.event.entity.EntityCombustEvent event) {
