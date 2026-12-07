@@ -371,7 +371,7 @@ public final class DisasterListener implements Listener {
     public void onRespawn(PlayerRespawnEvent event) {
         Player player = event.getPlayer();
         DisasterArena arena = manager.arenaOf(player);
-        if (arena == null) {
+        if (arena == null || arena.getState() != DisasterArena.State.LIVE) {
             return;
         }
         Location spot = arena.getSpectatorSpot();

@@ -496,6 +496,9 @@ public final class DisasterManager {
         ArenaBorder.clear(player);
         player.setAllowFlight(false);
         player.setFlying(false);
+        if (player.getGameMode() == GameMode.SPECTATOR) {
+            player.setGameMode(GameMode.SURVIVAL);
+        }
         if (!silent) {
             player.setGameMode(GameMode.SURVIVAL);
             player.setHealth(20.0);
@@ -851,22 +854,28 @@ public final class DisasterManager {
     }
 
     public void onRespawn(DisasterArena arena, Player player) {
-        if (arena == null) {
+        // 只在对局进行中把死亡玩家转成旁观；结算/回大厅后绝不能补设 SPECTATOR
+        if (arena == null || arena.getState() != DisasterArena.State.LIVE) {
             return;
         }
-        if (arena.getState() == DisasterArena.State.LIVE
-                || arena.getState() == DisasterArena.State.ENDING) {
-            Location spot = arena.getSpectatorSpot();
-            if (spot != null) {
-                player.teleport(spot);
-            }
-            ArenaBorder.apply(player, arena);
-            Bukkit.getScheduler().runTask(plugin, () -> {
-                if (player.isOnline()) {
-                    player.setGameMode(GameMode.SPECTATOR);
-                }
-            });
+        if (!arena.isInGame(player.getUniqueId())) {
+            return;
         }
+        Location spot = arena.getSpectatorSpot();
+        if (spot != null) {
+            player.teleport(spot);
+        }
+        ArenaBorder.apply(player, arena);
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            if (!player.isOnline()) {
+                return;
+            }
+            if (arena.getState() != DisasterArena.State.LIVE
+                    || !arena.isInGame(player.getUniqueId())) {
+                return;
+            }
+            player.setGameMode(GameMode.SPECTATOR);
+        });
     }
 
     // ---------- 结算 ----------
@@ -963,6 +972,14 @@ public final class DisasterManager {
                 player.setFlying(false);
                 ArenaBorder.clear(player);
                 HubAPI.teleportToLobby(player);
+                // 结算后下一 tick 再兜底一次，清掉任何延迟任务残留的旁观/飞行状态
+                Bukkit.getScheduler().runTask(plugin, () -> {
+                    if (player.isOnline() && arenaOf(player) == null) {
+                        player.setGameMode(GameMode.SURVIVAL);
+                        player.setAllowFlight(false);
+                        player.setFlying(false);
+                    }
+                });
             }
         }
         arena.getPlayers().clear();
