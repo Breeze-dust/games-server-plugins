@@ -43,18 +43,12 @@ public class TntRainDisaster implements Disaster {
                 if (ctx.spawnedCount() >= ctx.entityCap()) {
                     return;
                 }
-                Player player = ctx.randomAlive();
-                if (player == null) {
+                // 全场随机落点，避免人少时全挤在一个人附近
+                Location spawn = ctx.skySpawn(10);
+                if (spawn == null) {
                     return;
                 }
-                Location target = player.getLocation().clone().add(
-                        ctx.random().nextDouble(-10.0, 10.0), 0.0,
-                        ctx.random().nextDouble(-10.0, 10.0));
-                if (!ctx.inside(target)) {
-                    continue;
-                }
-                Location spawn = new Location(target.getWorld(), target.getX(),
-                        ctx.skyY(10) + ctx.random().nextDouble(5.0), target.getZ());
+                spawn.add(0.0, ctx.random().nextDouble(5.0), 0.0);
                 TNTPrimed tnt = spawn.getWorld().spawn(spawn, TNTPrimed.class);
                 // 长引信：保证不会在半空爆炸；落地点燃由 igniteLanded 负责
                 tnt.setFuseTicks(600);
