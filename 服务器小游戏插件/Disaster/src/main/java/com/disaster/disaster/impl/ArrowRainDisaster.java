@@ -24,20 +24,22 @@ public class ArrowRainDisaster implements Disaster {
 
     @Override
     public void pulse(DisasterContext ctx) {
-        int count = 240 + ctx.random().nextInt(151);
-        for (int i = 0; i < count; i++) {
-            if (ctx.spawnedCount() >= ctx.entityCap()) {
-                return;
+        int count = ctx.scaled(240 + ctx.random().nextInt(151));
+        ctx.stagger(count, 6, amount -> {
+            for (int i = 0; i < amount; i++) {
+                if (ctx.spawnedCount() >= ctx.entityCap()) {
+                    return;
+                }
+                Location spawn = ctx.skySpawn(2);
+                if (spawn == null) {
+                    return;
+                }
+                Arrow arrow = spawn.getWorld().spawnArrow(spawn,
+                        new Vector(0.0, -1.0, 0.0), 1.4f, 0.06f);
+                arrow.setDamage(2.0);
+                arrow.setPickupStatus(AbstractArrow.PickupStatus.DISALLOWED);
+                ctx.track(arrow);
             }
-            Location spawn = ctx.skySpawn(2);
-            if (spawn == null) {
-                return;
-            }
-            Arrow arrow = spawn.getWorld().spawnArrow(spawn,
-                    new Vector(0.0, -1.0, 0.0), 1.4f, 0.06f);
-            arrow.setDamage(2.0);
-            arrow.setPickupStatus(AbstractArrow.PickupStatus.DISALLOWED);
-            ctx.track(arrow);
-        }
+        });
     }
 }

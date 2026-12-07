@@ -31,6 +31,7 @@ public final class DisasterArenaSettings {
     private final Map<String, Integer> weights = new HashMap<>();
     private final Map<String, Integer> triggers = new HashMap<>();
     private final Map<String, Integer> durations = new HashMap<>();
+    private final Map<String, Double> multipliers = new HashMap<>();
     private final Set<String> onlyEnabled = new LinkedHashSet<>();
 
     public DisasterArenaSettings(FileConfiguration root, ConfigurationSection arena) {
@@ -80,6 +81,9 @@ public final class DisasterArenaSettings {
             }
             if (entry.isSet("duration-seconds")) {
                 durations.put(id, entry.getInt("duration-seconds"));
+            }
+            if (entry.isSet("multiplier")) {
+                multipliers.put(id, entry.getDouble("multiplier"));
             }
         }
     }
@@ -162,6 +166,11 @@ public final class DisasterArenaSettings {
     public int getDurationSeconds(String id, int fallback) {
         int value = durations.getOrDefault(id, fallback);
         return Math.max(1, Math.min(Math.max(1, maxDurationSeconds), value));
+    }
+
+    /** 单个灾难的数量倍率（config 的 disasters.<id>.multiplier，默认 1.0）。 */
+    public double getMultiplier(String id) {
+        return Math.max(0.0, multipliers.getOrDefault(id, 1.0));
     }
 
     public List<String> describeEnabled() {

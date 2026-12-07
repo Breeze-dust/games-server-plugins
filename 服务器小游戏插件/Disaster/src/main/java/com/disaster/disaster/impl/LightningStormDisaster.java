@@ -27,13 +27,10 @@ public class LightningStormDisaster implements Disaster {
 
     @Override
     public void pulse(DisasterContext ctx) {
-        // 全场随机落雷，不追人；落点取该列最顶部方块（有顶棚就劈在顶棚上）
         World world = ctx.arena().getWorld();
         if (world == null) {
             return;
         }
-        Set<UUID> hit = new HashSet<>();
-        int strikes = 60 + ctx.random().nextInt(61);
         int minX = ctx.arena().getMinX() + 2;
         int maxX = ctx.arena().getMaxX() - 2;
         int minZ = ctx.arena().getMinZ() + 2;
@@ -44,30 +41,38 @@ public class LightningStormDisaster implements Disaster {
             minZ = ctx.arena().getMinZ();
             maxZ = ctx.arena().getMaxZ();
         }
-        for (int i = 0; i < strikes; i++) {
-            int x = minX + ctx.random().nextInt(maxX - minX + 1);
-            int z = minZ + ctx.random().nextInt(maxZ - minZ + 1);
-            int topY = world.getHighestBlockYAt(x, z);
-            Location strike = new Location(world, x + 0.5, topY + 1.0, z + 0.5);
-            world.strikeLightningEffect(strike);
-            for (Player player : ctx.alive()) {
-                if (hit.contains(player.getUniqueId())) {
-                    continue;
+        final int fminX = minX;
+        final int fmaxX = maxX;
+        final int fminZ = minZ;
+        final int fmaxZ = maxZ;
+        final Set<UUID> hit = new HashSet<>();
+        int strikes = ctx.scaled(60 + ctx.random().nextInt(61));
+        ctx.stagger(strikes, 5, amount -> {
+            for (int i = 0; i < amount; i++) {
+                int x = fminX + ctx.random().nextInt(fmaxX - fminX + 1);
+                int z = fminZ + ctx.random().nextInt(fmaxZ - fminZ + 1);
+                int topY = world.getHighestBlockYAt(x, z);
+                Location strike = new Location(world, x + 0.5, topY + 1.0, z + 0.5);
+                world.strikeLightningEffect(strike);
+                for (Player player : ctx.alive()) {
+                    if (hit.contains(player.getUniqueId())) {
+                        continue;
+                    }
+                    if (player.getWorld() != world) {
+                        continue;
+                    }
+                    if (!exposed(player.getLocation())) {
+                        continue;
+                    }
+                    if (player.getLocation().distanceSquared(strike) > 9.0) {
+                        continue;
+                    }
+                    player.damage(3.0);
+                    ctx.tag(player, 5000L);
+                    hit.add(player.getUniqueId());
                 }
-                if (player.getWorld() != world) {
-                    continue;
-                }
-                if (!exposed(player.getLocation())) {
-                    continue;
-                }
-                if (player.getLocation().distanceSquared(strike) > 9.0) {
-                    continue;
-                }
-                player.damage(3.0);
-                ctx.tag(player, 5000L);
-                hit.add(player.getUniqueId());
             }
-        }
+        });
     }
 
     /** 该位置上方没有遮挡（露天）。 */

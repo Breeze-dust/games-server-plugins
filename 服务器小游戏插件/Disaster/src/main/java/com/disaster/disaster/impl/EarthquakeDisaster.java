@@ -37,21 +37,23 @@ public class EarthquakeDisaster implements Disaster {
                     .add(new Vector(ctx.random().nextDouble(-0.15, 0.15), 0.15,
                             ctx.random().nextDouble(-0.15, 0.15))));
         }
-        int count = 90 + ctx.random().nextInt(91);
-        for (int i = 0; i < count; i++) {
-            if (ctx.spawnedCount() >= ctx.entityCap()) {
-                return;
+        int count = ctx.scaled(90 + ctx.random().nextInt(91));
+        ctx.stagger(count, 5, amount -> {
+            for (int i = 0; i < amount; i++) {
+                if (ctx.spawnedCount() >= ctx.entityCap()) {
+                    return;
+                }
+                Location spawn = ctx.skySpawn(6);
+                if (spawn == null) {
+                    return;
+                }
+                Material material = ctx.random().nextBoolean() ? Material.SAND : Material.GRAVEL;
+                FallingBlock block = spawn.getWorld().spawnFallingBlock(spawn, material.createBlockData());
+                block.setDropItem(false);
+                block.setHurtEntities(true);
+                ctx.track(block);
             }
-            Location spawn = ctx.randomAt(ctx.arena().getMaxY() - 1.0);
-            if (spawn == null) {
-                return;
-            }
-            Material material = ctx.random().nextBoolean() ? Material.SAND : Material.GRAVEL;
-            FallingBlock block = spawn.getWorld().spawnFallingBlock(spawn, material.createBlockData());
-            block.setDropItem(false);
-            block.setHurtEntities(true);
-            ctx.track(block);
-        }
+        });
         if (timer % 3 == 0) {
             for (Player player : ctx.alive()) {
                 player.damage(1.0);

@@ -24,23 +24,27 @@ public class FireballShowerDisaster implements Disaster {
 
     @Override
     public void pulse(DisasterContext ctx) {
-        for (Player player : ctx.alive()) {
-            for (int i = 0; i < 12; i++) {
-                if (ctx.spawnedCount() >= ctx.entityCap()) {
-                    return;
+        int perPlayer = ctx.scaled(12);
+        ctx.stagger(perPlayer, 5, amount -> {
+            for (Player player : ctx.alive()) {
+                for (int i = 0; i < amount; i++) {
+                    if (ctx.spawnedCount() >= ctx.entityCap()) {
+                        return;
+                    }
+                    Location target = player.getLocation();
+                    Location spawn = new Location(target.getWorld(),
+                            target.getX() + ctx.random().nextDouble(-18.0, 18.0),
+                            ctx.skyY(10),
+                            target.getZ() + ctx.random().nextDouble(-18.0, 18.0));
+                    LargeFireball fireball = spawn.getWorld().spawn(spawn, LargeFireball.class);
+                    fireball.setDirection(target.toVector()
+                            .add(new org.bukkit.util.Vector(0.0, 0.5, 0.0))
+                            .subtract(spawn.toVector()).normalize().multiply(1.2));
+                    fireball.setYield(8.0f);
+                    fireball.setIsIncendiary(false);
+                    ctx.track(fireball);
                 }
-                Location target = player.getLocation();
-                Location spawn = new Location(target.getWorld(),
-                        target.getX() + ctx.random().nextDouble(-18.0, 18.0),
-                        ctx.skyY(10),
-                        target.getZ() + ctx.random().nextDouble(-18.0, 18.0));
-                LargeFireball fireball = spawn.getWorld().spawn(spawn, LargeFireball.class);
-                fireball.setDirection(target.toVector().add(new org.bukkit.util.Vector(0.0, 0.5, 0.0))
-                        .subtract(spawn.toVector()).normalize().multiply(1.2));
-                fireball.setYield(4.0f);
-                fireball.setIsIncendiary(false);
-                ctx.track(fireball);
             }
-        }
+        });
     }
 }

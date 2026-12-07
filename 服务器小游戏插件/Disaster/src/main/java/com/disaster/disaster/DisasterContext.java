@@ -219,6 +219,35 @@ public final class DisasterContext {
         return arena.getSettings().getBlocksPerPulse();
     }
 
+    /** 按 config 的 disasters.<id>.multiplier 缩放数量（默认 1.0）。 */
+    public int scaled(int base) {
+        return Math.max(0, (int) Math.round(base * arena.getSettings().getMultiplier(disasterId)));
+    }
+
+    /**
+     * 把 total 个动作拆成 batches 批、均匀铺在 1 秒内执行，避免整波同时出现。
+     */
+    public void stagger(int total, int batches, java.util.function.IntConsumer consumer) {
+        if (total <= 0) {
+            return;
+        }
+        int count = Math.max(1, Math.min(batches, total));
+        int per = total / count;
+        int remainder = total % count;
+        for (int i = 0; i < count; i++) {
+            int amount = per + (i < remainder ? 1 : 0);
+            if (amount <= 0) {
+                continue;
+            }
+            long delay = Math.round(i * 20.0 / count);
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (arena.isLive()) {
+                    consumer.accept(amount);
+                }
+            }, delay);
+        }
+    }
+
     public int entityCap() {
         return arena.getSettings().getEntitiesPerDisaster();
     }

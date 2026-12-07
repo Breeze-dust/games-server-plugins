@@ -23,20 +23,22 @@ public class MeteorShowerDisaster implements Disaster {
 
     @Override
     public void pulse(DisasterContext ctx) {
-        int count = 30 + ctx.random().nextInt(31);
-        for (int i = 0; i < count; i++) {
-            if (ctx.spawnedCount() >= ctx.entityCap()) {
-                return;
+        int count = ctx.scaled(30 + ctx.random().nextInt(31));
+        ctx.stagger(count, 5, amount -> {
+            for (int i = 0; i < amount; i++) {
+                if (ctx.spawnedCount() >= ctx.entityCap()) {
+                    return;
+                }
+                Location spawn = ctx.skySpawn(12);
+                if (spawn == null) {
+                    return;
+                }
+                LargeFireball meteor = spawn.getWorld().spawn(spawn, LargeFireball.class);
+                meteor.setDirection(new org.bukkit.util.Vector(0.0, -1.0, 0.0));
+                meteor.setYield(16.0f);
+                meteor.setIsIncendiary(false);
+                ctx.track(meteor);
             }
-            Location spawn = ctx.skySpawn(12);
-            if (spawn == null) {
-                return;
-            }
-            LargeFireball meteor = spawn.getWorld().spawn(spawn, LargeFireball.class);
-            meteor.setDirection(new org.bukkit.util.Vector(0.0, -1.0, 0.0));
-            meteor.setYield(8.0f);
-            meteor.setIsIncendiary(false);
-            ctx.track(meteor);
-        }
+        });
     }
 }

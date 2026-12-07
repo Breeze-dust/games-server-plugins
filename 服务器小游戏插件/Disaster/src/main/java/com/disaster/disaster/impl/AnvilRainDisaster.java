@@ -28,21 +28,22 @@ public class AnvilRainDisaster implements Disaster {
 
     @Override
     public void pulse(DisasterContext ctx) {
-        // 场地内随机落点，不追人；每秒 150–240 个
-        int count = 150 + ctx.random().nextInt(91);
-        for (int i = 0; i < count; i++) {
-            if (ctx.spawnedCount() >= ctx.entityCap()) {
-                return;
+        int count = ctx.scaled(150 + ctx.random().nextInt(91));
+        ctx.stagger(count, 5, amount -> {
+            for (int i = 0; i < amount; i++) {
+                if (ctx.spawnedCount() >= ctx.entityCap()) {
+                    return;
+                }
+                Location spawn = ctx.randomAt(spawnY);
+                if (spawn == null) {
+                    return;
+                }
+                FallingBlock anvil = spawn.getWorld().spawnFallingBlock(spawn,
+                        Material.ANVIL.createBlockData());
+                anvil.setDropItem(false);
+                anvil.setHurtEntities(true);
+                ctx.track(anvil);
             }
-            Location spawn = ctx.randomAt(spawnY);
-            if (spawn == null) {
-                return;
-            }
-            FallingBlock anvil = spawn.getWorld().spawnFallingBlock(spawn,
-                    Material.ANVIL.createBlockData());
-            anvil.setDropItem(false);
-            anvil.setHurtEntities(true);
-            ctx.track(anvil);
-        }
+        });
     }
 }
