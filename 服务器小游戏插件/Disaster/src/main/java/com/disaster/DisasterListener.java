@@ -1,5 +1,6 @@
 package com.disaster;
 
+import com.disaster.util.EntityTag;
 import com.disaster.util.GameItems;
 import com.disaster.vote.VoteGui;
 import com.disaster.vote.VoteOption;
@@ -182,6 +183,13 @@ public final class DisasterListener implements Listener {
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onEntityChangeBlock(EntityChangeBlockEvent event) {
         Entity entity = event.getEntity();
+        // 地震的飞溅碎片落地后直接消失，不铺方块
+        if (entity instanceof org.bukkit.entity.FallingBlock
+                && "earthquake".equals(EntityTag.get(entity, EntityTag.DISASTER))) {
+            event.setCancelled(true);
+            entity.remove();
+            return;
+        }
         if ((entity instanceof Wither || entity instanceof org.bukkit.entity.Enderman)
                 && manager.arenaAt(event.getBlock().getLocation()) != null) {
             event.setCancelled(true);
