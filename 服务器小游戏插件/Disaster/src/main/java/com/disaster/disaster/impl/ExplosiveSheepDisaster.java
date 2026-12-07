@@ -29,14 +29,14 @@ public class ExplosiveSheepDisaster implements Disaster {
     public void start(DisasterContext ctx) {
         timer = 0;
         ctx.broadcast("&f&l爆炸羊 &7混进了场地，别靠太近！");
-        spawnSheep(ctx, 3);
+        spawnSheep(ctx, 30);
     }
 
     @Override
     public void pulse(DisasterContext ctx) {
         timer++;
         if (timer % 3 == 0) {
-            spawnSheep(ctx, 1);
+            spawnSheep(ctx, 10);
         }
         Iterator<UUID> it = sheepIds.iterator();
         while (it.hasNext()) {

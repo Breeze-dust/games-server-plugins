@@ -26,18 +26,18 @@ public class DisappearingBlocksDisaster implements Disaster {
     @Override
     public void pulse(DisasterContext ctx) {
         for (Player player : ctx.alive()) {
-            if (ctx.random().nextInt(100) >= 40) {
-                continue;
+            for (int i = 0; i < 4; i++) {
+                Location below = player.getLocation().clone().add(
+                        ctx.random().nextInt(-1, 2), -1.0, ctx.random().nextInt(-1, 2));
+                if (!ctx.inside(below)) {
+                    continue;
+                }
+                Block block = below.getBlock();
+                if (block.getType().isAir()) {
+                    continue;
+                }
+                block.setType(Material.AIR, false);
             }
-            Location below = player.getLocation().subtract(0.0, 1.0, 0.0);
-            if (!ctx.inside(below)) {
-                continue;
-            }
-            Block block = below.getBlock();
-            if (block.getType().isAir()) {
-                continue;
-            }
-            block.setType(Material.AIR, false);
             ctx.tag(player, 4000L);
         }
     }

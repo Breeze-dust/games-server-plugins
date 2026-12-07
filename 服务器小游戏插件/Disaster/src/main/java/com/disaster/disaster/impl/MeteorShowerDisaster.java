@@ -23,8 +23,11 @@ public class MeteorShowerDisaster implements Disaster {
 
     @Override
     public void pulse(DisasterContext ctx) {
-        int count = 1 + ctx.random().nextInt(2);
+        int count = 10 + ctx.random().nextInt(11);
         for (int i = 0; i < count; i++) {
+            if (ctx.spawnedCount() >= ctx.entityCap()) {
+                return;
+            }
             Location spawn = ctx.randomAt(ctx.arena().getMaxY() + 12.0);
             if (spawn == null) {
                 return;

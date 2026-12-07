@@ -45,7 +45,7 @@ max-duration-seconds: 30
 # 洪水/岩浆/塌陷等每秒最多写多少方块
 blocks-per-pulse: 64
 # 每个灾难最多同时存在多少实体
-entities-per-disaster: 80
+entities-per-disaster: 400
 # 是否允许派对类灾难（镜像操作/西蒙说/红绿灯/大小变化/核弹）
 party-mode: false
 # 越界判定余量（格）

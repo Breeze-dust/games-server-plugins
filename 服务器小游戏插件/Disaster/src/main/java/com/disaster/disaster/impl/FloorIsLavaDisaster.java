@@ -26,19 +26,19 @@ public class FloorIsLavaDisaster implements Disaster {
     @Override
     public void pulse(DisasterContext ctx) {
         for (Player player : ctx.alive()) {
-            if (ctx.random().nextInt(100) >= 35) {
-                continue;
+            for (int i = 0; i < 4; i++) {
+                Location loc = player.getLocation().clone().add(
+                        ctx.random().nextInt(-1, 2), -1.0, ctx.random().nextInt(-1, 2));
+                if (!ctx.inside(loc)) {
+                    continue;
+                }
+                Block block = loc.getBlock();
+                if (block.getType().isAir() || block.getType() == Material.LAVA
+                        || block.getType() == Material.MAGMA_BLOCK) {
+                    continue;
+                }
+                block.setType(Material.MAGMA_BLOCK, false);
             }
-            Location loc = player.getLocation().subtract(0.0, 1.0, 0.0);
-            if (!ctx.inside(loc)) {
-                continue;
-            }
-            Block block = loc.getBlock();
-            if (block.getType().isAir() || block.getType() == Material.LAVA
-                    || block.getType() == Material.MAGMA_BLOCK) {
-                continue;
-            }
-            block.setType(Material.MAGMA_BLOCK, false);
             ctx.tag(player, 4000L);
         }
     }

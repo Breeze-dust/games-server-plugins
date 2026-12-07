@@ -43,6 +43,8 @@ public class AcidRainDisaster implements Disaster {
                 continue;
             }
             // 玩家头顶的雨滴，让「下雨」不只存在于状态栏
+            world.spawnParticle(Particle.RAIN,
+                    loc.clone().add(0.0, 6.0, 0.0), 30, 3.0, 1.5, 3.0, 0.0);
             world.spawnParticle(Particle.FALLING_WATER,
                     loc.clone().add(0.0, 4.0, 0.0), 18, 2.5, 1.0, 2.5, 0.0);
             if (timer % 2 != 0) {

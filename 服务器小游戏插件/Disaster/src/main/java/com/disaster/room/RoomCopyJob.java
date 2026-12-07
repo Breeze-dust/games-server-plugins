@@ -116,6 +116,15 @@ public final class RoomCopyJob {
         if (task != null) {
             task.cancel();
         }
+        if (success) {
+            // 副本世界是 the_void 群系，原版不会下雨；改成平原让酸雨/天气效果可见
+            for (int x = zone.minX(); x <= zone.maxX(); x++) {
+                for (int z = zone.minZ(); z <= zone.maxZ(); z++) {
+                    target.setBiome(x, zone.minY() + 1, z, org.bukkit.block.Biome.PLAINS);
+                    target.setBiome(x, zone.minY() + 8, z, org.bukkit.block.Biome.PLAINS);
+                }
+            }
+        }
         refreshChunks();
         if (callback != null) {
             callback.accept(success);

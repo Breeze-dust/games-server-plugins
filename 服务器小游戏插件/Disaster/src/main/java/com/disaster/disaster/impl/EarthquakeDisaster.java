@@ -37,8 +37,11 @@ public class EarthquakeDisaster implements Disaster {
                     .add(new Vector(ctx.random().nextDouble(-0.15, 0.15), 0.15,
                             ctx.random().nextDouble(-0.15, 0.15))));
         }
-        int count = 3 + ctx.random().nextInt(4);
+        int count = 30 + ctx.random().nextInt(31);
         for (int i = 0; i < count; i++) {
+            if (ctx.spawnedCount() >= ctx.entityCap()) {
+                return;
+            }
             Location spawn = ctx.randomAt(ctx.arena().getMaxY() - 1.0);
             if (spawn == null) {
                 return;

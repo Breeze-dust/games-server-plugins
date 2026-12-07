@@ -33,7 +33,7 @@ public class LightningStormDisaster implements Disaster {
             return;
         }
         Set<UUID> hit = new HashSet<>();
-        int strikes = 2 + ctx.random().nextInt(3);
+        int strikes = 20 + ctx.random().nextInt(21);
         int minX = ctx.arena().getMinX() + 2;
         int maxX = ctx.arena().getMaxX() - 2;
         int minZ = ctx.arena().getMinZ() + 2;

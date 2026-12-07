@@ -25,8 +25,11 @@ public class LandminesDisaster implements Disaster {
 
     @Override
     public void pulse(DisasterContext ctx) {
-        int count = 1 + ctx.random().nextInt(2);
+        int count = 10 + ctx.random().nextInt(11);
         for (int i = 0; i < count; i++) {
+            if (ctx.spawnedCount() >= ctx.entityCap()) {
+                return;
+            }
             Location ground = ctx.randomGround(2.0);
             if (ground == null) {
                 return;

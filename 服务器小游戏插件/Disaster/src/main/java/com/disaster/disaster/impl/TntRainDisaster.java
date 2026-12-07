@@ -8,8 +8,6 @@ import org.bukkit.entity.Player;
 import org.bukkit.entity.TNTPrimed;
 import org.bukkit.util.Vector;
 
-import java.util.List;
-
 public class TntRainDisaster implements Disaster {
 
     public static final DisasterDef DEF = DisasterDef.of("tnt-rain", "TNT 雨", 12, 10,
@@ -27,13 +25,17 @@ public class TntRainDisaster implements Disaster {
 
     @Override
     public void pulse(DisasterContext ctx) {
-        List<Player> alive = ctx.alive();
-        for (Player player : alive) {
-            if (ctx.random().nextInt(100) >= 40) {
-                continue;
+        // 每人每秒 5 个 TNT（2 人时约 10 个同时下落）
+        int count = Math.max(1, ctx.alive().size()) * 5;
+        for (int i = 0; i < count; i++) {
+            if (ctx.spawnedCount() >= ctx.entityCap()) {
+                return;
             }
-            Location base = player.getLocation();
-            Location target = base.clone().add(
+            Player player = ctx.randomAlive();
+            if (player == null) {
+                return;
+            }
+            Location target = player.getLocation().clone().add(
                     ctx.random().nextDouble(-10.0, 10.0), 0.0,
                     ctx.random().nextDouble(-10.0, 10.0));
             if (!ctx.inside(target)) {

@@ -134,6 +134,10 @@ public final class DisasterListener implements Listener {
                 || event.getPlayer().hasPermission("disaster.admin"))) {
             return;
         }
+        // 对局中允许存活玩家挖方块（会让方块碎成掉落物，由每秒清扫处理）
+        if (arena.isLive() && arena.isAlive(event.getPlayer().getUniqueId())) {
+            return;
+        }
         event.setCancelled(true);
     }
 

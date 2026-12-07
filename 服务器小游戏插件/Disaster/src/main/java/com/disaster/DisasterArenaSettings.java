@@ -47,7 +47,7 @@ public final class DisasterArenaSettings {
         maxDurationSeconds = readInt(arena, "max-duration-seconds", root.getInt("max-duration-seconds", 30));
         blocksPerPulse = readInt(arena, "blocks-per-pulse", root.getInt("blocks-per-pulse", 64));
         entitiesPerDisaster = readInt(arena, "entities-per-disaster",
-                root.getInt("entities-per-disaster", 80));
+                root.getInt("entities-per-disaster", 400));
         regionMargin = readInt(arena, "region-margin", root.getInt("region-margin", 3));
         partyMode = readBool(arena, "party-mode", root.getBoolean("party-mode", false));
 

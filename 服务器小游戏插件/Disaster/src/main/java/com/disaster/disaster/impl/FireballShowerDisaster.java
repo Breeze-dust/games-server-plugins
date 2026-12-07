@@ -25,19 +25,21 @@ public class FireballShowerDisaster implements Disaster {
     @Override
     public void pulse(DisasterContext ctx) {
         for (Player player : ctx.alive()) {
-            if (ctx.random().nextInt(100) >= 45) {
-                continue;
+            for (int i = 0; i < 4; i++) {
+                if (ctx.spawnedCount() >= ctx.entityCap()) {
+                    return;
+                }
+                Location target = player.getLocation();
+                Location spawn = target.clone().add(
+                        ctx.random().nextDouble(-18.0, 18.0), 12.0,
+                        ctx.random().nextDouble(-18.0, 18.0));
+                LargeFireball fireball = spawn.getWorld().spawn(spawn, LargeFireball.class);
+                fireball.setDirection(target.toVector().add(new org.bukkit.util.Vector(0.0, 0.5, 0.0))
+                        .subtract(spawn.toVector()).normalize().multiply(1.2));
+                fireball.setYield(1.5f);
+                fireball.setIsIncendiary(false);
+                ctx.track(fireball);
             }
-            Location target = player.getLocation();
-            Location spawn = target.clone().add(
-                    ctx.random().nextDouble(-18.0, 18.0), 12.0,
-                    ctx.random().nextDouble(-18.0, 18.0));
-            LargeFireball fireball = spawn.getWorld().spawn(spawn, LargeFireball.class);
-            fireball.setDirection(target.toVector().add(new org.bukkit.util.Vector(0.0, 0.5, 0.0))
-                    .subtract(spawn.toVector()).normalize().multiply(1.2));
-            fireball.setYield(1.5f);
-            fireball.setIsIncendiary(false);
-            ctx.track(fireball);
         }
     }
 }

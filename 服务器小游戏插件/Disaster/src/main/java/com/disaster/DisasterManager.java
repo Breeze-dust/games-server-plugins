@@ -755,6 +755,10 @@ public final class DisasterManager {
                     com.disaster.util.EntityTag.LOOT) != null) {
                 continue;
             }
+            // 玩家刚挖出来的方块留 2 秒，方便顺手捡起
+            if (((org.bukkit.entity.Item) entity).getTicksLived() < 40) {
+                continue;
+            }
             if (arena.containsColumn(entity.getLocation(), 4)) {
                 entity.remove();
             }
