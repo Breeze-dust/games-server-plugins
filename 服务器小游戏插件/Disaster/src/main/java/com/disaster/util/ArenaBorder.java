@@ -17,8 +17,9 @@ public final class ArenaBorder {
         }
         double centerX = (arena.getMinX() + arena.getMaxX() + 1) / 2.0;
         double centerZ = (arena.getMinZ() + arena.getMaxZ() + 1) / 2.0;
-        double size = Math.max(arena.getMaxX() - arena.getMinX() + 1,
-                arena.getMaxZ() - arena.getMinZ() + 1) + 2;
+        // 边界贴住地图最外圈方块的边缘，不再向外多罩一格
+        double size = Math.max(3, Math.max(arena.getMaxX() - arena.getMinX() + 1,
+                arena.getMaxZ() - arena.getMinZ() + 1));
         WorldBorder border = Bukkit.createWorldBorder();
         border.setCenter(centerX, centerZ);
         border.setSize(size);
