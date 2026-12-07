@@ -37,8 +37,11 @@ public final class DisasterCommand implements TabExecutor {
             case "help" -> help(sender);
             case "list" -> list(sender);
             case "join" -> {
-                if (!(sender instanceof Player player) || args.length < 2) {
-                    usage(sender, "/disaster join <场地>");
+                if (!(sender instanceof Player player)) {
+                    return true;
+                }
+                if (args.length < 2) {
+                    manager().joinBestRoom(player);
                     return true;
                 }
                 manager().join(player, args[1]);
@@ -84,11 +87,26 @@ public final class DisasterCommand implements TabExecutor {
             }
             case "stats" -> stats(sender, args);
             case "create" -> {
+                if (!(sender instanceof Player player)) {
+                    return true;
+                }
+                if (args.length < 2) {
+                    List<String> templates = templateNames();
+                    if (templates.isEmpty()) {
+                        Chat.send(player, "&7还没有模板地图，先让 OP 用 /disaster new <名字> 配一张。");
+                    } else {
+                        Chat.send(player, "&e用法：/disaster create <模板> &7可选：" + String.join(", ", templates));
+                    }
+                    return true;
+                }
+                manager().createRoom(player, args[1]);
+            }
+            case "new" -> {
                 if (!admin(sender) || args.length < 2) {
                     if (!admin(sender)) {
                         Chat.send(sender, "&c没有权限。");
                     } else {
-                        usage(sender, "/disaster create <名字>");
+                        usage(sender, "/disaster new <名字>");
                     }
                     return true;
                 }
@@ -333,16 +351,15 @@ public final class DisasterCommand implements TabExecutor {
 
     private void help(CommandSender sender) {
         Chat.send(sender, "&c&l末日降临 &7命令：");
-        Chat.send(sender, "&e/disaster join <场地|房间号> &7- 加入");
-        Chat.send(sender, "&e/disaster room create <模板> &7- 开一个房间");
-        Chat.send(sender, "&e/disaster room join <房间号> &7- 加入房间");
+        Chat.send(sender, "&e/disaster create <模板> &7- 创建房间");
+        Chat.send(sender, "&e/disaster join [房间号] &7- 加入房间（不填=进人最多的房间）");
+        Chat.send(sender, "&e/disaster leave &7- 退出");
         Chat.send(sender, "&e/disaster room list &7- 房间列表");
         Chat.send(sender, "&e/disaster room stop <房间号> &7- 关闭自己的房间");
-        Chat.send(sender, "&e/disaster leave &7- 退出");
         Chat.send(sender, "&e/disaster list &7- 场地列表");
         Chat.send(sender, "&e/disaster stats [玩家] &7- 战绩");
         if (admin(sender)) {
-            Chat.send(sender, "&e/disaster create <名字> &7- 创建场地");
+            Chat.send(sender, "&e/disaster new <名字> &7- 新建场地配置（配模板用）");
             Chat.send(sender, "&e/disaster template <场地> <true|false> &7- 标记为模板");
             Chat.send(sender, "&e/disaster pos1|pos2|lobby|spectator <场地> &7- 设置点位");
             Chat.send(sender, "&e/disaster spawn add|clear|auto <场地> [数量] &7- 出生点");
@@ -390,9 +407,9 @@ public final class DisasterCommand implements TabExecutor {
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         if (args.length == 1) {
             List<String> subs = new ArrayList<>(Arrays.asList(
-                    "help", "list", "join", "leave", "start", "stats", "room"));
+                    "help", "list", "join", "create", "leave", "start", "stats", "room"));
             if (admin(sender)) {
-                subs.addAll(Arrays.asList("stop", "create", "remove", "display", "template",
+                subs.addAll(Arrays.asList("new", "stop", "remove", "display", "template",
                         "pos1", "pos2", "lobby", "spectator", "spawn", "save", "reload"));
             }
             return filter(subs, args[0]);
@@ -402,14 +419,17 @@ public final class DisasterCommand implements TabExecutor {
             if ("room".equals(sub)) {
                 return filter(List.of("create", "join", "list", "stop", "leave"), args[1]);
             }
+            if ("create".equals(sub)) {
+                return filter(templateNames(), args[1]);
+            }
             if (List.of("join", "start", "stop", "remove", "display", "pos1", "pos2",
                     "lobby", "spectator", "save", "spawn", "template").contains(sub)) {
                 if ("spawn".equals(sub)) {
                     return filter(List.of("add", "clear", "auto"), args[1]);
                 }
                 if ("join".equals(sub)) {
-                    List<String> options = arenaNames();
-                    options.addAll(roomIds());
+                    List<String> options = roomIds();
+                    options.addAll(arenaNames());
                     return filter(options, args[1]);
                 }
                 return filter(arenaNames(), args[1]);

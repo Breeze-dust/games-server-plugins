@@ -350,8 +350,7 @@ public final class DisasterManager {
         return rooms;
     }
 
-    public DisasterRoom createRoom(Player host, String blueprintName) {
-        DisasterArena blueprint = arena(blueprintName);
+    public DisasterRoom createRoom(Player host, String blueprintName) {        DisasterArena blueprint = arena(blueprintName);
         if (blueprint == null || !blueprint.isTemplate()) {
             Chat.send(host, "&c模板地图不存在：" + blueprintName);
             return null;
@@ -362,8 +361,30 @@ public final class DisasterManager {
         return rooms.create(host, blueprint);
     }
 
-    public void onRoomReady(DisasterRoom room) {
-        if (room == null || room.state() != DisasterRoom.State.READY) {
+    /** /disaster join 不带参数：进人最多的、还在等待的房间。 */
+    public boolean joinBestRoom(Player player) {
+        DisasterRoom best = null;
+        for (DisasterRoom room : rooms.rooms()) {
+            if (room.state() != DisasterRoom.State.READY) {
+                continue;
+            }
+            DisasterArena arena = room.arena();
+            if (!arena.isOpenForJoin() || arena.isFull()) {
+                continue;
+            }
+            if (best == null || arena.getPlayers().size()
+                    > best.arena().getPlayers().size()) {
+                best = room;
+            }
+        }
+        if (best == null) {
+            Chat.send(player, "&7现在没有可加入的房间，用 /disaster create <模板> 开一个。");
+            return false;
+        }
+        return join(player, best.id());
+    }
+
+    public void onRoomReady(DisasterRoom room) {        if (room == null || room.state() != DisasterRoom.State.READY) {
             return;
         }
         Player host = Bukkit.getPlayer(room.host());

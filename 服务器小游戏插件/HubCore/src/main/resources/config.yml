@@ -167,5 +167,5 @@ games:
     name: 末日降临
     alias: 末日
     color: 'c'
-    command: disaster list
+    command: disaster create
     join-prefix: disaster join
