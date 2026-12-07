@@ -42,6 +42,16 @@ public class AcidRainDisaster implements Disaster {
             if (world == null) {
                 continue;
             }
+            // the_void 群系不会渲染降雨；把玩家周围一圈强制成平原，配合 setPlayerWeather 才会真的下雨
+            int bx = loc.getBlockX();
+            int by = loc.getBlockY();
+            int bz = loc.getBlockZ();
+            for (int x = bx - 8; x <= bx + 8; x++) {
+                for (int z = bz - 8; z <= bz + 8; z++) {
+                    world.setBiome(x, by, z, org.bukkit.block.Biome.PLAINS);
+                    world.setBiome(x, by + 8, z, org.bukkit.block.Biome.PLAINS);
+                }
+            }
             // 玩家头顶的雨滴，让「下雨」不只存在于状态栏
             world.spawnParticle(Particle.RAIN,
                     loc.clone().add(0.0, 6.0, 0.0), 30, 3.0, 1.5, 3.0, 0.0);

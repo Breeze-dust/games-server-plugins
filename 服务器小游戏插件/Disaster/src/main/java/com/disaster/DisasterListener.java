@@ -348,6 +348,17 @@ public final class DisasterListener implements Listener {
         }
     }
 
+    /** 本插件刷出来的僵尸不允许白天自燃。 */
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onCombust(org.bukkit.event.entity.EntityCombustEvent event) {
+        Entity entity = event.getEntity();
+        if (entity instanceof org.bukkit.entity.Zombie
+                && EntityTag.get(entity, EntityTag.DISASTER) != null) {
+            event.setCancelled(true);
+            entity.setFireTicks(0);
+        }
+    }
+
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onDeath(PlayerDeathEvent event) {
         Player player = event.getEntity();
