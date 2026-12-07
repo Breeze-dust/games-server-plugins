@@ -76,7 +76,7 @@ public final class DisasterScheduler {
             for (Player player : arena.onlinePlayers()) {
                 Chat.actionBar(player, "&c灾难降临 &8- &e" + seconds + "s");
                 player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING,
-                        1.0f, Math.min(2.0f, 0.7f + (WARNING_MS / 1000f - seconds) * 0.12f));
+                        1.0f, 1.0f);
                 if (first) {
                     Chat.title(player, "&c&l" + seconds, "&7灾难即将降临", 1);
                 }
