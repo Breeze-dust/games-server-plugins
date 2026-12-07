@@ -1,6 +1,7 @@
 package com.disaster.disaster.impl;
 
 import com.disaster.disaster.Disaster;
+import com.disaster.util.ArenaBorder;
 import com.disaster.disaster.DisasterContext;
 import com.disaster.disaster.DisasterDef;
 import org.bukkit.Location;
@@ -31,9 +32,25 @@ public class ShrinkingBorderDisaster implements Disaster {
                 Math.min(ctx.arena().getMaxX() - ctx.arena().getMinX(),
                         ctx.arena().getMaxZ() - ctx.arena().getMinZ()) / 2);
         radius = arenaRadius;
+        applyBorder(ctx);
         ctx.broadcast("&e&l安全区正在收缩！");
     }
 
+
+
+    /** 把每名存活玩家的世界边界收到当前圈内。 */
+    private void applyBorder(DisasterContext ctx) {
+        for (Player player : ctx.alive()) {
+            ArenaBorder.apply(player, centerX, centerZ, radius * 2.0);
+        }
+    }
+
+    @Override
+    public void stop(DisasterContext ctx) {
+        for (Player player : ctx.arena().onlinePlayers()) {
+            ArenaBorder.apply(player, ctx.arena());
+        }
+    }
 
     /** 在每名存活玩家眼睛高度画红色粒子环，保证在任何地形高度都看得见。 */
     private void drawRing(DisasterContext ctx) {
@@ -57,6 +74,7 @@ public class ShrinkingBorderDisaster implements Disaster {
     @Override
     public void pulse(DisasterContext ctx) {
         radius = Math.max(3.0, radius - ctx.extraInt("shrink-per-second", 1));
+        applyBorder(ctx);
         drawRing(ctx);
         for (Player player : ctx.alive()) {
             Location loc = player.getLocation();

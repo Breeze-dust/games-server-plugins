@@ -51,8 +51,7 @@ public final class DisasterScheduler {
             if (now < warnAt) {
                 return;
             }
-            if (arena.getActiveDisasters().size()
-                    >= arena.getSettings().getMaxSimultaneous()) {
+            if (timedActive(arena) >= arena.getSettings().getMaxSimultaneous()) {
                 arena.setNextDisasterAtMs(now + RETRY_DELAY_MS);
                 return;
             }
@@ -96,6 +95,18 @@ public final class DisasterScheduler {
             }
             arena.setNextDisasterAtMs(now + arena.nextIntervalMs());
         }
+    }
+
+
+    /** 同时数量上限只统计“限时”灾难；常驻灾难（洪水/岩浆/缩圈）不占名额。 */
+    private static int timedActive(DisasterArena arena) {
+        int count = 0;
+        for (ActiveDisaster active : arena.getActiveDisasters()) {
+            if (!arena.getSettings().isPersistent(active.def().id())) {
+                count++;
+            }
+        }
+        return count;
     }
 
     public static DisasterDef pick(DisasterArena arena) {

@@ -20,9 +20,17 @@ public final class ArenaBorder {
         // 边界贴住地图最外圈方块的边缘，不再向外多罩一格
         double size = Math.max(3, Math.max(arena.getMaxX() - arena.getMinX() + 1,
                 arena.getMaxZ() - arena.getMinZ() + 1));
+        apply(player, centerX, centerZ, size);
+    }
+
+    /** 按指定中心/边长套边界（缩圈用）。 */
+    public static void apply(Player player, double centerX, double centerZ, double size) {
+        if (player == null) {
+            return;
+        }
         WorldBorder border = Bukkit.createWorldBorder();
         border.setCenter(centerX, centerZ);
-        border.setSize(size);
+        border.setSize(Math.max(3.0, size));
         border.setWarningDistance(0);
         border.setDamageAmount(0.0);
         border.setDamageBuffer(0.0);
