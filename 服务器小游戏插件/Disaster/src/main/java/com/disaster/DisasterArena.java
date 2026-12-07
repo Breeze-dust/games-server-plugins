@@ -3,6 +3,7 @@ package com.disaster;
 import com.disaster.disaster.ActiveDisaster;
 import com.disaster.disaster.DisasterContext;
 import com.disaster.modifier.GameModifier;
+import com.disaster.room.RoomZone;
 import com.disaster.snapshot.SnapshotService;
 import com.disaster.util.RoundUtil;
 import com.disaster.vote.VoteSession;
@@ -67,6 +68,9 @@ public final class DisasterArena {
     private long nextDisasterAtMs;
     private boolean finishing;
     private boolean pvpEnabled;
+    private boolean template;
+    private boolean ephemeral;
+    private String roomId;
 
     private DisasterContext moveHookOwner;
     private DisasterContext.MoveHook moveHook;
@@ -76,11 +80,54 @@ public final class DisasterArena {
     private DisasterContext.SneakHook sneakHook;
 
     public DisasterArena(DisasterPlugin plugin, String name, DisasterArenaSettings settings) {
+        this(plugin, name, name, settings);
+    }
+
+    public DisasterArena(DisasterPlugin plugin, String name, String displayName,
+                         DisasterArenaSettings settings) {
         this.plugin = plugin;
         this.name = name;
-        this.displayName = name;
+        this.displayName = displayName;
         this.settings = settings;
         this.snapshot = new SnapshotService(plugin, this);
+    }
+
+    /** 由模板生成一个房间场地：几何整体平移到副本槽位。 */
+    public static DisasterArena roomInstance(DisasterPlugin plugin, DisasterArena template,
+                                             String arenaName, String roomId, RoomZone zone) {
+        DisasterArena arena = new DisasterArena(plugin, arenaName,
+                template.getDisplayName() + " #" + roomId, template.getSettings());
+        int dx = zone.minX() - template.getMinX();
+        int dy = zone.minY() - template.getMinY();
+        int dz = zone.minZ() - template.getMinZ();
+        World world = zone.world();
+        arena.pos1 = shift(template.pos1, world, dx, dy, dz);
+        arena.pos2 = shift(template.pos2, world, dx, dy, dz);
+        arena.lobby = shift(template.lobby, world, dx, dy, dz);
+        arena.spectator = shift(template.spectator, world, dx, dy, dz);
+        arena.spawns.clear();
+        for (Location spawn : template.spawns) {
+            Location shifted = shift(spawn, world, dx, dy, dz);
+            if (shifted != null) {
+                arena.spawns.add(shifted);
+            }
+        }
+        arena.template = false;
+        arena.ephemeral = true;
+        arena.roomId = roomId;
+        return arena;
+    }
+
+    private static Location shift(Location loc, World target, int dx, int dy, int dz) {
+        if (loc == null || target == null) {
+            return null;
+        }
+        Location out = loc.clone();
+        out.setWorld(target);
+        out.setX(out.getX() + dx);
+        out.setY(out.getY() + dy);
+        out.setZ(out.getZ() + dz);
+        return out;
     }
 
     public static DisasterArena fromConfig(DisasterPlugin plugin, String name, ConfigurationSection sec,
@@ -94,6 +141,7 @@ public final class DisasterArena {
             fallback = Bukkit.getWorlds().get(0);
         }
         arena.displayName = sec.getString("display-name", name);
+        arena.template = sec.getBoolean("template", false);
         arena.pos1 = RoundUtil.deserialize(sec.getString("pos1"), fallback);
         arena.pos2 = RoundUtil.deserialize(sec.getString("pos2"), fallback);
         arena.lobby = RoundUtil.deserialize(sec.getString("lobby"), fallback);
@@ -110,6 +158,7 @@ public final class DisasterArena {
 
     public void save(ConfigurationSection sec) {
         sec.set("display-name", displayName);
+        sec.set("template", template);
         sec.set("pos1", RoundUtil.serialize(pos1));
         sec.set("pos2", RoundUtil.serialize(pos2));
         sec.set("lobby", RoundUtil.serialize(lobby));
@@ -551,6 +600,26 @@ public final class DisasterArena {
 
     public void setPvpEnabled(boolean pvpEnabled) {
         this.pvpEnabled = pvpEnabled;
+    }
+
+    public boolean isTemplate() {
+        return template;
+    }
+
+    public void setTemplate(boolean template) {
+        this.template = template;
+    }
+
+    public boolean isEphemeral() {
+        return ephemeral;
+    }
+
+    public String getRoomId() {
+        return roomId;
+    }
+
+    public void setRoomId(String roomId) {
+        this.roomId = roomId;
     }
 
     // ---------- 快照 ----------

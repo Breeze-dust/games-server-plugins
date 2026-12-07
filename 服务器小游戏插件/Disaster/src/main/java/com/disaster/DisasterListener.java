@@ -94,8 +94,12 @@ public final class DisasterListener implements Listener {
         if (event.getClickedBlock() != null) {
             DisasterArena clicked = manager.arenaAt(event.getClickedBlock().getLocation());
             if (clicked != null) {
-                // 场地里的按钮/箱子/门一律不让动，保护地图
-                event.setCancelled(true);
+                boolean templateAdmin = clicked.isTemplate() && (player.isOp()
+                        || player.hasPermission("disaster.admin"));
+                if (!templateAdmin) {
+                    // 场地里的按钮/箱子/门一律不让动，保护地图
+                    event.setCancelled(true);
+                }
             }
         }
     }
@@ -122,16 +126,28 @@ public final class DisasterListener implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onBlockBreak(BlockBreakEvent event) {
-        if (manager.arenaAt(event.getBlock().getLocation()) != null) {
-            event.setCancelled(true);
+        DisasterArena arena = manager.arenaAt(event.getBlock().getLocation());
+        if (arena == null) {
+            return;
         }
+        if (arena.isTemplate() && (event.getPlayer().isOp()
+                || event.getPlayer().hasPermission("disaster.admin"))) {
+            return;
+        }
+        event.setCancelled(true);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onBlockPlace(BlockPlaceEvent event) {
-        if (manager.arenaAt(event.getBlock().getLocation()) != null) {
-            event.setCancelled(true);
+        DisasterArena arena = manager.arenaAt(event.getBlock().getLocation());
+        if (arena == null) {
+            return;
         }
+        if (arena.isTemplate() && (event.getPlayer().isOp()
+                || event.getPlayer().hasPermission("disaster.admin"))) {
+            return;
+        }
+        event.setCancelled(true);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)

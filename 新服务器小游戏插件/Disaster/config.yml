@@ -4,6 +4,29 @@
 
 arenas: {}
 
+# ---- 房间（模板地图按需复制到副本世界）----
+# 用法：
+#   1. OP 在 world_disaster 手搭一张地图，用 /disaster create <名字>、pos1/pos2/lobby/spawn 配好；
+#   2. /disaster template <名字> true 把它标记成模板（模板本身不能 join）；
+#   3. 玩家 /disaster room create <模板> 开房，拿到 4 位房间号；
+#   4. 其他人 /disaster join <房间号>；房主右键开始纸/全员准备/满员自动开局；
+#   5. 结算后房间自动释放，槽位清空后可被下一个房间复用。
+rooms:
+  # 副本世界（不存在会自动创建虚空世界；必须和模板世界不同）
+  world: world_disaster_rooms
+  # 相邻槽位的间隔（格），要大于服务器视距
+  gap: 64
+  # 每行排几个槽位
+  columns: 4
+  # 同时最多开几个房间
+  max-rooms: 8
+  # 模板体积上限（格）
+  max-volume: 500000
+  # 复制地图时每 tick 最多处理多少格
+  copy-blocks-per-tick: 4096
+  # 释放房间/启动清理时每 tick 最多清多少格
+  clear-blocks-per-tick: 8192
+
 # ---- 全局默认（每场可在 arenas.<名> 下覆盖同名键）----
 min-players: 2
 max-players: 12

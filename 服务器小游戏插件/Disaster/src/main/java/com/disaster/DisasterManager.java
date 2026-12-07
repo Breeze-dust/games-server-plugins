@@ -5,6 +5,8 @@ import com.disaster.disaster.DisasterScheduler;
 import com.disaster.loot.LootService;
 import com.disaster.modifier.GameModifier;
 import com.disaster.modifier.ModifierRegistry;
+import com.disaster.room.DisasterRoom;
+import com.disaster.room.RoomManager;
 import com.disaster.vote.VoteSession;
 import com.hub.api.ArcadeBridge;
 import com.hub.api.GameState;
@@ -53,6 +55,7 @@ public final class DisasterManager {
     private final StartCountdown startCountdown;
     private final LiveSidebar sidebar;
     private final DisasterMessages messages;
+    private final RoomManager rooms;
     private YamlConfiguration data;
 
     public DisasterManager(DisasterPlugin plugin) {
@@ -60,6 +63,7 @@ public final class DisasterManager {
         this.startCountdown = new StartCountdown(plugin);
         this.sidebar = new LiveSidebar(plugin);
         this.messages = new DisasterMessages(plugin);
+        this.rooms = new RoomManager(plugin, this);
     }
 
     // ---------- 载入 ----------
@@ -82,10 +86,14 @@ public final class DisasterManager {
             }
         }
         data = PlayerStats.load(NAMESPACE, new File(plugin.getDataFolder(), "data.yml"));
+        rooms.load();
         plugin.getLogger().info("已载入 " + arenas.size() + " 个末日降临场地");
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             HubAPI.registerGame(GAME, GAME, "FIRE_CHARGE", "c");
             for (DisasterArena arena : arenas.values()) {
+                if (arena.isTemplate()) {
+                    continue;
+                }
                 arena.getSnapshot().sweepByTag();
                 reportArena(arena);
             }
@@ -101,12 +109,16 @@ public final class DisasterManager {
         plugin.getConfig().set("arenas", null);
         ConfigurationSection section = plugin.getConfig().createSection("arenas");
         for (DisasterArena arena : arenas.values()) {
+            if (arena.isEphemeral()) {
+                continue;
+            }
             arena.save(section.createSection(arena.getName()));
         }
         plugin.saveConfig();
     }
 
     public void shutdown() {
+        rooms.shutdown();
         for (BukkitTask task : new ArrayList<>(liveTasks.values())) {
             task.cancel();
         }
@@ -148,6 +160,9 @@ public final class DisasterManager {
     }
 
     public void reload() {
+        if (rooms.activeCount() > 0) {
+            return;
+        }
         for (DisasterArena arena : arenas.values()) {
             if (!arena.getPlayers().isEmpty()) {
                 return;
@@ -245,9 +260,18 @@ public final class DisasterManager {
     // ---------- 加入 / 离开 ----------
 
     public boolean join(Player player, String arenaName) {
-        DisasterArena arena = arena(arenaName);
+        DisasterRoom room = rooms.byId(arenaName);
+        DisasterArena arena = room != null ? room.arena() : arena(arenaName);
+        if (room != null && room.state() != DisasterRoom.State.READY) {
+            Chat.send(player, "&e房间 " + room.id() + " 还在生成地图，稍等。");
+            return false;
+        }
         if (arena == null) {
             Chat.send(player, "&c场地不存在：" + arenaName);
+            return false;
+        }
+        if (arena.isTemplate()) {
+            Chat.send(player, "&c这是模板地图，请用 /disaster room create " + arena.getName() + " 开房。");
             return false;
         }
         String current = HubAPI.gameOf(player.getUniqueId());
@@ -322,6 +346,50 @@ public final class DisasterManager {
         return plugin.getConfig().getBoolean("voting.enabled", true);
     }
 
+    public RoomManager roomManager() {
+        return rooms;
+    }
+
+    public DisasterRoom createRoom(Player host, String blueprintName) {
+        DisasterArena blueprint = arena(blueprintName);
+        if (blueprint == null || !blueprint.isTemplate()) {
+            Chat.send(host, "&c模板地图不存在：" + blueprintName);
+            return null;
+        }
+        if (arenaOf(host) != null) {
+            leave(host, false);
+        }
+        return rooms.create(host, blueprint);
+    }
+
+    public void onRoomReady(DisasterRoom room) {
+        if (room == null || room.state() != DisasterRoom.State.READY) {
+            return;
+        }
+        Player host = Bukkit.getPlayer(room.host());
+        if (host == null || !host.isOnline()) {
+            if (room.arena().getPlayers().isEmpty()) {
+                rooms.release(room);
+            }
+            return;
+        }
+        if (!join(host, room.arena().getName())) {
+            Chat.send(host, "&c房间 " + room.id() + " 准备失败，已释放。");
+            rooms.release(room);
+        }
+    }
+
+    public void putRoomArena(DisasterArena arena) {
+        if (arena != null) {
+            arenas.put(arena.getName(), arena);
+        }
+    }
+
+    public void dropArena(String name) {
+        arenas.remove(name);
+        HubAPI.removeArena(GAME, name);
+    }
+
     public boolean leave(Player player, boolean silent) {
         UUID id = player.getUniqueId();
         DisasterArena arena = arenaOf(player);
@@ -354,6 +422,12 @@ public final class DisasterManager {
                 Bukkit.getScheduler().runTask(plugin, () -> endGame(arena, false));
             }
         }
+        if (arena.isEphemeral() && !arena.isLive()) {
+            DisasterRoom room = rooms.byArena(arena.getName());
+            if (room != null) {
+                rooms.onPlayerLeave(room, player);
+            }
+        }
 
         HubAPI.clearGame(id);
         if (!silent) {
@@ -362,8 +436,10 @@ public final class DisasterManager {
             player.setFoodLevel(20);
             HubAPI.teleportToLobby(player);
         }
-        updateWaitCountdown(arena);
-        reportArena(arena);
+        if (!arena.isEphemeral() || rooms.byArena(arena.getName()) != null) {
+            updateWaitCountdown(arena);
+            reportArena(arena);
+        }
         return true;
     }
 
@@ -496,7 +572,7 @@ public final class DisasterManager {
         if (arena.getState() != DisasterArena.State.COUNTDOWN) {
             return;
         }
-        if (!arena.getSnapshot().hasSnapshot()) {
+        if (!arena.getSnapshot().hasSnapshot() && !arena.isEphemeral()) {
             int blocks = arena.getSnapshot().capture();
             if (blocks > 0) {
                 try {
@@ -787,6 +863,17 @@ public final class DisasterManager {
         arena.getJoinedAt().clear();
         arena.getDiedAt().clear();
 
+        if (arena.isEphemeral()) {
+            DisasterRoom room = rooms.byArena(arena.getName());
+            if (room != null) {
+                rooms.release(room);
+            }
+            arena.resetRoundState();
+            arena.setState(DisasterArena.State.WAITING);
+            arena.setFinishing(false);
+            return;
+        }
+
         arena.getSnapshot().clearEntities();
         arena.setState(DisasterArena.State.SETTLING);
         int perTick = plugin.getConfig().getInt("restore.blocks-per-tick", 8192);
@@ -841,7 +928,7 @@ public final class DisasterManager {
     }
 
     public void reportArena(DisasterArena arena) {
-        if (!HubAPI.isReady()) {
+        if (!HubAPI.isReady() || arena.isTemplate()) {
             return;
         }
         GameState state = arena.getState() == DisasterArena.State.LIVE

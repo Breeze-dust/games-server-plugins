@@ -1,0 +1,177 @@
+package com.disaster.room;
+
+import com.disaster.DisasterArena;
+import com.disaster.DisasterPlugin;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.World;
+import org.bukkit.block.Block;
+import org.bukkit.block.data.BlockData;
+import org.bukkit.scheduler.BukkitRunnable;
+import org.bukkit.scheduler.BukkitTask;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+
+/** 把模板区域按 tick 分批复制进房间槽位（槽位里多出来的部分清成空气）。 */
+public final class RoomCopyJob {
+
+    private static final BlockData AIR = Material.AIR.createBlockData();
+
+    private final DisasterPlugin plugin;
+    private final DisasterArena blueprint;
+    private final World target;
+    private final RoomZone zone;
+    private final Consumer<Boolean> callback;
+    private BukkitTask task;
+    private boolean cancelled;
+
+    private int x;
+    private int y;
+    private int z;
+
+    private RoomCopyJob(DisasterPlugin plugin, DisasterArena blueprint, World target,
+                        RoomZone zone, Consumer<Boolean> callback) {
+        this.plugin = plugin;
+        this.blueprint = blueprint;
+        this.target = target;
+        this.zone = zone;
+        this.callback = callback;
+        this.x = zone.minX();
+        this.y = zone.minY();
+        this.z = zone.minZ();
+    }
+
+    public static RoomCopyJob start(DisasterPlugin plugin, DisasterArena blueprint, World target,
+                                    RoomZone zone, int blocksPerTick, Consumer<Boolean> callback) {
+        RoomCopyJob job = new RoomCopyJob(plugin, blueprint, target, zone, callback);
+        job.purgeEntities();
+        job.loadChunks(blueprint);
+        job.loadChunks(target);
+        job.task = new BukkitRunnable() {
+            @Override
+            public void run() {
+                job.tick(Math.max(256, blocksPerTick));
+            }
+        }.runTaskTimer(plugin, 1L, 1L);
+        return job;
+    }
+
+    private void tick(int budget) {
+        if (cancelled) {
+            return;
+        }
+        if (blueprint.getPos1() == null || blueprint.getPos2() == null) {
+            finish(false);
+            return;
+        }
+        int dx = zone.minX() - blueprint.getMinX();
+        int dy = zone.minY() - blueprint.getMinY();
+        int dz = zone.minZ() - blueprint.getMinZ();
+        int done = 0;
+        while (done < budget) {
+            int sourceX = x - dx;
+            int sourceY = y - dy;
+            int sourceZ = z - dz;
+            boolean inBlueprint = sourceX >= blueprint.getMinX() && sourceX <= blueprint.getMaxX()
+                    && sourceY >= blueprint.getMinY() && sourceY <= blueprint.getMaxY()
+                    && sourceZ >= blueprint.getMinZ() && sourceZ <= blueprint.getMaxZ();
+            BlockData data = inBlueprint
+                    ? blueprint.getWorld().getBlockAt(sourceX, sourceY, sourceZ).getBlockData()
+                    : AIR;
+            Block block = target.getBlockAt(x, y, z);
+            if (!block.getBlockData().equals(data)) {
+                block.setBlockData(data, false);
+            }
+            done++;
+            if (!advance()) {
+                finish(true);
+                return;
+            }
+        }
+    }
+
+    private boolean advance() {
+        z++;
+        if (z > zone.maxZ()) {
+            z = zone.minZ();
+            y++;
+            if (y > zone.maxY()) {
+                y = zone.minY();
+                x++;
+                if (x > zone.maxX()) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    private void finish(boolean success) {
+        if (cancelled) {
+            return;
+        }
+        cancelled = true;
+        if (task != null) {
+            task.cancel();
+        }
+        refreshChunks();
+        if (callback != null) {
+            callback.accept(success);
+        }
+    }
+
+    public void cancel() {
+        cancelled = true;
+        if (task != null) {
+            task.cancel();
+        }
+    }
+
+    private void purgeEntities() {
+        for (org.bukkit.entity.Entity entity : new ArrayList<>(target.getNearbyEntities(
+                new org.bukkit.util.BoundingBox(zone.minX(), zone.minY(), zone.minZ(),
+                        zone.maxX() + 1, zone.maxY() + 1, zone.maxZ() + 1)))) {
+            if (!(entity instanceof org.bukkit.entity.Player)) {
+                entity.remove();
+            }
+        }
+    }
+
+    private void loadChunks(DisasterArena arena) {
+        loadChunks(arena.getWorld(), arena.getMinX(), arena.getMinZ(), arena.getMaxX(), arena.getMaxZ());
+    }
+
+    private void loadChunks(World world) {
+        loadChunks(world, zone.minX(), zone.minZ(), zone.maxX(), zone.maxZ());
+    }
+
+    private static void loadChunks(World world, int minX, int minZ, int maxX, int maxZ) {
+        if (world == null) {
+            return;
+        }
+        for (int cx = minX >> 4; cx <= maxX >> 4; cx++) {
+            for (int cz = minZ >> 4; cz <= maxZ >> 4; cz++) {
+                world.getChunkAt(cx, cz).load();
+            }
+        }
+    }
+
+    private void refreshChunks() {
+        List<int[]> chunks = new ArrayList<>();
+        for (int cx = zone.minX() >> 4; cx <= zone.maxX() >> 4; cx++) {
+            for (int cz = zone.minZ() >> 4; cz <= zone.maxZ() >> 4; cz++) {
+                chunks.add(new int[]{cx, cz});
+            }
+        }
+        for (int[] chunk : chunks) {
+            target.refreshChunk(chunk[0], chunk[1]);
+        }
+    }
+
+    /** 测试/调试用：当前区域的最小点。 */
+    public Location origin() {
+        return new Location(target, zone.minX(), zone.minY(), zone.minZ());
+    }
+}
