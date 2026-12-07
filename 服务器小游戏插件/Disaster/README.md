@@ -13,17 +13,18 @@
 - **命令**：`/disaster`（别名 `dm`、`doom`）
   - 玩家：`help`、`list`、`create <模板>`（创建房间）、`join [房间号]`（不填 = 进人最多的等待房间）、`leave`、`stats [玩家]`、`room list`、`room stop <房间号>`
   - 兼容别名：`room create <模板>`、`room join <房间号>`
-  - 管理（`disaster.admin` / OP）：`new <名字>`（新建场地配置）、`template <场地> <true|false>`、`pos1|pos2|lobby|spectator <场地>`、`spawn add|clear|auto <场地> [数量]`、`save <场地>`（固定场地快照）、`start|stop [场地]`、`display <场地> <名字>`、`remove <名字> confirm`、`reload`、`stats reset <玩家>`
+  - 管理（`disaster.admin` / OP）：`new <名字>`（新建场地配置）、`template <场地> <true|false>`、`pos1|pos2|lobby|spectator <场地>`、`spawn add|clear|auto <场地> [数量]`、`save <场地>`（固定场地快照）、`start|stop [场地]`（管理员可单人开局）、`display <场地> <名字>`、`remove <名字> confirm`、`reload`、`stats reset <玩家>`
 - **两种模式怎么选**
   - **房间模式**：`/disaster new 大厅图` → 配好 pos1/pos2/lobby/出生点 → `/disaster template 大厅图 true`。模板的 **lobby、观战点、所有出生点都必须落在 pos1/pos2 范围内**（会被一起复制），否则开房会被拒绝。副本世界 `rooms.world` 自动创建，每个房间占一个网格槽位；结算后槽位分批清空再释放。
   - **固定场地**：不加 template 标记，直接 join；适合只有一张图、不需要多开的场合。
-- **配置**：`server/plugins/Disaster/config.yml`（模板 `src/main/resources/config.yml`）
+- **配置**：`plugins/Disaster/config.yml`（全局规则，模板 `src/main/resources/config.yml`）、
+  `plugins/Disaster/disasters.yml`（灾难参数 + 死亡文案）、`plugins/Disaster/arenas.yml`（场地，插件自动写回；旧版会自动从 config.yml 迁移）
   - 全局：`min-players`、`max-players`、`game-seconds`、`first-disaster-delay-seconds`、`disaster-interval-seconds`、`disaster-interval-jitter-seconds`、`max-simultaneous`、`max-duration-seconds`、`blocks-per-pulse`、`entities-per-disaster`、`party-mode`、`region-margin`
   - 每场覆盖：`arenas.<名>.min-players` 等同名键；`arenas.<名>.enabled-disasters` 列表可只开指定灾难；`arenas.<名>.disasters.<id>.*` 可覆盖权重/时长/次数
   - 还原预算：`restore.blocks-per-tick`（默认 8192）
   - 房间：`rooms.world`（默认 `world_disaster_rooms`）、`rooms.gap`、`rooms.columns`、`rooms.max-rooms`、`rooms.max-volume`、`rooms.copy-blocks-per-tick`、`rooms.clear-blocks-per-tick`
   - 画刷：`disasters.<id>.enabled|weight|duration-seconds|max-triggers`
-- **场地文件**：`arenas.<名>` 由插件写回；`plugin save <场地>` 生成 `plugins/Disaster/arena-<名>.snap`（只存非空气方块，`x,y,z;blockdata` 每行一条）。
+- **场地文件**：`arenas.yml` 由插件写回；`/disaster save <场地>` 生成 `plugins/Disaster/arena-<名>.snap`（只存非空气方块，`x,y,z;blockdata` 每行一条）。
 - **常改文件**
 
   | 想改什么 | 改哪里 |

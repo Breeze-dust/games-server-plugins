@@ -55,16 +55,20 @@ public final class DisasterManager {
 
     private final StartCountdown startCountdown;
     private final LiveSidebar sidebar;
-    private final DisasterMessages messages;
     private final RoomManager rooms;
+    private final ArenaStore arenaStore;
+    private final DisasterStore disasterStore;
+    private DisasterMessages messages;
+    private YamlConfiguration disastersConfig;
     private YamlConfiguration data;
 
     public DisasterManager(DisasterPlugin plugin) {
         this.plugin = plugin;
         this.startCountdown = new StartCountdown(plugin);
         this.sidebar = new LiveSidebar(plugin);
-        this.messages = new DisasterMessages(plugin);
         this.rooms = new RoomManager(plugin, this);
+        this.arenaStore = new ArenaStore(plugin);
+        this.disasterStore = new DisasterStore(plugin);
     }
 
     // ---------- 载入 ----------
@@ -79,19 +83,21 @@ public final class DisasterManager {
         }
         liveTasks.clear();
         arenas.clear();
-        ConfigurationSection section = plugin.getConfig().getConfigurationSection("arenas");
-        if (section != null) {
-            for (String name : section.getKeys(false)) {
-                ConfigurationSection entry = section.getConfigurationSection(name);
-                arenamap(name, DisasterArena.fromConfig(plugin, name, entry, plugin.getConfig()));
-            }
+        disastersConfig = disasterStore.load();
+        messages = new DisasterMessages(disastersConfig);
+        arenaStore.migrateFromConfig();
+        YamlConfiguration arenaYml = arenaStore.load();
+        for (String name : arenaYml.getKeys(false)) {
+            ConfigurationSection entry = arenaYml.getConfigurationSection(name);
+            arenamap(name, DisasterArena.fromConfig(plugin, name, entry,
+                    plugin.getConfig(), disastersConfig));
         }
         data = PlayerStats.load(NAMESPACE, new File(plugin.getDataFolder(), "data.yml"));
         rooms.load();
         plugin.getLogger().info("已载入 " + arenas.size() + " 个末日降临场地");
         plugin.getLogger().info("配置 " + new File(plugin.getDataFolder(), "config.yml").getAbsolutePath()
-                + " | rooms.max-volume=" + plugin.getConfig().getInt("rooms.max-volume", 1500000)
-                + " | rooms.world=" + plugin.getConfig().getString("rooms.world", "world_disaster_rooms"));
+                + " | 场地 " + arenaStore.file().getAbsolutePath()
+                + " | 灾难 " + disasterStore.file().getAbsolutePath());
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             HubAPI.registerGame(GAME, GAME, "FIRE_CHARGE", "c");
             for (DisasterArena arena : arenas.values()) {
@@ -109,16 +115,28 @@ public final class DisasterManager {
     }
 
     public void saveAll() {
-        plugin.reloadConfig();
-        plugin.getConfig().set("arenas", null);
-        ConfigurationSection section = plugin.getConfig().createSection("arenas");
+        YamlConfiguration yml = arenaStore.load();
+        for (String key : new ArrayList<>(yml.getKeys(false))) {
+            DisasterArena arena = arenas.get(key);
+            if (arena == null || arena.isEphemeral()) {
+                yml.set(key, null);
+            }
+        }
         for (DisasterArena arena : arenas.values()) {
             if (arena.isEphemeral()) {
                 continue;
             }
-            arena.save(section.createSection(arena.getName()));
+            ConfigurationSection section = yml.getConfigurationSection(arena.getName());
+            if (section == null) {
+                section = yml.createSection(arena.getName());
+            }
+            arena.save(section);
         }
-        plugin.saveConfig();
+        try {
+            arenaStore.save(yml);
+        } catch (IOException ex) {
+            plugin.getLogger().warning("保存 arenas.yml 失败：" + ex.getMessage());
+        }
     }
 
     public void shutdown() {
@@ -229,7 +247,7 @@ public final class DisasterManager {
             return null;
         }
         DisasterArena arena = new DisasterArena(plugin, name,
-                new DisasterArenaSettings(plugin.getConfig(), null));
+                new DisasterArenaSettings(plugin.getConfig(), disastersConfig, null));
         arenas.put(name, arena);
         saveAll();
         return arena;
@@ -593,9 +611,12 @@ public final class DisasterManager {
                 || arena.getState() == DisasterArena.State.SETTLING) {
             return false;
         }
-        if (arena.getPlayers().size() < 2) {
+        boolean adminStart = opener != null
+                && (opener.isOp() || opener.hasPermission("disaster.admin"));
+        int playerCount = arena.getPlayers().size();
+        if (playerCount < 2 && !(adminStart && playerCount == 1)) {
             if (opener != null) {
-                Chat.send(opener, "&c至少需要 2 名玩家才能开局。");
+                Chat.send(opener, "&c至少需要 2 名玩家才能开局（管理员可以单人开局）。");
             }
             return false;
         }
@@ -654,6 +675,7 @@ public final class DisasterManager {
         arena.setNextDisasterAtMs(now + arena.getSettings().getFirstDelaySeconds() * 1000L);
         arena.getAlive().clear();
         arena.getAlive().addAll(arena.getPlayers());
+        arena.setStartPlayers(arena.getPlayers().size());
         arena.getDiedAt().clear();
 
         List<Location> spawnPool = new ArrayList<>(arena.getSpawns());
@@ -729,7 +751,11 @@ public final class DisasterManager {
         }
         sweepDroppedItems(arena);
 
-        if (arena.getAlive().size() <= 1) {
+        if (arena.getStartPlayers() > 1 && arena.getAlive().size() <= 1) {
+            endGame(arena, false);
+            return;
+        }
+        if (arena.getStartPlayers() <= 1 && arena.getAlive().isEmpty()) {
             endGame(arena, false);
             return;
         }
@@ -882,7 +908,7 @@ public final class DisasterManager {
         List<UUID> firsts = new ArrayList<>(arena.getAlive());
         List<UUID> seconds = new ArrayList<>();
         List<UUID> thirds = new ArrayList<>();
-        if (firsts.isEmpty()) {
+        if (firsts.isEmpty() && arena.getStartPlayers() > 1) {
             List<UUID> ranked = rankDead(arena);
             if (!ranked.isEmpty()) {
                 firsts.add(ranked.get(0));

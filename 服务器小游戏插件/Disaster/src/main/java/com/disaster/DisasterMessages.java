@@ -1,24 +1,30 @@
 package com.disaster;
 
 import org.bukkit.Bukkit;
+import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.entity.Player;
 
 import java.util.UUID;
 
-/** 把死亡原因翻译成配置里的专属文案。 */
+/** 把死亡原因翻译成配置里的专属文案（death-messages 在 disasters.yml）。 */
 public final class DisasterMessages {
 
-    private final DisasterPlugin plugin;
+    private final FileConfiguration disasters;
 
-    public DisasterMessages(DisasterPlugin plugin) {
-        this.plugin = plugin;
+    public DisasterMessages(FileConfiguration disasters) {
+        this.disasters = disasters;
     }
 
     public String death(Player victim, UUID killer, String disasterId) {
         String key = disasterId != null ? disasterId : (killer != null ? "pvp" : "generic");
-        String template = plugin.getConfig().getString("death-messages." + key);
+        String template = disasters == null ? null
+                : disasters.getString("death-messages." + key);
         if (template == null) {
-            template = plugin.getConfig().getString("death-messages.generic", "&7{player} 倒下了。");
+            template = disasters == null ? null
+                    : disasters.getString("death-messages.generic", "&7{player} 倒下了。");
+        }
+        if (template == null) {
+            template = "&7{player} 倒下了。";
         }
         String killerName = "环境";
         if (killer != null) {

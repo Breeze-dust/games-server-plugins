@@ -63,6 +63,7 @@ public final class DisasterArena {
     private VoteSession vote;
     private final Random random = new Random();
     private int round;
+    private int startPlayers;
     private long startedAtMs;
     private long endsAtMs;
     private long nextDisasterAtMs;
@@ -133,8 +134,9 @@ public final class DisasterArena {
     }
 
     public static DisasterArena fromConfig(DisasterPlugin plugin, String name, ConfigurationSection sec,
-                                           FileConfiguration root) {
-        DisasterArena arena = new DisasterArena(plugin, name, new DisasterArenaSettings(root, sec));
+                                           FileConfiguration root, FileConfiguration disasters) {
+        DisasterArena arena = new DisasterArena(plugin, name,
+                new DisasterArenaSettings(root, disasters, sec));
         if (sec == null) {
             return arena;
         }
@@ -505,6 +507,14 @@ public final class DisasterArena {
         return round;
     }
 
+    public int getStartPlayers() {
+        return startPlayers;
+    }
+
+    public void setStartPlayers(int startPlayers) {
+        this.startPlayers = startPlayers;
+    }
+
     public int startRound() {
         round++;
         return round;
@@ -531,6 +541,7 @@ public final class DisasterArena {
         modifiers.clear();
         vote = null;
         pvpEnabled = false;
+        startPlayers = 0;
         startedAtMs = 0;
         endsAtMs = 0;
         nextDisasterAtMs = 0;

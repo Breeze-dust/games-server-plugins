@@ -34,7 +34,8 @@ public final class DisasterArenaSettings {
     private final Map<String, Double> multipliers = new HashMap<>();
     private final Set<String> onlyEnabled = new LinkedHashSet<>();
 
-    public DisasterArenaSettings(FileConfiguration root, ConfigurationSection arena) {
+    public DisasterArenaSettings(FileConfiguration root, FileConfiguration disasters,
+                                 ConfigurationSection arena) {
         minPlayers = readInt(arena, "min-players", root.getInt("min-players", 2));
         maxPlayers = readInt(arena, "max-players", root.getInt("max-players", 12));
         gameSeconds = readInt(arena, "game-seconds", root.getInt("game-seconds", 300));
@@ -55,7 +56,7 @@ public final class DisasterArenaSettings {
         if (arena != null && arena.isList("enabled-disasters")) {
             onlyEnabled.addAll(arena.getStringList("enabled-disasters"));
         }
-        readDisasterSection(root.getConfigurationSection("disasters"));
+        readDisasterSection(disasters.getConfigurationSection("disasters"));
         if (arena != null) {
             readDisasterSection(arena.getConfigurationSection("disasters"));
         }
