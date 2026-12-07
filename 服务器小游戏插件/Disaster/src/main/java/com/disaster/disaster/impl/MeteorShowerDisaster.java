@@ -28,13 +28,13 @@ public class MeteorShowerDisaster implements Disaster {
             if (ctx.spawnedCount() >= ctx.entityCap()) {
                 return;
             }
-            Location spawn = ctx.randomAt(ctx.arena().getMaxY() + 12.0);
+            Location spawn = ctx.skySpawn(12);
             if (spawn == null) {
                 return;
             }
             LargeFireball meteor = spawn.getWorld().spawn(spawn, LargeFireball.class);
             meteor.setDirection(new org.bukkit.util.Vector(0.0, -1.0, 0.0));
-            meteor.setYield(3.0f);
+            meteor.setYield(8.0f);
             meteor.setIsIncendiary(false);
             ctx.track(meteor);
         }

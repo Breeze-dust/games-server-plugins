@@ -30,13 +30,14 @@ public class FireballShowerDisaster implements Disaster {
                     return;
                 }
                 Location target = player.getLocation();
-                Location spawn = target.clone().add(
-                        ctx.random().nextDouble(-18.0, 18.0), 12.0,
-                        ctx.random().nextDouble(-18.0, 18.0));
+                Location spawn = new Location(target.getWorld(),
+                        target.getX() + ctx.random().nextDouble(-18.0, 18.0),
+                        ctx.skyY(10),
+                        target.getZ() + ctx.random().nextDouble(-18.0, 18.0));
                 LargeFireball fireball = spawn.getWorld().spawn(spawn, LargeFireball.class);
                 fireball.setDirection(target.toVector().add(new org.bukkit.util.Vector(0.0, 0.5, 0.0))
                         .subtract(spawn.toVector()).normalize().multiply(1.2));
-                fireball.setYield(1.5f);
+                fireball.setYield(4.0f);
                 fireball.setIsIncendiary(false);
                 ctx.track(fireball);
             }

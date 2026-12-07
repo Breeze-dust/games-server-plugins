@@ -29,7 +29,7 @@ public class ArrowRainDisaster implements Disaster {
             if (ctx.spawnedCount() >= ctx.entityCap()) {
                 return;
             }
-            Location spawn = ctx.randomAt(ctx.arena().getMaxY() - 1.0);
+            Location spawn = ctx.skySpawn(2);
             if (spawn == null) {
                 return;
             }

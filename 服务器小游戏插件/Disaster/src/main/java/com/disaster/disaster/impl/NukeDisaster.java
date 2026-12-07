@@ -43,7 +43,7 @@ public class NukeDisaster implements Disaster {
             return;
         }
         center = center.add(0.0, 1.0, 0.0);
-        center.getWorld().createExplosion(center, 8.0f, false, true);
+        center.getWorld().createExplosion(center, 12.0f, false, true);
         for (Player player : ctx.alive()) {
             if (player.getWorld() != center.getWorld()) {
                 continue;

@@ -21,11 +21,8 @@ public class AnvilRainDisaster implements Disaster {
 
     @Override
     public void start(DisasterContext ctx) {
-        int worldTop = ctx.arena().getWorld() == null
-                ? ctx.arena().getMaxY()
-                : ctx.arena().getWorld().getMaxHeight() - 2;
         // 场地最高方块再高 10 格开始下落
-        spawnY = Math.min(worldTop, ctx.arena().highestBlockY() + 10);
+        spawnY = ctx.skyY(10);
         ctx.broadcast("&7&l铁砧雨 &7开始了！");
     }
 

@@ -36,7 +36,7 @@ public class LandminesDisaster implements Disaster {
             }
             TNTPrimed tnt = ground.getWorld().spawn(ground, TNTPrimed.class);
             tnt.setFuseTicks(40);
-            tnt.setYield(2.0f);
+            tnt.setYield(5.0f);
             tnt.setVelocity(new Vector(0.0, 0.2, 0.0));
             ctx.track(tnt);
         }

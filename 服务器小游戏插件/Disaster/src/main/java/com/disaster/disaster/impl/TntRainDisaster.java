@@ -41,10 +41,11 @@ public class TntRainDisaster implements Disaster {
             if (!ctx.inside(target)) {
                 continue;
             }
-            Location spawn = target.clone().add(0.0, 14.0 + ctx.random().nextDouble(8.0), 0.0);
+            Location spawn = new Location(target.getWorld(), target.getX(),
+                    ctx.skyY(10) + ctx.random().nextDouble(5.0), target.getZ());
             TNTPrimed tnt = spawn.getWorld().spawn(spawn, TNTPrimed.class);
             tnt.setFuseTicks(60);
-            tnt.setYield(4.0f);
+            tnt.setYield(8.0f);
             tnt.setVelocity(new Vector(0.0, -0.5, 0.0));
             ctx.track(tnt);
         }

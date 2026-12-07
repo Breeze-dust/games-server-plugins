@@ -59,7 +59,7 @@ public class ExplosiveSheepDisaster implements Disaster {
                 continue;
             }
             Location loc = sheep.getLocation();
-            sheep.getWorld().createExplosion(loc, 2.5f, false, false, sheep);
+            sheep.getWorld().createExplosion(loc, 5.0f, false, false, sheep);
             sheep.remove();
             ctx.untrack(id);
             it.remove();

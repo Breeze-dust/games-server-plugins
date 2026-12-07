@@ -122,6 +122,39 @@ public final class DisasterContext {
         return new Location(world, x + 0.5, y, z + 0.5);
     }
 
+    private Integer cachedTopY;
+
+    /** 场地最高方块 + extra 的落点高度；只在一次灾难激活内扫描一次。 */
+    public int skyY(int extra) {
+        if (cachedTopY == null) {
+            cachedTopY = arena.highestBlockY();
+        }
+        World world = arena.getWorld();
+        int max = world == null ? 320 : world.getMaxHeight() - 2;
+        return Math.min(max, cachedTopY + extra);
+    }
+
+    /** 场地内随机 x/z、从最高方块上方 extra 格生成（永远在建筑外部）。 */
+    public Location skySpawn(int extra) {
+        World world = arena.getWorld();
+        if (world == null) {
+            return null;
+        }
+        int minX = arena.getMinX() + 2;
+        int maxX = arena.getMaxX() - 2;
+        int minZ = arena.getMinZ() + 2;
+        int maxZ = arena.getMaxZ() - 2;
+        if (minX > maxX || minZ > maxZ) {
+            minX = arena.getMinX();
+            maxX = arena.getMaxX();
+            minZ = arena.getMinZ();
+            maxZ = arena.getMaxZ();
+        }
+        int x = minX + random.nextInt(Math.max(1, maxX - minX + 1));
+        int z = minZ + random.nextInt(Math.max(1, maxZ - minZ + 1));
+        return new Location(world, x + 0.5, skyY(extra), z + 0.5);
+    }
+
     // ---------- 预算 ----------
 
     public int blocksPerPulse() {
