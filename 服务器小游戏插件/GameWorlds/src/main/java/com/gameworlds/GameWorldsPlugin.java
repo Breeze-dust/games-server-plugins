@@ -14,13 +14,26 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabCompleter;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.block.BlockBurnEvent;
+import org.bukkit.event.block.BlockFadeEvent;
+import org.bukkit.event.block.BlockFormEvent;
+import org.bukkit.event.block.BlockFromToEvent;
+import org.bukkit.event.block.BlockGrowEvent;
+import org.bukkit.event.block.BlockIgniteEvent;
+import org.bukkit.event.block.FluidLevelChangeEvent;
+import org.bukkit.event.block.LeavesDecayEvent;
+import org.bukkit.event.world.StructureGrowEvent;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * GameWorlds —— 小游戏多世界管理。
@@ -28,15 +41,19 @@ import java.util.Map;
  * 让每个游戏在独立世界中运行：禁刷怪、固定白天、禁天气/火蔓延/爆炸破坏地形，
  * 单挑世界单独开启 PvP，主城世界保持服务器默认（pvp=false）。
  */
-public final class GameWorldsPlugin extends JavaPlugin implements CommandExecutor, TabCompleter {
+public final class GameWorldsPlugin extends JavaPlugin implements CommandExecutor, TabCompleter, Listener {
 
     /** 本插件托管的世界（world_xxx）。 */
     private final Map<String, World> managed = new LinkedHashMap<>();
+
+    /** 开启 freeze-updates 的世界名：随机刻归零，并拦截自然方块更新。 */
+    private final Set<String> frozen = new HashSet<>();
 
     @Override
     public void onEnable() {
         saveDefaultConfig();
         loadWorlds();
+        Bukkit.getPluginManager().registerEvents(this, this);
         var cmd = getCommand("gw");
         if (cmd != null) {
             cmd.setExecutor(this);
@@ -140,8 +157,85 @@ public final class GameWorldsPlugin extends JavaPlugin implements CommandExecuto
         w.setGameRule(GameRule.DO_MOB_LOOT, ws.getBoolean("mob-loot", false));
         // 死亡不掉落（默认开启，避免小游戏死亡丢装备）
         w.setGameRule(GameRule.KEEP_INVENTORY, ws.getBoolean("keep-inventory", true));
+        // 静景地图（模板 / 场地副本）：冻结随机刻，监听器再拦截流体与草木等自然更新
+        if (ws.getBoolean("freeze-updates", false)) {
+            frozen.add(w.getName());
+            w.setGameRule(GameRule.RANDOM_TICK_SPEED, 0);
+            w.setGameRule(GameRule.DO_FIRE_TICK, false);
+        } else {
+            frozen.remove(w.getName());
+        }
         w.setStorm(false);
         w.setThundering(false);
+    }
+
+    // ---------- 冻结世界：拦截自然方块更新 ----------
+
+    private boolean isFrozen(World world) {
+        return world != null && frozen.contains(world.getName());
+    }
+
+    @EventHandler
+    public void onBlockFromTo(BlockFromToEvent event) {
+        if (isFrozen(event.getBlock().getWorld())) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler
+    public void onFluidLevelChange(FluidLevelChangeEvent event) {
+        if (isFrozen(event.getBlock().getWorld())) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler
+    public void onLeavesDecay(LeavesDecayEvent event) {
+        if (isFrozen(event.getBlock().getWorld())) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler
+    public void onBlockGrow(BlockGrowEvent event) {
+        if (isFrozen(event.getBlock().getWorld())) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler
+    public void onBlockForm(BlockFormEvent event) {
+        if (isFrozen(event.getBlock().getWorld())) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler
+    public void onBlockFade(BlockFadeEvent event) {
+        if (isFrozen(event.getBlock().getWorld())) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler
+    public void onBlockBurn(BlockBurnEvent event) {
+        if (isFrozen(event.getBlock().getWorld())) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler
+    public void onBlockIgnite(BlockIgniteEvent event) {
+        if (isFrozen(event.getBlock().getWorld())) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler
+    public void onStructureGrow(StructureGrowEvent event) {
+        if (isFrozen(event.getWorld())) {
+            event.setCancelled(true);
+        }
     }
 
     /** 应用单条规则到单个世界并写入配置段（供 /gw global 使用，重启后由 applyRules 保持）。 */
@@ -367,6 +461,8 @@ public final class GameWorldsPlugin extends JavaPlugin implements CommandExecuto
                 send(sender, "&7火蔓延=&e" + w.getGameRuleValue(GameRule.DO_FIRE_TICK)
                         + " &7爆炸破坏地形=&e" + w.getGameRuleValue(GameRule.MOB_GRIEFING)
                         + " &7当前时间=&e" + w.getTime());
+                send(sender, "&7冻结方块更新=&e" + (frozen.contains(name) ? "true" : "false")
+                        + " &7随机刻=&e" + w.getGameRuleValue(GameRule.RANDOM_TICK_SPEED));
                 return true;
             }
             case "delete" -> {

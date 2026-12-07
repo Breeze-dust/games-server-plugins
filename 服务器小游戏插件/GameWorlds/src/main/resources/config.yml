@@ -148,6 +148,8 @@ worlds:
     mob-griefing: false
     mob-loot: false
     keep-inventory: true
+    # Static map: random tick speed 0, no fluid flow / leaf decay / plant growth.
+    freeze-updates: true
 
   # Disaster room-copy world: void; rooms are copied in from blueprints.
   world_disaster_rooms:
@@ -163,3 +165,5 @@ worlds:
     mob-griefing: false
     mob-loot: false
     keep-inventory: true
+    # Static map: random tick speed 0, no fluid flow / leaf decay / plant growth.
+    freeze-updates: true

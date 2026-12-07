@@ -163,6 +163,8 @@ worlds:
     mob-griefing: false
     mob-loot: false
     keep-inventory: true
+    # 静景地图：随机刻归零，水流/岩浆、树叶衰减、草木生长等自然更新全部冻结
+    freeze-updates: true
 
   # 末日降临房间副本世界：虚空，房间由模板复制进来
   world_disaster_rooms:
@@ -178,3 +180,5 @@ worlds:
     mob-griefing: false
     mob-loot: false
     keep-inventory: true
+    # 静景地图：随机刻归零，水流/岩浆、树叶衰减、草木生长等自然更新全部冻结
+    freeze-updates: true
