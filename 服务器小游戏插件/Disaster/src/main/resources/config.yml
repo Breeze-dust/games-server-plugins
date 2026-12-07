@@ -21,7 +21,7 @@ rooms:
   # 同时最多开几个房间
   max-rooms: 8
   # 模板体积上限（格）
-  max-volume: 500000
+  max-volume: 1500000
   # 复制地图时每 tick 最多处理多少格
   copy-blocks-per-tick: 4096
   # 释放房间/启动清理时每 tick 最多清多少格

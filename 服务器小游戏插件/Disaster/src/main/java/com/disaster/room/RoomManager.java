@@ -96,7 +96,7 @@ public final class RoomManager {
         int sizeY = blueprint.getMaxY() - blueprint.getMinY() + 1;
         int sizeZ = blueprint.getMaxZ() - blueprint.getMinZ() + 1;
         long volume = (long) sizeX * sizeY * sizeZ;
-        int maxVolume = Math.max(1000, plugin.getConfig().getInt("rooms.max-volume", 500000));
+        int maxVolume = Math.max(1000, plugin.getConfig().getInt("rooms.max-volume", 1500000));
         if (volume > maxVolume) {
             Chat.send(host, "&c模板太大（" + volume + " 格，上限 " + maxVolume + "）。");
             return null;
