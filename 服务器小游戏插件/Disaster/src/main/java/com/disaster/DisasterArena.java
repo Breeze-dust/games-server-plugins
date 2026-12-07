@@ -336,6 +336,28 @@ public final class DisasterArena {
                 && loc.getZ() >= getMinZ() - margin && loc.getZ() <= getMaxZ() + 1 + margin;
     }
 
+    /** 场地区域内“露天”的最低地面方块 Y（每列最高非空气方块里取最小）。 */
+    public int lowestExposedBlockY() {
+        World world = getWorld();
+        if (world == null || pos1 == null || pos2 == null) {
+            return getMinY();
+        }
+        int lowest = Integer.MAX_VALUE;
+        for (int x = getMinX(); x <= getMaxX(); x++) {
+            for (int z = getMinZ(); z <= getMaxZ(); z++) {
+                int top = world.getHighestBlockYAt(x, z);
+                if (top < getMinY() || top > getMaxY()) {
+                    continue;
+                }
+                if (world.getBlockAt(x, top, z).getType().isAir()) {
+                    continue;
+                }
+                lowest = Math.min(lowest, top);
+            }
+        }
+        return lowest == Integer.MAX_VALUE ? getMinY() : lowest;
+    }
+
     /** 场地区域内最高的非空气方块 Y（按列扫描，不含 pos2 以上的建筑）。 */
     public int highestBlockY() {
         World world = getWorld();

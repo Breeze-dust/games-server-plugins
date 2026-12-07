@@ -37,8 +37,8 @@ public class SinkholeDisaster implements Disaster {
             return;
         }
         World world = center.getWorld();
-        int radius = 2;
-        int depth = 4;
+        int radius = Math.max(1, ctx.extraInt("radius", 2));
+        int depth = Math.max(1, ctx.extraInt("depth", 2));
         for (int dx = -radius; dx <= radius; dx++) {
             for (int dz = -radius; dz <= radius; dz++) {
                 if (dx * dx + dz * dz > radius * radius) {

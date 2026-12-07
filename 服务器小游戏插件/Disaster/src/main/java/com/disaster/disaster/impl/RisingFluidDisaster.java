@@ -24,7 +24,9 @@ abstract class RisingFluidDisaster implements Disaster {
 
     @Override
     public void start(DisasterContext ctx) {
-        currentY = ctx.arena().getMinY() + 1;
+        // 从最低露天地面下方一格开始，水/岩浆能更快升到地表
+        currentY = Math.max(ctx.arena().getMinY(),
+                ctx.arena().lowestExposedBlockY() - 1);
         cursorX = ctx.arena().getMinX();
         cursorZ = ctx.arena().getMinZ();
         timer = 0;
@@ -47,8 +49,11 @@ abstract class RisingFluidDisaster implements Disaster {
             return;
         }
         int budget = Math.max(1, ctx.extraInt("blocks-per-pulse", ctx.blocksPerPulse()));
+        int maxInspect = (ctx.arena().getMaxX() - ctx.arena().getMinX() + 1)
+                * (ctx.arena().getMaxZ() - ctx.arena().getMinZ() + 1);
         int inspected = 0;
-        while (budget > 0 && inspected < budget * 8) {
+        // 允许一整个脉冲扫完整层：实心层不会卡住上涨
+        while (budget > 0 && inspected <= maxInspect) {
             Block block = world.getBlockAt(cursorX, currentY, cursorZ);
             if (block.getType().isAir()) {
                 block.setType(fluid, false);

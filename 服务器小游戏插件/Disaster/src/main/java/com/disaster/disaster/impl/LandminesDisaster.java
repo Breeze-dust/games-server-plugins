@@ -34,6 +34,7 @@ public class LandminesDisaster implements Disaster {
 
     @Override
     public void pulse(DisasterContext ctx) {
+        pruneBroken(ctx);
         int count = ctx.scaled(1 + ctx.random().nextInt(2));
         ctx.stagger(count, 5, amount -> {
             for (int i = 0; i < amount; i++) {
@@ -68,6 +69,10 @@ public class LandminesDisaster implements Disaster {
         if (!mines.remove(key)) {
             return;
         }
+        // 压力板已经被挖掉/替换：这颗雷失效
+        if (to.getBlock().getType() != Material.STONE_PRESSURE_PLATE) {
+            return;
+        }
         Location loc = to.getBlock().getLocation().add(0.5, 0.0, 0.5);
         loc.getBlock().setType(Material.AIR, false);
         World world = loc.getWorld();
@@ -84,6 +89,29 @@ public class LandminesDisaster implements Disaster {
             }
         }
         ctx.tag(player, 6000L);
+    }
+
+
+    /** 压力板被玩家挖掉或被替换的雷直接失效。 */
+    private void pruneBroken(DisasterContext ctx) {
+        World world = ctx.arena().getWorld();
+        if (world == null || mines.isEmpty()) {
+            return;
+        }
+        mines.removeIf(key -> {
+            String[] parts = key.split(",");
+            if (parts.length != 3) {
+                return true;
+            }
+            try {
+                int x = Integer.parseInt(parts[0]);
+                int y = Integer.parseInt(parts[1]);
+                int z = Integer.parseInt(parts[2]);
+                return world.getBlockAt(x, y, z).getType() != Material.STONE_PRESSURE_PLATE;
+            } catch (NumberFormatException ex) {
+                return true;
+            }
+        });
     }
 
     private static String key(Location loc) {
