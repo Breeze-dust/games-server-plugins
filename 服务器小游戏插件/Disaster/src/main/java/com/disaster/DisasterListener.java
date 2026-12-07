@@ -6,6 +6,7 @@ import com.disaster.vote.VoteGui;
 import com.disaster.vote.VoteOption;
 import com.hub.util.Chat;
 import org.bukkit.Location;
+import org.bukkit.Material;
 import org.bukkit.block.Block;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.entity.Entity;
@@ -198,6 +199,14 @@ public final class DisasterListener implements Listener {
             }
             return;
         }
+        // 铁砧落地：把周围 3 格内的小范围方块砸飞
+        if (entity instanceof FallingBlock && "anvil-rain".equals(debrisTag)) {
+            DisasterArena arena = manager.arenaAt(event.getBlock().getLocation());
+            if (arena != null && arena.isLive()) {
+                knockNearbyBlocks(arena, event.getBlock().getLocation());
+            }
+            return;
+        }
         if ((entity instanceof Wither || entity instanceof org.bukkit.entity.Enderman)
                 && manager.arenaAt(event.getBlock().getLocation()) != null) {
             event.setCancelled(true);
@@ -218,6 +227,44 @@ public final class DisasterListener implements Listener {
         spawnExplosionDebris(arena, event.getLocation(), event.blockList());
     }
 
+
+
+    /** 铁砧落地：随机把周围 3 格内最多 4 块方块变成飞溅碎片。 */
+    private void knockNearbyBlocks(DisasterArena arena, org.bukkit.Location center) {
+        org.bukkit.World world = center.getWorld();
+        if (world == null) {
+            return;
+        }
+        int removed = 0;
+        for (int i = 0; i < 16 && removed < 4; i++) {
+            int dx = arena.getRandom().nextInt(-3, 4);
+            int dy = arena.getRandom().nextInt(0, 3);
+            int dz = arena.getRandom().nextInt(-3, 4);
+            Block block = world.getBlockAt(center.getBlockX() + dx,
+                    center.getBlockY() + dy, center.getBlockZ() + dz);
+            if (!arena.isInside(block.getLocation())) {
+                continue;
+            }
+            Material type = block.getType();
+            if (type.isAir() || type == Material.BEDROCK
+                    || type == Material.WATER || type == Material.LAVA) {
+                continue;
+            }
+            BlockData data = block.getBlockData();
+            block.setType(Material.AIR, false);
+            org.bukkit.entity.FallingBlock debris = world.spawnFallingBlock(
+                    block.getLocation().add(0.5, 0.2, 0.5), data);
+            debris.setDropItem(false);
+            debris.setHurtEntities(true);
+            debris.setVelocity(new org.bukkit.util.Vector(
+                    dx * 0.15 + arena.getRandom().nextDouble(-0.2, 0.2),
+                    0.5 + arena.getRandom().nextDouble(0.4),
+                    dz * 0.15 + arena.getRandom().nextDouble(-0.2, 0.2)));
+            EntityTag.tag(debris, EntityTag.ARENA, arena.getName());
+            EntityTag.tag(debris, EntityTag.DISASTER, "debris");
+            removed++;
+        }
+    }
 
     /** 爆炸飞溅：从被炸掉的方块里挑一些，做成带速度的碎片（落地即消失，不铺方块）。 */
     private void spawnExplosionDebris(DisasterArena arena, Location center, List<Block> blocks) {
