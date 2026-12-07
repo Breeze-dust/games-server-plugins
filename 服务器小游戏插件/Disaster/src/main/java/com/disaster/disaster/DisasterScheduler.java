@@ -141,7 +141,10 @@ public final class DisasterScheduler {
         }
         DisasterContext ctx = new DisasterContext(plugin, arena, def.id());
         int seconds = arena.getSettings().getDurationSeconds(def.id(), def.defaultDurationSeconds());
-        ActiveDisaster active = new ActiveDisaster(disaster, def, ctx, now + seconds * 1000L);
+        long endsAt = arena.getSettings().isPersistent(def.id())
+                ? Long.MAX_VALUE
+                : now + seconds * 1000L;
+        ActiveDisaster active = new ActiveDisaster(disaster, def, ctx, endsAt);
         try {
             disaster.start(ctx);
         } catch (Throwable t) {

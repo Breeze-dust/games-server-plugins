@@ -34,6 +34,8 @@ public final class DisasterArenaSettings {
     private final Map<String, Double> multipliers = new HashMap<>();
     private final Map<String, Double> damageMultipliers = new HashMap<>();
     private final Map<String, Double> powerMultipliers = new HashMap<>();
+    private final Map<String, Boolean> persistent = new HashMap<>();
+    private final Map<String, Map<String, Object>> extras = new HashMap<>();
     private final Set<String> onlyEnabled = new LinkedHashSet<>();
 
     public DisasterArenaSettings(FileConfiguration root, FileConfiguration disasters,
@@ -93,6 +95,21 @@ public final class DisasterArenaSettings {
             }
             if (entry.isSet("power-multiplier")) {
                 powerMultipliers.put(id, entry.getDouble("power-multiplier"));
+            }
+            if (entry.isSet("persistent")) {
+                persistent.put(id, entry.getBoolean("persistent"));
+            }
+            Map<String, Object> extra = new HashMap<>();
+            for (String key : entry.getKeys(false)) {
+                if (Set.of("enabled", "weight", "max-triggers", "duration-seconds",
+                        "multiplier", "damage-multiplier", "power-multiplier",
+                        "persistent").contains(key)) {
+                    continue;
+                }
+                extra.put(key, entry.get(key));
+            }
+            if (!extra.isEmpty()) {
+                extras.put(id, extra);
             }
         }
     }
@@ -190,6 +207,17 @@ public final class DisasterArenaSettings {
     /** 单个灾难的爆炸破坏倍率（config 的 disasters.<id>.power-multiplier，默认 1.0）。 */
     public double getPowerMultiplier(String id) {
         return Math.max(0.0, powerMultipliers.getOrDefault(id, 1.0));
+    }
+
+    /** 是否持续到对局结束（config 的 disasters.<id>.persistent）。 */
+    public boolean isPersistent(String id) {
+        return persistent.getOrDefault(id, false);
+    }
+
+    /** 读该灾难的自定义整数参数（如 rise-interval-seconds / blocks-per-pulse）。 */
+    public int getExtraInt(String id, String key, int fallback) {
+        Object value = extras.getOrDefault(id, Map.of()).get(key);
+        return value instanceof Number number ? number.intValue() : fallback;
     }
 
     public List<String> describeEnabled() {

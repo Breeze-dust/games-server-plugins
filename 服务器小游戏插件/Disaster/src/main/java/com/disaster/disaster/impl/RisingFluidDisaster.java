@@ -9,9 +9,8 @@ import org.bukkit.block.Block;
 /** 水位/岩浆位逐层上涨的共用实现：按预算逐列填空气，填完一层等几秒再升。 */
 abstract class RisingFluidDisaster implements Disaster {
 
-    private static final int RISE_INTERVAL_SECONDS = 4;
-
     private final Material fluid;
+    private int riseInterval;
 
     private int currentY;
     private int cursorX;
@@ -29,6 +28,7 @@ abstract class RisingFluidDisaster implements Disaster {
         cursorX = ctx.arena().getMinX();
         cursorZ = ctx.arena().getMinZ();
         timer = 0;
+        riseInterval = Math.max(1, ctx.extraInt("rise-interval-seconds", 4));
         nextLayerAt = 0;
     }
 
@@ -46,9 +46,9 @@ abstract class RisingFluidDisaster implements Disaster {
         if (currentY > maxY) {
             return;
         }
-        int budget = ctx.blocksPerPulse();
+        int budget = Math.max(1, ctx.extraInt("blocks-per-pulse", ctx.blocksPerPulse()));
         int inspected = 0;
-        while (budget > 0 && inspected < ctx.blocksPerPulse() * 8) {
+        while (budget > 0 && inspected < budget * 8) {
             Block block = world.getBlockAt(cursorX, currentY, cursorZ);
             if (block.getType().isAir()) {
                 block.setType(fluid, false);
@@ -62,7 +62,7 @@ abstract class RisingFluidDisaster implements Disaster {
                 if (cursorX > ctx.arena().getMaxX()) {
                     cursorX = ctx.arena().getMinX();
                     currentY++;
-                    nextLayerAt = timer + RISE_INTERVAL_SECONDS;
+                    nextLayerAt = timer + riseInterval;
                     return;
                 }
             }

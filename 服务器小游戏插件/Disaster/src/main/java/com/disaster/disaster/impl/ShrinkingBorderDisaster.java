@@ -36,7 +36,7 @@ public class ShrinkingBorderDisaster implements Disaster {
 
     @Override
     public void pulse(DisasterContext ctx) {
-        radius = Math.max(3.0, radius - 1.0);
+        radius = Math.max(3.0, radius - ctx.extraInt("shrink-per-second", 1));
         World world = ctx.arena().getWorld();
         if (world != null) {
             int points = 48;
