@@ -744,6 +744,12 @@ public final class DisasterManager {
             }
         }
 
+        // 自愈：存活玩家若被错误留在旁观模式，立即恢复生存
+        for (Player player : new ArrayList<>(arena.alivePlayers())) {
+            if (player.getGameMode() == GameMode.SPECTATOR) {
+                player.setGameMode(GameMode.SURVIVAL);
+            }
+        }
         double margin = arena.getSettings().getRegionMargin();
         for (Player player : new ArrayList<>(arena.alivePlayers())) {
             Location loc = player.getLocation();
@@ -866,15 +872,22 @@ public final class DisasterManager {
             player.teleport(spot);
         }
         ArenaBorder.apply(player, arena);
+        final int round = arena.getRound();
         Bukkit.getScheduler().runTask(plugin, () -> {
             if (!player.isOnline()) {
                 return;
             }
-            if (arena.getState() != DisasterArena.State.LIVE
+            if (arena.getRound() != round
+                    || arena.getState() != DisasterArena.State.LIVE
                     || !arena.isInGame(player.getUniqueId())) {
                 return;
             }
-            player.setGameMode(GameMode.SPECTATOR);
+            // 只有真正死亡的才转旁观；如果已经复活成存活状态，强制恢复生存
+            if (arena.isAlive(player.getUniqueId())) {
+                player.setGameMode(GameMode.SURVIVAL);
+            } else {
+                player.setGameMode(GameMode.SPECTATOR);
+            }
         });
     }
 
