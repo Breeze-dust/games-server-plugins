@@ -67,7 +67,7 @@ public class LightningStormDisaster implements Disaster {
                     if (player.getLocation().distanceSquared(strike) > 9.0) {
                         continue;
                     }
-                    player.damage(3.0);
+                    player.damage(ctx.damage(3.0));
                     ctx.tag(player, 5000L);
                     hit.add(player.getUniqueId());
                 }

@@ -31,7 +31,7 @@ public class HeatwaveDisaster implements Disaster {
             player.setFireTicks(Math.max(player.getFireTicks(), 50));
             ctx.effect(player, PotionEffectType.HUNGER, 3, 0);
             if (timer % 2 == 0) {
-                player.damage(1.0);
+                player.damage(ctx.damage(1.0));
                 ctx.tag(player, 4000L);
             }
         }

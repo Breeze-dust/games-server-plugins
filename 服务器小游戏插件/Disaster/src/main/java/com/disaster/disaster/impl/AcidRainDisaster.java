@@ -56,7 +56,7 @@ public class AcidRainDisaster implements Disaster {
             world.spawnParticle(Particle.HAPPY_VILLAGER, loc.clone().add(0.0, 1.0, 0.0),
                     10, 0.7, 1.0, 0.7, 0.0);
             player.addPotionEffect(new PotionEffect(PotionEffectType.POISON, 100, 0));
-            player.damage(1.0);
+            player.damage(ctx.damage(1.0));
             ctx.tag(player, 4000L);
         }
     }

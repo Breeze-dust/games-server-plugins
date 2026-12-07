@@ -55,7 +55,7 @@ public class ShrinkingBorderDisaster implements Disaster {
             if (dist <= radius) {
                 continue;
             }
-            player.damage(2.0);
+            player.damage(ctx.damage(2.0));
             ctx.tag(player, 4000L);
             Vector pull = new Vector(centerX - loc.getX(), 0.2, centerZ - loc.getZ())
                     .normalize().multiply(0.6);

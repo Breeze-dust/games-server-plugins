@@ -52,7 +52,7 @@ public class EarthquakeDisaster implements Disaster {
         });
         if (timer % 3 == 0) {
             for (Player player : ctx.alive()) {
-                player.damage(1.0);
+                player.damage(ctx.damage(1.0));
                 ctx.tag(player, 4000L);
             }
         }

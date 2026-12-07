@@ -4,7 +4,7 @@
 #   weight: 抽取权重
 #   duration-seconds: 持续秒数
 #   max-triggers: 整场最多出现几次（0 = 不限）
-#   multiplier: 数量倍率（1.0 = 默认，0 = 不刷新）
+#   multiplier: 数量倍率（1.0 = 默认，0 = 不刷新）；damage-multiplier: 伤害倍率（1.0 = 默认）；power-multiplier: 爆炸破坏倍率（1.0 = 默认）
 # 改完执行 /disaster reload。
 
 # ---- 每种灾难的参数 ----
@@ -14,174 +14,232 @@ disasters:
     enabled: true
     weight: 10
     multiplier: 1.0
+    damage-multiplier: 1.0
+    power-multiplier: 1.0
     duration-seconds: 12
     max-triggers: 3
   anvil-rain:
     enabled: true
     weight: 8
     multiplier: 1.0
+    damage-multiplier: 1.0
+    power-multiplier: 1.0
     duration-seconds: 10
     max-triggers: 3
   arrow-rain:
     enabled: true
     weight: 8
     multiplier: 1.0
+    damage-multiplier: 1.0
+    power-multiplier: 1.0
     duration-seconds: 10
     max-triggers: 3
   fireball-shower:
     enabled: true
     weight: 8
     multiplier: 1.0
+    damage-multiplier: 1.0
+    power-multiplier: 1.0
     duration-seconds: 12
     max-triggers: 3
   meteor-shower:
     enabled: true
     weight: 6
     multiplier: 1.0
+    damage-multiplier: 1.0
+    power-multiplier: 1.0
     duration-seconds: 14
     max-triggers: 2
   lightning-storm:
     enabled: true
     weight: 7
     multiplier: 1.0
+    damage-multiplier: 1.0
+    power-multiplier: 1.0
     duration-seconds: 10
     max-triggers: 3
   acid-rain:
     enabled: true
     weight: 6
     multiplier: 1.0
+    damage-multiplier: 1.0
+    power-multiplier: 1.0
     duration-seconds: 15
     max-triggers: 2
   rising-flood:
     enabled: true
     weight: 7
     multiplier: 1.0
+    damage-multiplier: 1.0
+    power-multiplier: 1.0
     duration-seconds: 20
     max-triggers: 2
   rising-lava:
     enabled: true
     weight: 6
     multiplier: 1.0
+    damage-multiplier: 1.0
+    power-multiplier: 1.0
     duration-seconds: 20
     max-triggers: 2
   floor-is-lava:
     enabled: true
     weight: 6
     multiplier: 1.0
+    damage-multiplier: 1.0
+    power-multiplier: 1.0
     duration-seconds: 12
     max-triggers: 2
   disappearing-blocks:
     enabled: true
     weight: 8
     multiplier: 1.0
+    damage-multiplier: 1.0
+    power-multiplier: 1.0
     duration-seconds: 15
     max-triggers: 2
   sinkhole:
     enabled: true
     weight: 6
     multiplier: 1.0
+    damage-multiplier: 1.0
+    power-multiplier: 1.0
     duration-seconds: 12
     max-triggers: 2
   tornado:
     enabled: true
     weight: 7
     multiplier: 1.0
+    damage-multiplier: 1.0
+    power-multiplier: 1.0
     duration-seconds: 15
     max-triggers: 2
   blizzard:
     enabled: true
     weight: 7
     multiplier: 1.0
+    damage-multiplier: 1.0
+    power-multiplier: 1.0
     duration-seconds: 15
     max-triggers: 2
   heatwave:
     enabled: true
     weight: 6
     multiplier: 1.0
+    damage-multiplier: 1.0
+    power-multiplier: 1.0
     duration-seconds: 15
     max-triggers: 2
   shrinking-border:
     enabled: true
     weight: 7
     multiplier: 1.0
+    damage-multiplier: 1.0
+    power-multiplier: 1.0
     duration-seconds: 20
     max-triggers: 2
   landmines:
     enabled: true
     weight: 7
     multiplier: 1.0
+    damage-multiplier: 1.0
+    power-multiplier: 1.0
     duration-seconds: 15
     max-triggers: 2
   cobwebs:
     enabled: true
     weight: 6
     multiplier: 1.0
+    damage-multiplier: 1.0
+    power-multiplier: 1.0
     duration-seconds: 12
     max-triggers: 2
   earthquake:
     enabled: true
     weight: 7
     multiplier: 1.0
+    damage-multiplier: 1.0
+    power-multiplier: 1.0
     duration-seconds: 12
     max-triggers: 2
   zombie-horde:
     enabled: true
     weight: 7
     multiplier: 1.0
+    damage-multiplier: 1.0
+    power-multiplier: 1.0
     duration-seconds: 18
     max-triggers: 2
   wither:
     enabled: true
     weight: 4
     multiplier: 1.0
+    damage-multiplier: 1.0
+    power-multiplier: 1.0
     duration-seconds: 15
     max-triggers: 1
   pillager-invasion:
     enabled: true
     weight: 6
     multiplier: 1.0
+    damage-multiplier: 1.0
+    power-multiplier: 1.0
     duration-seconds: 18
     max-triggers: 2
   explosive-sheep:
     enabled: true
     weight: 6
     multiplier: 1.0
+    damage-multiplier: 1.0
+    power-multiplier: 1.0
     duration-seconds: 15
     max-triggers: 2
   zero-gravity:
     enabled: true
     weight: 6
     multiplier: 1.0
+    damage-multiplier: 1.0
+    power-multiplier: 1.0
     duration-seconds: 15
     max-triggers: 2
   mirror-controls:
     enabled: true
     weight: 4
     multiplier: 1.0
+    damage-multiplier: 1.0
+    power-multiplier: 1.0
     duration-seconds: 15
     max-triggers: 1
   simon-says:
     enabled: true
     weight: 4
     multiplier: 1.0
+    damage-multiplier: 1.0
+    power-multiplier: 1.0
     duration-seconds: 15
     max-triggers: 1
   red-light-green-light:
     enabled: true
     weight: 5
     multiplier: 1.0
+    damage-multiplier: 1.0
+    power-multiplier: 1.0
     duration-seconds: 18
     max-triggers: 1
   size-change:
     enabled: true
     weight: 4
     multiplier: 1.0
+    damage-multiplier: 1.0
+    power-multiplier: 1.0
     duration-seconds: 15
     max-triggers: 1
   nuke:
     enabled: true
     weight: 2
     multiplier: 1.0
+    damage-multiplier: 1.0
+    power-multiplier: 1.0
     duration-seconds: 8
     max-triggers: 1
 

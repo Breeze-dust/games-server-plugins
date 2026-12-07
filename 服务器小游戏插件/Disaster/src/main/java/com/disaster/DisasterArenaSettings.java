@@ -32,6 +32,8 @@ public final class DisasterArenaSettings {
     private final Map<String, Integer> triggers = new HashMap<>();
     private final Map<String, Integer> durations = new HashMap<>();
     private final Map<String, Double> multipliers = new HashMap<>();
+    private final Map<String, Double> damageMultipliers = new HashMap<>();
+    private final Map<String, Double> powerMultipliers = new HashMap<>();
     private final Set<String> onlyEnabled = new LinkedHashSet<>();
 
     public DisasterArenaSettings(FileConfiguration root, FileConfiguration disasters,
@@ -85,6 +87,12 @@ public final class DisasterArenaSettings {
             }
             if (entry.isSet("multiplier")) {
                 multipliers.put(id, entry.getDouble("multiplier"));
+            }
+            if (entry.isSet("damage-multiplier")) {
+                damageMultipliers.put(id, entry.getDouble("damage-multiplier"));
+            }
+            if (entry.isSet("power-multiplier")) {
+                powerMultipliers.put(id, entry.getDouble("power-multiplier"));
             }
         }
     }
@@ -172,6 +180,16 @@ public final class DisasterArenaSettings {
     /** 单个灾难的数量倍率（config 的 disasters.<id>.multiplier，默认 1.0）。 */
     public double getMultiplier(String id) {
         return Math.max(0.0, multipliers.getOrDefault(id, 1.0));
+    }
+
+    /** 单个灾难的伤害倍率（config 的 disasters.<id>.damage-multiplier，默认 1.0）。 */
+    public double getDamageMultiplier(String id) {
+        return Math.max(0.0, damageMultipliers.getOrDefault(id, 1.0));
+    }
+
+    /** 单个灾难的爆炸破坏倍率（config 的 disasters.<id>.power-multiplier，默认 1.0）。 */
+    public double getPowerMultiplier(String id) {
+        return Math.max(0.0, powerMultipliers.getOrDefault(id, 1.0));
     }
 
     public List<String> describeEnabled() {

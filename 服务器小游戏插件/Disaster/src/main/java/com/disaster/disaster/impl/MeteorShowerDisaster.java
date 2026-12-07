@@ -35,7 +35,7 @@ public class MeteorShowerDisaster implements Disaster {
                 }
                 LargeFireball meteor = spawn.getWorld().spawn(spawn, LargeFireball.class);
                 meteor.setDirection(new org.bukkit.util.Vector(0.0, -1.0, 0.0));
-                meteor.setYield(16.0f);
+                meteor.setYield(ctx.power(16.0f));
                 meteor.setIsIncendiary(false);
                 ctx.track(meteor);
             }

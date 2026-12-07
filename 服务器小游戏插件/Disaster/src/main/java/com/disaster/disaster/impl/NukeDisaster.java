@@ -43,7 +43,7 @@ public class NukeDisaster implements Disaster {
             return;
         }
         center = center.add(0.0, 1.0, 0.0);
-        center.getWorld().createExplosion(center, 24.0f, false, true);
+        center.getWorld().createExplosion(center, ctx.power(24.0f), false, true);
         for (Player player : ctx.alive()) {
             if (player.getWorld() != center.getWorld()) {
                 continue;
@@ -53,7 +53,7 @@ public class NukeDisaster implements Disaster {
                 continue;
             }
             double damage = Math.max(2.0, 18.0 * (1.0 - dist / 24.0));
-            player.damage(damage);
+            player.damage(ctx.damage(damage));
             ctx.tag(player, 8000L);
         }
         ctx.broadcast("&4&l核爆！");

@@ -7,7 +7,9 @@ import com.disaster.vote.VoteOption;
 import com.hub.util.Chat;
 import org.bukkit.Location;
 import org.bukkit.block.Block;
+import org.bukkit.block.data.BlockData;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.FallingBlock;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Projectile;
 import org.bukkit.entity.Wither;
@@ -38,6 +40,8 @@ import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.event.player.PlayerToggleSneakEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
+
+import java.util.List;
 
 /** 所有 Bukkit 事件入口。规则：先判断是不是本场，不是就 return（AGENTS.md §5.5）。 */
 public final class DisasterListener implements Listener {
@@ -184,8 +188,9 @@ public final class DisasterListener implements Listener {
     public void onEntityChangeBlock(EntityChangeBlockEvent event) {
         Entity entity = event.getEntity();
         // 地震的飞溅碎片落地后直接消失，不铺方块
-        if (entity instanceof org.bukkit.entity.FallingBlock
-                && "earthquake".equals(EntityTag.get(entity, EntityTag.DISASTER))) {
+        String debrisTag = EntityTag.get(entity, EntityTag.DISASTER);
+        if (entity instanceof FallingBlock
+                && ("earthquake".equals(debrisTag) || "debris".equals(debrisTag))) {
             event.setCancelled(true);
             entity.remove();
             return;
@@ -207,6 +212,41 @@ public final class DisasterListener implements Listener {
             return;
         }
         event.blockList().removeIf(block -> !arena.isInside(block.getLocation(), 0));
+        spawnExplosionDebris(arena, event.getLocation(), event.blockList());
+    }
+
+
+    /** 爆炸飞溅：从被炸掉的方块里挑一些，做成带速度的碎片（落地即消失，不铺方块）。 */
+    private void spawnExplosionDebris(DisasterArena arena, Location center, List<Block> blocks) {
+        if (blocks.isEmpty()) {
+            return;
+        }
+        org.bukkit.World world = center.getWorld();
+        if (world == null) {
+            return;
+        }
+        int count = Math.min(32, blocks.size());
+        for (int i = 0; i < count; i++) {
+            Block block = blocks.get(arena.getRandom().nextInt(blocks.size()));
+            BlockData data = block.getBlockData();
+            Location loc = block.getLocation().add(0.5, 0.5, 0.5);
+            FallingBlock debris = world.spawnFallingBlock(loc, data);
+            debris.setDropItem(false);
+            debris.setHurtEntities(true);
+            org.bukkit.util.Vector dir = loc.toVector().subtract(center.toVector());
+            if (dir.lengthSquared() < 0.01) {
+                dir = new org.bukkit.util.Vector(
+                        arena.getRandom().nextDouble(-1.0, 1.0), 0.0,
+                        arena.getRandom().nextDouble(-1.0, 1.0));
+            }
+            dir = dir.normalize().multiply(0.4);
+            debris.setVelocity(new org.bukkit.util.Vector(
+                    dir.getX() + arena.getRandom().nextDouble(-0.2, 0.2),
+                    0.7 + arena.getRandom().nextDouble(0.6),
+                    dir.getZ() + arena.getRandom().nextDouble(-0.2, 0.2)));
+            EntityTag.tag(debris, EntityTag.ARENA, arena.getName());
+            EntityTag.tag(debris, EntityTag.DISASTER, "debris");
+        }
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)

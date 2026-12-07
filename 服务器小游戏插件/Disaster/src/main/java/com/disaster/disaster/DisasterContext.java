@@ -224,6 +224,16 @@ public final class DisasterContext {
         return Math.max(0, (int) Math.round(base * arena.getSettings().getMultiplier(disasterId)));
     }
 
+    /** 按 config 的 disasters.<id>.damage-multiplier 缩放伤害（默认 1.0）。 */
+    public double damage(double base) {
+        return Math.max(0.0, base * arena.getSettings().getDamageMultiplier(disasterId));
+    }
+
+    /** 按 config 的 disasters.<id>.power-multiplier 缩放爆炸威力（默认 1.0）。 */
+    public float power(float base) {
+        return (float) Math.max(0.0, base * arena.getSettings().getPowerMultiplier(disasterId));
+    }
+
     /**
      * 把 total 个动作拆成 batches 批、均匀铺在 1 秒内执行，避免整波同时出现。
      */

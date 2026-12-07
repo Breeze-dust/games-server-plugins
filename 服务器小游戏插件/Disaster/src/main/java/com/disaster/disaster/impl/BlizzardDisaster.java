@@ -33,7 +33,7 @@ public class BlizzardDisaster implements Disaster {
                     player.getLocation().add(0.0, 1.0, 0.0), 30, 3.0, 2.0, 3.0, 0.02);
             ctx.effect(player, PotionEffectType.SLOWNESS, 3, 1);
             if (timer % 3 == 0) {
-                player.damage(1.0);
+                player.damage(ctx.damage(1.0));
                 ctx.tag(player, 4000L);
             }
         }

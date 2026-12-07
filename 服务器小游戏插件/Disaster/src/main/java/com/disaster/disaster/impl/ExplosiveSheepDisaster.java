@@ -59,14 +59,14 @@ public class ExplosiveSheepDisaster implements Disaster {
                 continue;
             }
             Location loc = sheep.getLocation();
-            sheep.getWorld().createExplosion(loc, 10.0f, false, true, sheep);
+            sheep.getWorld().createExplosion(loc, ctx.power(10.0f), false, true, sheep);
             sheep.remove();
             ctx.untrack(id);
             it.remove();
             for (Player player : ctx.alive()) {
                 if (player.getWorld() == loc.getWorld()
                         && player.getLocation().distanceSquared(loc) <= 12.0) {
-                    player.damage(5.0);
+                    player.damage(ctx.damage(5.0));
                     ctx.tag(player, 5000L);
                 }
             }
