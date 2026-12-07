@@ -418,10 +418,14 @@ public final class RoomManager {
         if (world == null) {
             return;
         }
-        for (org.bukkit.entity.Entity entity : new ArrayList<>(world.getNearbyEntities(
-                new org.bukkit.util.BoundingBox(zone.minX(), zone.minY(), zone.minZ(),
-                        zone.maxX() + 1, zone.maxY() + 1, zone.maxZ() + 1)))) {
-            if (!(entity instanceof Player)) {
+        // 按水平范围清（不分高度），把掉到房间下方/外面的方块掉落物也带走
+        for (org.bukkit.entity.Entity entity : new ArrayList<>(world.getEntities())) {
+            if (entity instanceof Player) {
+                continue;
+            }
+            org.bukkit.Location loc = entity.getLocation();
+            if (loc.getX() >= zone.minX() - 4 && loc.getX() <= zone.maxX() + 5
+                    && loc.getZ() >= zone.minZ() - 4 && loc.getZ() <= zone.maxZ() + 5) {
                 entity.remove();
             }
         }

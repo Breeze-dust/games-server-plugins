@@ -179,9 +179,6 @@ public final class SnapshotService {
                 continue;
             }
             Location loc = entity.getLocation();
-            if (!arena.isInside(loc, 2)) {
-                continue;
-            }
             String owner = EntityTag.get(entity, EntityTag.ARENA);
             boolean tagged = arena.getName().equals(owner);
             boolean loose = entity instanceof Item
@@ -189,7 +186,13 @@ public final class SnapshotService {
                     || entity instanceof Projectile
                     || entity instanceof TNTPrimed
                     || entity instanceof FallingBlock;
-            if (tagged || loose) {
+            if (!tagged && !loose) {
+                continue;
+            }
+            // 掉落物按水平范围清（掉到场地下方/外面也要清）；其它实体仍按包围盒
+            boolean inArea = arena.isInside(loc, 2)
+                    || (entity instanceof Item && arena.containsColumn(loc, 4));
+            if (inArea) {
                 entity.remove();
             }
         }

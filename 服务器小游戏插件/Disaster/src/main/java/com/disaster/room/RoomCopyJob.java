@@ -130,10 +130,14 @@ public final class RoomCopyJob {
     }
 
     private void purgeEntities() {
-        for (org.bukkit.entity.Entity entity : new ArrayList<>(target.getNearbyEntities(
-                new org.bukkit.util.BoundingBox(zone.minX(), zone.minY(), zone.minZ(),
-                        zone.maxX() + 1, zone.maxY() + 1, zone.maxZ() + 1)))) {
-            if (!(entity instanceof org.bukkit.entity.Player)) {
+        // 按水平范围清（不分高度），避免上一次房间掉到下方的物品残留
+        for (org.bukkit.entity.Entity entity : new ArrayList<>(target.getEntities())) {
+            if (entity instanceof org.bukkit.entity.Player) {
+                continue;
+            }
+            Location loc = entity.getLocation();
+            if (loc.getX() >= zone.minX() - 4 && loc.getX() <= zone.maxX() + 5
+                    && loc.getZ() >= zone.minZ() - 4 && loc.getZ() <= zone.maxZ() + 5) {
                 entity.remove();
             }
         }

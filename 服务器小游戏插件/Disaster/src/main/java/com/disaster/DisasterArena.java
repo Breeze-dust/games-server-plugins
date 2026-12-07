@@ -319,6 +319,19 @@ public final class DisasterArena {
         return isInside(loc, 0);
     }
 
+    /** 只看水平范围（世界 + x/z），不管高度；用于清理掉到场地下方/外面的掉落物。 */
+    public boolean containsColumn(Location loc, double margin) {
+        if (loc == null || pos1 == null || pos2 == null) {
+            return false;
+        }
+        World world = getWorld();
+        if (world == null || loc.getWorld() == null || !world.equals(loc.getWorld())) {
+            return false;
+        }
+        return loc.getX() >= getMinX() - margin && loc.getX() <= getMaxX() + 1 + margin
+                && loc.getZ() >= getMinZ() - margin && loc.getZ() <= getMaxZ() + 1 + margin;
+    }
+
     /** 场地区域内最高的非空气方块 Y（按列扫描，不含 pos2 以上的建筑）。 */
     public int highestBlockY() {
         World world = getWorld();

@@ -727,6 +727,7 @@ public final class DisasterManager {
                 player.setHealth(0.0);
             }
         }
+        sweepDroppedItems(arena);
 
         if (arena.getAlive().size() <= 1) {
             endGame(arena, false);
@@ -738,6 +739,26 @@ public final class DisasterManager {
         }
         updateSidebar(arena);
         reportArena(arena);
+    }
+
+    /** 清掉场地水平范围内、非空投产生的掉落物（包括掉到场地下方/外面的）。 */
+    private void sweepDroppedItems(DisasterArena arena) {
+        org.bukkit.World world = arena.getWorld();
+        if (world == null) {
+            return;
+        }
+        for (org.bukkit.entity.Entity entity : new ArrayList<>(world.getEntities())) {
+            if (!(entity instanceof org.bukkit.entity.Item)) {
+                continue;
+            }
+            if (com.disaster.util.EntityTag.get(entity,
+                    com.disaster.util.EntityTag.LOOT) != null) {
+                continue;
+            }
+            if (arena.containsColumn(entity.getLocation(), 4)) {
+                entity.remove();
+            }
+        }
     }
 
     private void updateSidebar(DisasterArena arena) {
