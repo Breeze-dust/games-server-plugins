@@ -25,7 +25,7 @@ public class CobwebsDisaster implements Disaster {
     @Override
     public void pulse(DisasterContext ctx) {
         for (Player player : ctx.alive()) {
-            for (int i = 0; i < 3; i++) {
+            for (int i = 0; i < 9; i++) {
                 Location loc = player.getLocation().clone().add(
                         ctx.random().nextInt(-1, 2), 0.0, ctx.random().nextInt(-1, 2));
                 if (!ctx.inside(loc)) {

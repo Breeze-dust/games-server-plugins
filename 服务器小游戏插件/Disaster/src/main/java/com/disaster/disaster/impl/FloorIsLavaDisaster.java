@@ -26,7 +26,7 @@ public class FloorIsLavaDisaster implements Disaster {
     @Override
     public void pulse(DisasterContext ctx) {
         for (Player player : ctx.alive()) {
-            for (int i = 0; i < 4; i++) {
+            for (int i = 0; i < 12; i++) {
                 Location loc = player.getLocation().clone().add(
                         ctx.random().nextInt(-1, 2), -1.0, ctx.random().nextInt(-1, 2));
                 if (!ctx.inside(loc)) {

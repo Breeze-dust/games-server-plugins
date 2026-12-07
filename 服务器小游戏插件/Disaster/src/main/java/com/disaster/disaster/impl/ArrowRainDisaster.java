@@ -24,7 +24,7 @@ public class ArrowRainDisaster implements Disaster {
 
     @Override
     public void pulse(DisasterContext ctx) {
-        int count = 80 + ctx.random().nextInt(51);
+        int count = 240 + ctx.random().nextInt(151);
         for (int i = 0; i < count; i++) {
             if (ctx.spawnedCount() >= ctx.entityCap()) {
                 return;

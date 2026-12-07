@@ -25,8 +25,8 @@ public class TntRainDisaster implements Disaster {
 
     @Override
     public void pulse(DisasterContext ctx) {
-        // 每人每秒 5 个 TNT（2 人时约 10 个同时下落）
-        int count = Math.max(1, ctx.alive().size()) * 5;
+        // 每人每秒 15 个 TNT（2 人时约 30 个同时下落）
+        int count = Math.max(1, ctx.alive().size()) * 15;
         for (int i = 0; i < count; i++) {
             if (ctx.spawnedCount() >= ctx.entityCap()) {
                 return;

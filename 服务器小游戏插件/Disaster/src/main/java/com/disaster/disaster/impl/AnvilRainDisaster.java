@@ -31,8 +31,8 @@ public class AnvilRainDisaster implements Disaster {
 
     @Override
     public void pulse(DisasterContext ctx) {
-        // 场地内随机落点，不追人；每秒 50–80 个
-        int count = 50 + ctx.random().nextInt(31);
+        // 场地内随机落点，不追人；每秒 150–240 个
+        int count = 150 + ctx.random().nextInt(91);
         for (int i = 0; i < count; i++) {
             if (ctx.spawnedCount() >= ctx.entityCap()) {
                 return;

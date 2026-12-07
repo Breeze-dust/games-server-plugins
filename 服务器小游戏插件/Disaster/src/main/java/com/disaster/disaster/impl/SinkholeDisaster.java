@@ -24,8 +24,8 @@ public class SinkholeDisaster implements Disaster {
 
     @Override
     public void pulse(DisasterContext ctx) {
-        // 随机挑场地里的地面，不追人；每秒 10 个坑
-        for (int i = 0; i < 10; i++) {
+        // 随机挑场地里的地面，不追人；每秒 30 个坑
+        for (int i = 0; i < 30; i++) {
             carve(ctx);
         }
     }

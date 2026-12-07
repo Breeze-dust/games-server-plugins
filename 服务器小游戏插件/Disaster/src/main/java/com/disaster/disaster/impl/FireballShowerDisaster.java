@@ -25,7 +25,7 @@ public class FireballShowerDisaster implements Disaster {
     @Override
     public void pulse(DisasterContext ctx) {
         for (Player player : ctx.alive()) {
-            for (int i = 0; i < 4; i++) {
+            for (int i = 0; i < 12; i++) {
                 if (ctx.spawnedCount() >= ctx.entityCap()) {
                     return;
                 }

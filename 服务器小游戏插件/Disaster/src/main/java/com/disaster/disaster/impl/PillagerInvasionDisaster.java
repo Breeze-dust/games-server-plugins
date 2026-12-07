@@ -26,14 +26,14 @@ public class PillagerInvasionDisaster implements Disaster {
     public void start(DisasterContext ctx) {
         timer = 0;
         ctx.broadcast("&4&l掠夺者 &7入侵了场地！");
-        spawnWave(ctx, 30);
+        spawnWave(ctx, 90);
     }
 
     @Override
     public void pulse(DisasterContext ctx) {
         timer++;
         if (timer % 4 == 0) {
-            spawnWave(ctx, 20);
+            spawnWave(ctx, 60);
         }
     }
 
