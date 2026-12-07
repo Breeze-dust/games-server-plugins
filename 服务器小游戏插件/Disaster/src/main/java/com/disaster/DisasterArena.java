@@ -66,6 +66,8 @@ public final class DisasterArena {
     private long startedAtMs;
     private long endsAtMs;
     private long nextDisasterAtMs;
+    private com.disaster.disaster.DisasterDef pendingDisaster;
+    private int lastWarnSecond = -1;
     private boolean finishing;
     private boolean pvpEnabled;
     private boolean template;
@@ -463,6 +465,31 @@ public final class DisasterArena {
         this.nextDisasterAtMs = nextDisasterAtMs;
     }
 
+    public com.disaster.disaster.DisasterDef getPendingDisaster() {
+        return pendingDisaster;
+    }
+
+    public void setPendingDisaster(com.disaster.disaster.DisasterDef pendingDisaster) {
+        this.pendingDisaster = pendingDisaster;
+    }
+
+    public int getLastWarnSecond() {
+        return lastWarnSecond;
+    }
+
+    public void setLastWarnSecond(int lastWarnSecond) {
+        this.lastWarnSecond = lastWarnSecond;
+    }
+
+    /** 本场已经触发过多少次灾难（用于判断“第一个灾难”）。 */
+    public int totalTriggers() {
+        int total = 0;
+        for (int value : triggerCounts.values()) {
+            total += value;
+        }
+        return total;
+    }
+
     public long getRemainingSeconds() {
         if (endsAtMs <= 0) {
             return 0;
@@ -507,6 +534,8 @@ public final class DisasterArena {
         startedAtMs = 0;
         endsAtMs = 0;
         nextDisasterAtMs = 0;
+        pendingDisaster = null;
+        lastWarnSecond = -1;
     }
 
     // ---------- 灾难 ----------

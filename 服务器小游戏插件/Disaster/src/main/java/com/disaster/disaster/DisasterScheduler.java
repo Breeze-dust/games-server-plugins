@@ -3,6 +3,9 @@ package com.disaster.disaster;
 import com.disaster.DisasterArena;
 import com.disaster.DisasterPlugin;
 import com.disaster.util.RoundUtil;
+import com.hub.util.Chat;
+import org.bukkit.Sound;
+import org.bukkit.entity.Player;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -11,6 +14,7 @@ import java.util.List;
 public final class DisasterScheduler {
 
     private static final long RETRY_DELAY_MS = 2000L;
+    private static final long WARNING_MS = 5000L;
 
     private DisasterScheduler() {
     }
@@ -40,22 +44,58 @@ public final class DisasterScheduler {
             return;
         }
 
-        if (now < arena.getNextDisasterAtMs()) {
-            return;
+        // ---- 降临前 5 秒预警：先抽好这一轮的灾难，倒计时结束再真正触发 ----
+        DisasterDef pending = arena.getPendingDisaster();
+        if (pending == null) {
+            long warnAt = arena.getNextDisasterAtMs() - WARNING_MS;
+            if (now < warnAt) {
+                return;
+            }
+            if (arena.getActiveDisasters().size()
+                    >= arena.getSettings().getMaxSimultaneous()) {
+                arena.setNextDisasterAtMs(now + RETRY_DELAY_MS);
+                return;
+            }
+            pending = pick(arena);
+            if (pending == null) {
+                arena.setNextDisasterAtMs(now + RETRY_DELAY_MS);
+                return;
+            }
+            arena.setPendingDisaster(pending);
+            arena.setLastWarnSecond(-1);
         }
 
-        if (arena.getActiveDisasters().size() >= arena.getSettings().getMaxSimultaneous()) {
-            arena.setNextDisasterAtMs(now + RETRY_DELAY_MS);
-            return;
+        long leftMs = arena.getNextDisasterAtMs() - now;
+        int seconds = (int) Math.ceil(Math.max(0.0, leftMs) / 1000.0);
+        if (seconds < 1) {
+            seconds = 1;
+        }
+        if (seconds != arena.getLastWarnSecond()) {
+            arena.setLastWarnSecond(seconds);
+            boolean first = arena.totalTriggers() == 0;
+            for (Player player : arena.onlinePlayers()) {
+                Chat.actionBar(player, "&c灾难降临 &8- &e" + seconds + "s");
+                player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING,
+                        1.0f, Math.min(2.0f, 0.7f + (WARNING_MS / 1000f - seconds) * 0.12f));
+                if (first) {
+                    Chat.title(player, "&c&l" + seconds, "&7灾难即将降临", 1);
+                }
+            }
         }
 
-        DisasterDef def = pick(arena);
-        if (def == null) {
-            arena.setNextDisasterAtMs(now + RETRY_DELAY_MS);
-            return;
+        if (now >= arena.getNextDisasterAtMs()) {
+            arena.setPendingDisaster(null);
+            arena.setLastWarnSecond(-1);
+            boolean first = arena.totalTriggers() == 0;
+            activate(arena, pending, plugin, now);
+            if (first) {
+                for (Player player : arena.onlinePlayers()) {
+                    player.playSound(player.getLocation(),
+                            Sound.ENTITY_ENDER_DRAGON_GROWL, 1.0f, 0.8f);
+                }
+            }
+            arena.setNextDisasterAtMs(now + arena.nextIntervalMs());
         }
-        activate(arena, def, plugin, now);
-        arena.setNextDisasterAtMs(now + arena.nextIntervalMs());
     }
 
     public static DisasterDef pick(DisasterArena arena) {

@@ -10,6 +10,7 @@ import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.potion.PotionEffectType;
+import org.bukkit.util.Vector;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -153,6 +154,63 @@ public final class DisasterContext {
         int x = minX + random.nextInt(Math.max(1, maxX - minX + 1));
         int z = minZ + random.nextInt(Math.max(1, maxZ - minZ + 1));
         return new Location(world, x + 0.5, skyY(extra), z + 0.5);
+    }
+
+    /**
+     * 在玩家附近的「视野盲区」找一个地面刷新点：背后、被方块挡住、或者上下楼（高度差 ≥3）。
+     * 找不到时返回 null，调用方可以退回随机地面。
+     */
+    public Location blindSpawn(Player player, double minDistance, double maxDistance) {
+        if (player == null) {
+            return null;
+        }
+        World world = arena.getWorld();
+        if (world == null) {
+            return null;
+        }
+        Location origin = player.getLocation();
+        Vector facing = origin.getDirection();
+        int minX = arena.getMinX() + 2;
+        int maxX = arena.getMaxX() - 2;
+        int minZ = arena.getMinZ() + 2;
+        int maxZ = arena.getMaxZ() - 2;
+        if (minX > maxX || minZ > maxZ) {
+            return null;
+        }
+        for (int attempt = 0; attempt < 32; attempt++) {
+            double angle = random.nextDouble() * Math.PI * 2.0;
+            double dist = minDistance
+                    + random.nextDouble(Math.max(0.1, maxDistance - minDistance));
+            int x = (int) Math.floor(origin.getX() + Math.cos(angle) * dist);
+            int z = (int) Math.floor(origin.getZ() + Math.sin(angle) * dist);
+            if (x < minX || x > maxX || z < minZ || z > maxZ) {
+                continue;
+            }
+            int startY = Math.min((int) origin.getY() + 8, arena.getMaxY());
+            int groundY = -1;
+            for (int y = startY; y >= arena.getMinY(); y--) {
+                if (!world.getBlockAt(x, y, z).getType().isAir()) {
+                    groundY = y;
+                    break;
+                }
+            }
+            if (groundY < 0) {
+                continue;
+            }
+            Location spawn = new Location(world, x + 0.5, groundY + 1.0, z + 0.5);
+            if (!arena.isInside(spawn, 0)) {
+                continue;
+            }
+            double dx = spawn.getX() - origin.getX();
+            double dz = spawn.getZ() - origin.getZ();
+            boolean behind = dx * facing.getX() + dz * facing.getZ() < 0;
+            boolean blocked = !player.hasLineOfSight(spawn);
+            boolean differentLevel = Math.abs(spawn.getY() - origin.getY()) >= 3.0;
+            if (behind || blocked || differentLevel) {
+                return spawn;
+            }
+        }
+        return null;
     }
 
     // ---------- 预算 ----------

@@ -28,13 +28,23 @@ public class WitherDisaster implements Disaster {
             if (ctx.spawnedCount() >= ctx.entityCap()) {
                 break;
             }
-            Location spawn = base.clone().add(
-                    ctx.random().nextDouble(-8.0, 8.0),
-                    8.0 + ctx.random().nextDouble(4.0),
-                    ctx.random().nextDouble(-8.0, 8.0));
+            Player target = ctx.randomAlive();
+            Location ground = target != null ? ctx.blindSpawn(target, 10.0, 20.0) : null;
+            Location spawn;
+            if (ground != null) {
+                spawn = ground.clone().add(0.0, 8.0, 0.0);
+            } else {
+                spawn = base.clone().add(
+                        ctx.random().nextDouble(-8.0, 8.0),
+                        8.0 + ctx.random().nextDouble(4.0),
+                        ctx.random().nextDouble(-8.0, 8.0));
+            }
             Wither wither = spawn.getWorld().spawn(spawn, Wither.class);
             wither.setHealth(Math.min(60.0, wither.getMaxHealth()));
             wither.setRemoveWhenFarAway(true);
+            if (target != null) {
+                wither.setTarget(target);
+            }
             ctx.track(wither);
         }
         ctx.broadcast("&8&l凋灵 &7降临了！");

@@ -39,12 +39,15 @@ public class ZombieHordeDisaster implements Disaster {
             return;
         }
         for (int i = 0; i < count; i++) {
-            Location ground = ctx.randomGround(3.0);
+            Player target = ctx.randomAlive();
+            Location ground = target != null ? ctx.blindSpawn(target, 8.0, 16.0) : null;
+            if (ground == null) {
+                ground = ctx.randomGround(3.0);
+            }
             if (ground == null) {
                 return;
             }
             Zombie zombie = ground.getWorld().spawn(ground, Zombie.class);
-            Player target = ctx.randomAlive();
             if (target != null) {
                 zombie.setTarget(target);
             }
