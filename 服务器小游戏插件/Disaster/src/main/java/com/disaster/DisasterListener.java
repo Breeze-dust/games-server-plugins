@@ -84,7 +84,7 @@ public final class DisasterListener implements Listener {
             if (GameItems.isVoteItem(item)) {
                 event.setCancelled(true);
                 if (arena.getVote() != null) {
-                    VoteGui.open(manager.plugin(), arena.getVote(), player);
+                    arena.getVote().open(player);
                 } else {
                     Chat.send(player, "&7现在没有进行中的投票。");
                 }

@@ -59,14 +59,13 @@ public final class VoteSession {
         return options;
     }
 
-    public void open() {
-        open = true;
-        votes.clear();
-        for (Player player : arena.onlinePlayers()) {
-            if (arena.isWaiting() || arena.getState() == DisasterArena.State.COUNTDOWN) {
-                VoteGui.open(plugin, this, player);
-            }
+    /** 打开投票界面并允许记录票（同一人可以反复打开改票，不清空已有票）。 */
+    public void open(Player player) {
+        if (!isEnabled() || player == null || !arena.isInGame(player.getUniqueId())) {
+            return;
         }
+        open = true;
+        VoteGui.open(plugin, this, player);
     }
 
     public boolean isOpen() {
@@ -87,9 +86,17 @@ public final class VoteSession {
         votes.put(player.getUniqueId(), optionId);
     }
 
+    /** 玩家离场时清掉他的票，避免用已经不在场的人的票参与结算。 */
+    public void removeVoter(UUID id) {
+        votes.remove(id);
+    }
+
     /** 按票数过半选出本局修正（最多 max-selected 条）。 */
     public List<String> resolve() {
         open = false;
+        for (Player player : arena.onlinePlayers()) {
+            VoteGui.close(player);
+        }
         int voters = 0;
         for (UUID id : arena.getPlayers()) {
             if (arena.getNames().containsKey(id)) {

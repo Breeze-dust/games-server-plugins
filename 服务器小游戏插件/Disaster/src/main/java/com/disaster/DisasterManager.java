@@ -450,6 +450,9 @@ public final class DisasterManager {
         if (countdown != null) {
             countdown.removeReady(id);
         }
+        if (arena.getVote() != null) {
+            arena.getVote().removeVoter(id);
+        }
         clearGameItems(player);
 
         if (arena.getState() == DisasterArena.State.COUNTDOWN) {
@@ -598,9 +601,6 @@ public final class DisasterManager {
         }
         if (arena.getState() == DisasterArena.State.WAITING) {
             arena.setState(DisasterArena.State.COUNTDOWN);
-        }
-        if (arena.getVote() != null) {
-            arena.getVote().open();
         }
         String key = "disaster:" + arena.getName();
         if (startCountdown.begin(key, new ArrayList<>(arena.getPlayers()),
