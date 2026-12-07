@@ -54,7 +54,8 @@ public final class GameItems {
         if (meta != null) {
             meta.displayName(Chat.noItalic(Chat.color(name)));
             meta.lore(lore.stream().map(Chat::color).toList());
-            EntityTag.tagItem(item, EntityTag.GAME_ITEM, tag);
+            meta.getPersistentDataContainer().set(EntityTag.GAME_ITEM,
+                    org.bukkit.persistence.PersistentDataType.STRING, tag);
             item.setItemMeta(meta);
         }
         return item;

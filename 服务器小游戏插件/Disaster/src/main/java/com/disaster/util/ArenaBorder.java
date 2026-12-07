@@ -1,0 +1,36 @@
+package com.disaster.util;
+
+import com.disaster.DisasterArena;
+import org.bukkit.Bukkit;
+import org.bukkit.WorldBorder;
+import org.bukkit.entity.Player;
+
+/** 每个玩家单独渲染的场地边界（同一世界可以同时存在多个房间）。 */
+public final class ArenaBorder {
+
+    private ArenaBorder() {
+    }
+
+    public static void apply(Player player, DisasterArena arena) {
+        if (player == null || arena == null || arena.getPos1() == null || arena.getPos2() == null) {
+            return;
+        }
+        double centerX = (arena.getMinX() + arena.getMaxX() + 1) / 2.0;
+        double centerZ = (arena.getMinZ() + arena.getMaxZ() + 1) / 2.0;
+        double size = Math.max(arena.getMaxX() - arena.getMinX() + 1,
+                arena.getMaxZ() - arena.getMinZ() + 1) + 2;
+        WorldBorder border = Bukkit.createWorldBorder();
+        border.setCenter(centerX, centerZ);
+        border.setSize(size);
+        border.setWarningDistance(0);
+        border.setDamageAmount(0.0);
+        border.setDamageBuffer(0.0);
+        player.setWorldBorder(border);
+    }
+
+    public static void clear(Player player) {
+        if (player != null) {
+            player.setWorldBorder(null);
+        }
+    }
+}

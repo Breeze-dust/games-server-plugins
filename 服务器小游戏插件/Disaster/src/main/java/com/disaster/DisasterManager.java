@@ -7,6 +7,7 @@ import com.disaster.modifier.GameModifier;
 import com.disaster.modifier.ModifierRegistry;
 import com.disaster.room.DisasterRoom;
 import com.disaster.room.RoomManager;
+import com.disaster.util.ArenaBorder;
 import com.disaster.vote.VoteSession;
 import com.hub.api.ArcadeBridge;
 import com.hub.api.GameState;
@@ -151,6 +152,7 @@ public final class DisasterManager {
             for (UUID id : new ArrayList<>(arena.getPlayers())) {
                 Player player = Bukkit.getPlayer(id);
                 if (player != null) {
+                    ArenaBorder.clear(player);
                     HubAPI.clearGame(id);
                     HubAPI.teleportToLobby(player);
                 }
@@ -333,6 +335,7 @@ public final class DisasterManager {
         if (lobby != null) {
             player.teleport(lobby);
         }
+        ArenaBorder.apply(player, arena);
 
         HubAPI.setGame(id, GAME);
         HubAPI.announceJoin(GAME, player.getName(), arena.getName());
@@ -464,6 +467,7 @@ public final class DisasterManager {
         }
 
         HubAPI.clearGame(id);
+        ArenaBorder.clear(player);
         if (!silent) {
             player.setGameMode(GameMode.SURVIVAL);
             player.setHealth(20.0);
@@ -645,7 +649,12 @@ public final class DisasterManager {
         arena.getAlive().addAll(arena.getPlayers());
         arena.getDiedAt().clear();
 
-        for (Player player : arena.onlinePlayers()) {
+        List<Location> spawnPool = new ArrayList<>(arena.getSpawns());
+        java.util.Collections.shuffle(spawnPool, arena.getRandom());
+        List<Player> participants = new ArrayList<>(arena.onlinePlayers());
+        java.util.Collections.shuffle(participants, arena.getRandom());
+        int spawnIndex = 0;
+        for (Player player : participants) {
             HubAPI.setPlaying(player.getUniqueId(), GAME);
             clearGameItems(player);
             player.getInventory().clear();
@@ -655,10 +664,14 @@ public final class DisasterManager {
             player.setFireTicks(0);
             player.getActivePotionEffects().forEach(effect ->
                     player.removePotionEffect(effect.getType()));
-            Location spawn = randomSpawn(arena);
+            Location spawn = spawnPool.isEmpty()
+                    ? arena.getLobby()
+                    : spawnPool.get(spawnIndex % spawnPool.size());
+            spawnIndex++;
             if (spawn != null) {
                 player.teleport(spawn);
             }
+            ArenaBorder.apply(player, arena);
             Chat.title(player, "&c&l末日降临", "&7活到最后");
         }
         arena.broadcast("&c&l灾难即将降临 &7——活到最后！");
@@ -675,14 +688,6 @@ public final class DisasterManager {
                 () -> tickLive(arena), 20L, 20L);
         liveTasks.put(arena.getName(), task);
         reportArena(arena);
-    }
-
-    private Location randomSpawn(DisasterArena arena) {
-        List<Location> spawns = arena.getSpawns();
-        if (spawns.isEmpty()) {
-            return arena.getLobby();
-        }
-        return spawns.get(arena.getRandom().nextInt(spawns.size()));
     }
 
     // ---------- 每秒推进 ----------
@@ -730,8 +735,10 @@ public final class DisasterManager {
 
     private void updateSidebar(DisasterArena arena) {
         List<LiveSidebar.Line> lines = new ArrayList<>();
-        lines.add(new LiveSidebar.Line("&7剩余时间 &f" + com.disaster.util.RoundUtil.clock(arena.getRemainingSeconds()), 100));
-        lines.add(new LiveSidebar.Line("&7存活 &f" + arena.getAlive().size() + "&7/&f" + arena.getPlayers().size(), 90));
+        lines.add(new LiveSidebar.Line(side("&7剩余时间 &f"
+                + com.disaster.util.RoundUtil.clock(arena.getRemainingSeconds())), 100));
+        lines.add(new LiveSidebar.Line(side("&7存活 &f" + arena.getAlive().size()
+                + "&7/&f" + arena.getPlayers().size()), 90));
         int index = 0;
         for (UUID id : arena.getAlive()) {
             Player player = Bukkit.getPlayer(id);
@@ -739,10 +746,16 @@ public final class DisasterManager {
                 continue;
             }
             index++;
-            lines.add(new LiveSidebar.Line("&f" + player.getName() + " &c" + (int) Math.ceil(player.getHealth()) / 2, 80 - index));
+            lines.add(new LiveSidebar.Line(side("&f" + player.getName() + " &c"
+                    + (int) Math.ceil(player.getHealth()) / 2), 80 - index));
         }
         sidebar.update("disaster:" + arena.getName(), "&c&l末日降临",
                 new ArrayList<>(arena.getPlayers()), lines);
+    }
+
+    /** LiveSidebar 的条目不会自动转换 & 颜色码，必须传 § 文本。 */
+    private static String side(String text) {
+        return Chat.toLegacy(Chat.color(text));
     }
 
     // ---------- 死亡 ----------
@@ -789,6 +802,7 @@ public final class DisasterManager {
             if (spot != null) {
                 player.teleport(spot);
             }
+            ArenaBorder.apply(player, arena);
             Bukkit.getScheduler().runTask(plugin, () -> {
                 if (player.isOnline()) {
                     player.setGameMode(GameMode.SPECTATOR);
@@ -887,6 +901,7 @@ public final class DisasterManager {
                     scale.setBaseValue(1.0);
                 }
                 player.setGravity(true);
+                ArenaBorder.clear(player);
                 HubAPI.teleportToLobby(player);
             }
         }
