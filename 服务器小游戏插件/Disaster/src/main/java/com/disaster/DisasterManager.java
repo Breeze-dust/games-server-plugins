@@ -61,6 +61,7 @@ public final class DisasterManager {
     private DisasterMessages messages;
     private YamlConfiguration disastersConfig;
     private YamlConfiguration data;
+    private BukkitTask straySpectatorGuard;
 
     public DisasterManager(DisasterPlugin plugin) {
         this.plugin = plugin;
@@ -69,6 +70,38 @@ public final class DisasterManager {
         this.rooms = new RoomManager(plugin, this);
         this.arenaStore = new ArenaStore(plugin);
         this.disasterStore = new DisasterStore(plugin);
+    }
+
+
+    /** 兜底：大厅世界里非本游戏成员、也不是主城观战的旁观玩家，自动恢复生存。 */
+    private void startStraySpectatorGuard() {
+        if (straySpectatorGuard != null) {
+            return;
+        }
+        straySpectatorGuard = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            Location lobby = HubAPI.getLobby();
+            if (lobby == null || lobby.getWorld() == null) {
+                return;
+            }
+            for (Player player : Bukkit.getOnlinePlayers()) {
+                if (player.getWorld() != lobby.getWorld()) {
+                    continue;
+                }
+                if (player.getGameMode() != GameMode.SPECTATOR) {
+                    continue;
+                }
+                if (arenaOf(player) != null) {
+                    continue;
+                }
+                if (HubAPI.isSpectating(player.getUniqueId())) {
+                    continue;
+                }
+                player.setGameMode(GameMode.SURVIVAL);
+                player.setAllowFlight(false);
+                player.setFlying(false);
+                plugin.getLogger().warning("已恢复卡在旁观模式的玩家 " + player.getName());
+            }
+        }, 100L, 40L);
     }
 
     // ---------- 载入 ----------
@@ -98,6 +131,7 @@ public final class DisasterManager {
         plugin.getLogger().info("配置 " + new File(plugin.getDataFolder(), "config.yml").getAbsolutePath()
                 + " | 场地 " + arenaStore.file().getAbsolutePath()
                 + " | 灾难 " + disasterStore.file().getAbsolutePath());
+        startStraySpectatorGuard();
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             HubAPI.registerGame(GAME, GAME, "FIRE_CHARGE", "c");
             for (DisasterArena arena : arenas.values()) {
@@ -140,6 +174,10 @@ public final class DisasterManager {
     }
 
     public void shutdown() {
+        if (straySpectatorGuard != null) {
+            straySpectatorGuard.cancel();
+            straySpectatorGuard = null;
+        }
         rooms.shutdown();
         for (BukkitTask task : new ArrayList<>(liveTasks.values())) {
             task.cancel();
