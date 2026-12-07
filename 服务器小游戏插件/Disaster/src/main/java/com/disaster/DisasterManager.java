@@ -8,6 +8,7 @@ import com.disaster.modifier.ModifierRegistry;
 import com.disaster.room.DisasterRoom;
 import com.disaster.room.RoomManager;
 import com.disaster.util.ArenaBorder;
+import com.disaster.vote.VoteOption;
 import com.disaster.vote.VoteSession;
 import com.hub.api.ArcadeBridge;
 import com.hub.api.GameState;
@@ -695,10 +696,22 @@ public final class DisasterManager {
         startCountdown.cancel("disaster:" + arena.getName());
 
         List<String> selected = List.of();
+        String voteText = null;
         VoteSession vote = arena.getVote();
         if (vote != null) {
+            Map<String, String> displays = new LinkedHashMap<>();
+            for (VoteOption option : vote.options()) {
+                displays.put(option.id(), option.display());
+            }
             selected = vote.resolve();
             arena.setVote(null);
+            if (!selected.isEmpty()) {
+                List<String> names = new ArrayList<>();
+                for (String id : selected) {
+                    names.add(displays.getOrDefault(id, id));
+                }
+                voteText = String.join("、", names);
+            }
         }
         for (String id : selected) {
             GameModifier modifier = ModifierRegistry.create(id);
@@ -745,6 +758,18 @@ public final class DisasterManager {
             Chat.title(player, "&c&l末日降临", "&7活到最后");
         }
         arena.broadcast("&c&l灾难即将降临 &7——活到最后！");
+        if (voteText != null) {
+            final String result = voteText;
+            arena.broadcast("&e本局规则投票：&f" + result);
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (!arena.isLive()) {
+                    return;
+                }
+                for (Player player : arena.onlinePlayers()) {
+                    Chat.title(player, "&e&l本局规则", "&f" + result, 3);
+                }
+            }, 30L);
+        }
 
         LootService loot = new LootService(plugin, arena);
         loot.start();
