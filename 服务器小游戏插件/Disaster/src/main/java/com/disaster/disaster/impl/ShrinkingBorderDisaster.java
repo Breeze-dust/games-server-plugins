@@ -34,19 +34,30 @@ public class ShrinkingBorderDisaster implements Disaster {
         ctx.broadcast("&e&l安全区正在收缩！");
     }
 
-    @Override
-    public void pulse(DisasterContext ctx) {
-        radius = Math.max(3.0, radius - ctx.extraInt("shrink-per-second", 1));
-        World world = ctx.arena().getWorld();
-        if (world != null) {
-            int points = 48;
+
+    /** 在每名存活玩家眼睛高度画红色粒子环，保证在任何地形高度都看得见。 */
+    private void drawRing(DisasterContext ctx) {
+        int points = Math.max(48, (int) Math.ceil(2.0 * Math.PI * radius / 1.5));
+        Particle.DustOptions dust = new Particle.DustOptions(org.bukkit.Color.RED, 1.4f);
+        for (Player player : ctx.alive()) {
+            World world = player.getWorld();
+            if (world == null) {
+                continue;
+            }
+            double y = player.getLocation().getY() + 1.2;
             for (int i = 0; i < points; i++) {
                 double angle = 2.0 * Math.PI * i / points;
                 double x = centerX + Math.cos(angle) * radius;
                 double z = centerZ + Math.sin(angle) * radius;
-                world.spawnParticle(Particle.CLOUD, x, ctx.arena().getMinY() + 2.0, z, 1, 0.0, 0.0, 0.0, 0.0);
+                world.spawnParticle(Particle.DUST, x, y, z, 1, 0.0, 0.0, 0.0, 0.0, dust);
             }
         }
+    }
+
+    @Override
+    public void pulse(DisasterContext ctx) {
+        radius = Math.max(3.0, radius - ctx.extraInt("shrink-per-second", 1));
+        drawRing(ctx);
         for (Player player : ctx.alive()) {
             Location loc = player.getLocation();
             double dx = loc.getX() - centerX;
