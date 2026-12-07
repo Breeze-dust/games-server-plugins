@@ -319,6 +319,21 @@ public final class DisasterArena {
         return isInside(loc, 0);
     }
 
+    /** 场地区域内最高的非空气方块 Y（按列扫描，不含 pos2 以上的建筑）。 */
+    public int highestBlockY() {
+        World world = getWorld();
+        if (world == null || pos1 == null || pos2 == null) {
+            return getMaxY();
+        }
+        int top = getMinY();
+        for (int x = getMinX(); x <= getMaxX(); x++) {
+            for (int z = getMinZ(); z <= getMaxZ(); z++) {
+                top = Math.max(top, world.getHighestBlockYAt(x, z));
+            }
+        }
+        return Math.min(top, getMaxY());
+    }
+
     public boolean isInside(Location loc, double margin) {
         if (loc == null || pos1 == null || pos2 == null) {
             return false;

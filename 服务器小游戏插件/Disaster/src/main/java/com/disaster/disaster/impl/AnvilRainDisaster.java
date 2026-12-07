@@ -6,12 +6,13 @@ import com.disaster.disaster.DisasterDef;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.entity.FallingBlock;
-import org.bukkit.entity.Player;
 
 public class AnvilRainDisaster implements Disaster {
 
     public static final DisasterDef DEF = DisasterDef.of("anvil-rain", "铁砧雨", 10, 8,
             "zero-gravity");
+
+    private int spawnY;
 
     @Override
     public DisasterDef def() {
@@ -20,22 +21,26 @@ public class AnvilRainDisaster implements Disaster {
 
     @Override
     public void start(DisasterContext ctx) {
+        int worldTop = ctx.arena().getWorld() == null
+                ? ctx.arena().getMaxY()
+                : ctx.arena().getWorld().getMaxHeight() - 2;
+        // 场地最高方块再高 10 格开始下落
+        spawnY = Math.min(worldTop, ctx.arena().highestBlockY() + 10);
         ctx.broadcast("&7&l铁砧雨 &7开始了！");
     }
 
     @Override
     public void pulse(DisasterContext ctx) {
-        for (Player player : ctx.alive()) {
-            if (ctx.random().nextInt(100) >= 35) {
-                continue;
+        // 场地内随机落点，不追人；每秒 5–8 个
+        int count = 5 + ctx.random().nextInt(4);
+        for (int i = 0; i < count; i++) {
+            if (ctx.spawnedCount() >= ctx.entityCap()) {
+                return;
             }
-            Location target = player.getLocation().clone().add(
-                    ctx.random().nextDouble(-8.0, 8.0), 0.0,
-                    ctx.random().nextDouble(-8.0, 8.0));
-            if (!ctx.inside(target)) {
-                continue;
+            Location spawn = ctx.randomAt(spawnY);
+            if (spawn == null) {
+                return;
             }
-            Location spawn = target.clone().add(0.0, 15.0, 0.0);
             FallingBlock anvil = spawn.getWorld().spawnFallingBlock(spawn,
                     Material.ANVIL.createBlockData());
             anvil.setDropItem(false);
