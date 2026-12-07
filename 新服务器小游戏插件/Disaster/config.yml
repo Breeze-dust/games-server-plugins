@@ -1,0 +1,265 @@
+# ========== 末日降临（Disaster）配置 ==========
+# arenas 段由插件自动写回（OP 用 /disaster 命令配置），不要手改层级。
+# 改线上配置：先停服 -> 覆盖 -> 启动。
+
+arenas: {}
+
+# ---- 全局默认（每场可在 arenas.<名> 下覆盖同名键）----
+min-players: 2
+max-players: 12
+# 一局时长（秒）
+game-seconds: 300
+# 开局后到第一个灾难的延迟（秒）
+first-disaster-delay-seconds: 10
+# 两次抽灾难之间的间隔（秒）
+disaster-interval-seconds: 15
+# 间隔随机浮动（秒，0 = 固定）
+disaster-interval-jitter-seconds: 5
+# 同时存在的灾难上限
+max-simultaneous: 2
+# 单个灾难持续上限（秒），配置里的 duration-seconds 会被夹到这个值内
+max-duration-seconds: 30
+# 洪水/岩浆/塌陷等每秒最多写多少方块
+blocks-per-pulse: 64
+# 每个灾难最多同时存在多少实体
+entities-per-disaster: 80
+# 是否允许派对类灾难（镜像操作/西蒙说/红绿灯/大小变化/核弹）
+party-mode: false
+# 越界判定余量（格）
+region-margin: 3
+
+countdown:
+  enabled: true
+  seconds: 3
+  freeze: true
+  title: '&e灾难即将降临：{time}'
+  subtitle: '&7活到最后'
+
+# ---- 局内道具掉落 ----
+loot:
+  enabled: true
+  interval-seconds: 12
+  per-spawn: 2
+  despawn-seconds: 45
+  radius: 12
+  # 格式：MATERIAL:数量:权重
+  items:
+    - 'GOLDEN_APPLE:1:3'
+    - 'COOKED_BEEF:3:6'
+    - 'ARROW:8:6'
+    - 'IRON_SWORD:1:2'
+    - 'BOW:1:2'
+    - 'SHIELD:1:2'
+    - 'SPLASH_POTION:1:1'
+    - 'ENDER_PEARL:1:2'
+
+# ---- 开局投票（超过阈值才生效）----
+voting:
+  enabled: true
+  # 赞成票 >= 投票人数 * threshold
+  threshold: 0.5
+  max-selected: 2
+  options:
+    one-heart:
+      display: '一心'
+      material: RED_DYE
+      lore:
+        - '&7最大生命变为 1 颗心'
+    pvp:
+      display: '开启 PvP'
+      material: IRON_SWORD
+      lore:
+        - '&7玩家之间可以互相伤害'
+    swapper:
+      display: '随机交换'
+      material: ENDER_PEARL
+      lore:
+        - '&7每 20 秒交换两名玩家位置'
+
+modifiers:
+  swapper:
+    interval-seconds: 20
+
+# ---- 每种灾难的参数 ----
+# enabled: 是否进入抽取池；weight: 抽取权重；duration-seconds: 持续秒数；max-triggers: 整场最多出现几次（0 = 不限）
+disasters:
+  tnt-rain:
+    enabled: true
+    weight: 10
+    duration-seconds: 12
+    max-triggers: 3
+  anvil-rain:
+    enabled: true
+    weight: 8
+    duration-seconds: 10
+    max-triggers: 3
+  arrow-rain:
+    enabled: true
+    weight: 8
+    duration-seconds: 10
+    max-triggers: 3
+  fireball-shower:
+    enabled: true
+    weight: 8
+    duration-seconds: 12
+    max-triggers: 3
+  meteor-shower:
+    enabled: true
+    weight: 6
+    duration-seconds: 14
+    max-triggers: 2
+  lightning-storm:
+    enabled: true
+    weight: 7
+    duration-seconds: 10
+    max-triggers: 3
+  acid-rain:
+    enabled: true
+    weight: 6
+    duration-seconds: 15
+    max-triggers: 2
+  rising-flood:
+    enabled: true
+    weight: 7
+    duration-seconds: 20
+    max-triggers: 2
+  rising-lava:
+    enabled: true
+    weight: 6
+    duration-seconds: 20
+    max-triggers: 2
+  floor-is-lava:
+    enabled: true
+    weight: 6
+    duration-seconds: 12
+    max-triggers: 2
+  disappearing-blocks:
+    enabled: true
+    weight: 8
+    duration-seconds: 15
+    max-triggers: 2
+  sinkhole:
+    enabled: true
+    weight: 6
+    duration-seconds: 12
+    max-triggers: 2
+  tornado:
+    enabled: true
+    weight: 7
+    duration-seconds: 15
+    max-triggers: 2
+  blizzard:
+    enabled: true
+    weight: 7
+    duration-seconds: 15
+    max-triggers: 2
+  heatwave:
+    enabled: true
+    weight: 6
+    duration-seconds: 15
+    max-triggers: 2
+  shrinking-border:
+    enabled: true
+    weight: 7
+    duration-seconds: 20
+    max-triggers: 2
+  landmines:
+    enabled: true
+    weight: 7
+    duration-seconds: 15
+    max-triggers: 2
+  cobwebs:
+    enabled: true
+    weight: 6
+    duration-seconds: 12
+    max-triggers: 2
+  earthquake:
+    enabled: true
+    weight: 7
+    duration-seconds: 12
+    max-triggers: 2
+  zombie-horde:
+    enabled: true
+    weight: 7
+    duration-seconds: 18
+    max-triggers: 2
+  wither:
+    enabled: true
+    weight: 4
+    duration-seconds: 15
+    max-triggers: 1
+  pillager-invasion:
+    enabled: true
+    weight: 6
+    duration-seconds: 18
+    max-triggers: 2
+  explosive-sheep:
+    enabled: true
+    weight: 6
+    duration-seconds: 15
+    max-triggers: 2
+  zero-gravity:
+    enabled: true
+    weight: 6
+    duration-seconds: 15
+    max-triggers: 2
+  mirror-controls:
+    enabled: true
+    weight: 4
+    duration-seconds: 15
+    max-triggers: 1
+  simon-says:
+    enabled: true
+    weight: 4
+    duration-seconds: 15
+    max-triggers: 1
+  red-light-green-light:
+    enabled: true
+    weight: 5
+    duration-seconds: 18
+    max-triggers: 1
+  size-change:
+    enabled: true
+    weight: 4
+    duration-seconds: 15
+    max-triggers: 1
+  nuke:
+    enabled: true
+    weight: 2
+    duration-seconds: 8
+    max-triggers: 1
+
+# ---- 死亡播报 ----
+death-messages:
+  generic: '&7{player} 倒下了。'
+  pvp: '&7{player} 被 {killer} 击杀了。'
+  out-of-bounds: '&7{player} 逃出了场地。'
+  tnt-rain: '&c{player} 被 TNT 雨炸飞了。'
+  anvil-rain: '&c{player} 被铁砧砸扁了。'
+  arrow-rain: '&c{player} 被箭雨射穿了。'
+  fireball-shower: '&c{player} 被火球轰成了灰。'
+  meteor-shower: '&c{player} 被流星砸中了。'
+  lightning-storm: '&c{player} 被雷劈了。'
+  acid-rain: '&c{player} 在酸雨中溶化了。'
+  rising-flood: '&c{player} 被洪水淹没了。'
+  rising-lava: '&c{player} 被上涨的岩浆吞没了。'
+  floor-is-lava: '&c{player} 才发现地板是岩浆。'
+  disappearing-blocks: '&c{player} 脚下的方块消失了。'
+  sinkhole: '&c{player} 掉进了塌陷的深坑。'
+  tornado: '&c{player} 被龙卷风卷走了。'
+  blizzard: '&c{player} 在暴风雪中冻僵了。'
+  heatwave: '&c{player} 被热浪烤干了。'
+  shrinking-border: '&c{player} 被缩圈淘汰了。'
+  landmines: '&c{player} 踩到了地雷。'
+  cobwebs: '&c{player} 被蜘蛛网困死了。'
+  earthquake: '&c{player} 被地震埋了。'
+  zombie-horde: '&c{player} 被僵尸潮吞没了。'
+  wither: '&c{player} 被凋灵摧毁了。'
+  pillager-invasion: '&c{player} 被掠夺者撕碎了。'
+  explosive-sheep: '&c{player} 被爆炸羊炸上了天。'
+  zero-gravity: '&c{player} 在失重中飘走了。'
+  mirror-controls: '&c{player} 的操作反转了，然后就没有然后了。'
+  simon-says: '&c{player} 没有听西蒙的话。'
+  red-light-green-light: '&c{player} 在红灯时动了。'
+  size-change: '&c{player} 被自己的体型害死了。'
+  nuke: '&c{player} 没能躲过核爆。'

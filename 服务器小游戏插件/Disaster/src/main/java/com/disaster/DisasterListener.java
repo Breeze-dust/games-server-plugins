@@ -1,0 +1,409 @@
+package com.disaster;
+
+import com.disaster.util.GameItems;
+import com.disaster.vote.VoteGui;
+import com.disaster.vote.VoteOption;
+import com.hub.util.Chat;
+import org.bukkit.Location;
+import org.bukkit.block.Block;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.Player;
+import org.bukkit.entity.Projectile;
+import org.bukkit.entity.Wither;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.block.Action;
+import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockBurnEvent;
+import org.bukkit.event.block.BlockFromToEvent;
+import org.bukkit.event.block.BlockIgniteEvent;
+import org.bukkit.event.block.BlockPlaceEvent;
+import org.bukkit.event.block.BlockExplodeEvent;
+import org.bukkit.event.entity.EntityChangeBlockEvent;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.entity.EntityExplodeEvent;
+import org.bukkit.event.entity.FoodLevelChangeEvent;
+import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.player.PlayerDropItemEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
+import com.destroystokyo.paper.event.player.PlayerJumpEvent;
+import org.bukkit.event.player.PlayerMoveEvent;
+import org.bukkit.event.player.PlayerPortalEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerRespawnEvent;
+import org.bukkit.event.player.PlayerToggleSneakEvent;
+import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.inventory.ItemStack;
+
+/** 所有 Bukkit 事件入口。规则：先判断是不是本场，不是就 return（AGENTS.md §5.5）。 */
+public final class DisasterListener implements Listener {
+
+    private final DisasterManager manager;
+
+    public DisasterListener(DisasterManager manager) {
+        this.manager = manager;
+    }
+
+    // ---------- 加入 / 离开 ----------
+
+    @EventHandler
+    public void onQuit(PlayerQuitEvent event) {
+        manager.handleQuit(event.getPlayer());
+    }
+
+    // ---------- 交互（道具 / 投票 / 保护） ----------
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onInteract(PlayerInteractEvent event) {
+        if (event.getHand() == EquipmentSlot.OFF_HAND) {
+            return;
+        }
+        if (event.getAction() != Action.RIGHT_CLICK_AIR
+                && event.getAction() != Action.RIGHT_CLICK_BLOCK) {
+            return;
+        }
+        Player player = event.getPlayer();
+        ItemStack item = event.getItem();
+        DisasterArena arena = manager.arenaOf(player);
+        if (arena != null && item != null) {
+            if (GameItems.isLeaveBed(item)) {
+                event.setCancelled(true);
+                manager.leave(player, false);
+                return;
+            }
+            if (GameItems.isStartPaper(item)) {
+                event.setCancelled(true);
+                if (player.isOp() || player.hasPermission("disaster.admin")) {
+                    manager.start(player, arena.getName());
+                }
+                return;
+            }
+            if (GameItems.isVoteItem(item)) {
+                event.setCancelled(true);
+                if (arena.getVote() != null) {
+                    VoteGui.open(manager.plugin(), arena.getVote(), player);
+                } else {
+                    Chat.send(player, "&7现在没有进行中的投票。");
+                }
+                return;
+            }
+        }
+        if (event.getClickedBlock() != null) {
+            DisasterArena clicked = manager.arenaAt(event.getClickedBlock().getLocation());
+            if (clicked != null) {
+                // 场地里的按钮/箱子/门一律不让动，保护地图
+                event.setCancelled(true);
+            }
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onInventoryClick(InventoryClickEvent event) {
+        if (!(event.getInventory().getHolder() instanceof VoteGui gui)) {
+            return;
+        }
+        event.setCancelled(true);
+        if (!(event.getWhoClicked() instanceof Player player)) {
+            return;
+        }
+        VoteOption option = gui.optionAt(event.getRawSlot());
+        if (option == null) {
+            return;
+        }
+        gui.session().vote(player, option.id());
+        Chat.send(player, "&a你投给了 &e" + option.display() + "&a。");
+        player.closeInventory();
+    }
+
+    // ---------- 方块保护 ----------
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onBlockBreak(BlockBreakEvent event) {
+        if (manager.arenaAt(event.getBlock().getLocation()) != null) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onBlockPlace(BlockPlaceEvent event) {
+        if (manager.arenaAt(event.getBlock().getLocation()) != null) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onBlockFromTo(BlockFromToEvent event) {
+        DisasterArena from = manager.arenaAt(event.getBlock().getLocation());
+        DisasterArena to = manager.arenaAt(event.getToBlock().getLocation());
+        if (from != null || to != null) {
+            if (from == null || to == null || from != to) {
+                event.setCancelled(true);
+            }
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onIgnite(BlockIgniteEvent event) {
+        if (manager.arenaAt(event.getBlock().getLocation()) != null) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onBurn(BlockBurnEvent event) {
+        if (manager.arenaAt(event.getBlock().getLocation()) != null) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onEntityChangeBlock(EntityChangeBlockEvent event) {
+        Entity entity = event.getEntity();
+        if ((entity instanceof Wither || entity instanceof org.bukkit.entity.Enderman)
+                && manager.arenaAt(event.getBlock().getLocation()) != null) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onEntityExplode(EntityExplodeEvent event) {
+        DisasterArena arena = manager.arenaAt(event.getLocation());
+        if (arena == null) {
+            return;
+        }
+        if (!arena.isLive()) {
+            event.setCancelled(true);
+            return;
+        }
+        event.blockList().removeIf(block -> !arena.isInside(block.getLocation(), 0));
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onBlockExplode(BlockExplodeEvent event) {
+        DisasterArena arena = manager.arenaAt(event.getBlock().getLocation());
+        if (arena == null) {
+            return;
+        }
+        if (!arena.isLive()) {
+            event.setCancelled(true);
+            return;
+        }
+        event.blockList().removeIf(block -> !arena.isInside(block.getLocation(), 0));
+    }
+
+    // ---------- 伤害 / 死亡 ----------
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onDamage(EntityDamageEvent event) {
+        if (!(event.getEntity() instanceof Player victim)) {
+            return;
+        }
+        DisasterArena arena = manager.arenaOf(victim);
+        if (arena == null) {
+            return;
+        }
+        if (!arena.isLive() || !arena.isAlive(victim.getUniqueId())) {
+            event.setCancelled(true);
+            return;
+        }
+
+        if (event instanceof EntityDamageByEntityEvent byEntity) {
+            Entity damager = byEntity.getDamager();
+            if (damager instanceof Player attacker) {
+                DisasterArena attackerArena = manager.arenaOf(attacker);
+                if (attackerArena == arena && arena.isAlive(attacker.getUniqueId())) {
+                    if (!arena.isPvpEnabled()) {
+                        event.setCancelled(true);
+                        return;
+                    }
+                    event.setCancelled(false);
+                    arena.tagPvp(victim.getUniqueId(), attacker.getUniqueId(), 8000L);
+                    return;
+                }
+            }
+            if (damager instanceof Projectile projectile
+                    && projectile.getShooter() instanceof Player attacker) {
+                DisasterArena attackerArena = manager.arenaOf(attacker);
+                if (attackerArena == arena && arena.isAlive(attacker.getUniqueId())) {
+                    if (!arena.isPvpEnabled()) {
+                        event.setCancelled(true);
+                        return;
+                    }
+                    event.setCancelled(false);
+                    arena.tagPvp(victim.getUniqueId(), attacker.getUniqueId(), 8000L);
+                    return;
+                }
+            }
+            String disasterId = arena.disasterOfEntity(damager.getUniqueId());
+            if (disasterId != null) {
+                arena.tagPlayer(victim.getUniqueId(), disasterId, 6000L);
+                return;
+            }
+        }
+
+        // 环境伤害按当前激活的灾难认领
+        switch (event.getCause()) {
+            case HOT_FLOOR -> {
+                if (arena.hasActive("floor-is-lava")) {
+                    arena.tagPlayer(victim.getUniqueId(), "floor-is-lava", 4000L);
+                }
+            }
+            case LAVA, FIRE, FIRE_TICK -> {
+                if (arena.hasActive("rising-lava")) {
+                    arena.tagPlayer(victim.getUniqueId(), "rising-lava", 4000L);
+                } else if (arena.hasActive("heatwave")) {
+                    arena.tagPlayer(victim.getUniqueId(), "heatwave", 4000L);
+                }
+            }
+            case DROWNING -> {
+                if (arena.hasActive("rising-flood")) {
+                    arena.tagPlayer(victim.getUniqueId(), "rising-flood", 4000L);
+                }
+            }
+            case FALL -> {
+                if (arena.hasActive("disappearing-blocks")) {
+                    arena.tagPlayer(victim.getUniqueId(), "disappearing-blocks", 4000L);
+                } else if (arena.hasActive("sinkhole")) {
+                    arena.tagPlayer(victim.getUniqueId(), "sinkhole", 4000L);
+                } else if (arena.hasActive("earthquake")) {
+                    arena.tagPlayer(victim.getUniqueId(), "earthquake", 4000L);
+                }
+            }
+            default -> {
+            }
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onDeath(PlayerDeathEvent event) {
+        Player player = event.getEntity();
+        DisasterArena arena = manager.arenaOf(player);
+        if (arena == null) {
+            return;
+        }
+        event.setShowDeathMessages(false);
+        event.deathMessage(null);
+        event.getDrops().clear();
+        event.setDroppedExp(0);
+        manager.onDeath(arena, player);
+        org.bukkit.Bukkit.getScheduler().runTask(manager.plugin(), () -> {
+            if (player.isOnline() && player.isDead()) {
+                player.spigot().respawn();
+            }
+        });
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onRespawn(PlayerRespawnEvent event) {
+        Player player = event.getPlayer();
+        DisasterArena arena = manager.arenaOf(player);
+        if (arena == null) {
+            return;
+        }
+        Location spot = arena.getSpectatorSpot();
+        if (spot != null) {
+            event.setRespawnLocation(spot);
+        }
+        manager.onRespawn(arena, player);
+    }
+
+    // ---------- 移动 / 输入 ----------
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onMove(PlayerMoveEvent event) {
+        Player player = event.getPlayer();
+        DisasterArena arena = manager.arenaOf(player);
+        if (arena == null) {
+            return;
+        }
+        Location to = event.getTo();
+        if (to == null) {
+            return;
+        }
+        if (arena.isWaiting() && to.getY() < arena.getMinY() - 10) {
+            Location lobby = arena.getLobby();
+            if (lobby != null) {
+                player.teleport(lobby);
+            }
+            return;
+        }
+        if (arena.isLive() && arena.isAlive(player.getUniqueId())
+                && to.getY() < arena.getMinY() - 12) {
+            arena.tagPlayer(player.getUniqueId(), "out-of-bounds", 3000L);
+            player.setHealth(0.0);
+            return;
+        }
+        var hook = arena.getMoveHook();
+        if (hook != null) {
+            hook.onMove(event);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onJump(PlayerJumpEvent event) {
+        DisasterArena arena = manager.arenaOf(event.getPlayer());
+        if (arena == null) {
+            return;
+        }
+        var hook = arena.getJumpHook();
+        if (hook != null) {
+            hook.onJump(event.getPlayer());
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onSneak(PlayerToggleSneakEvent event) {
+        DisasterArena arena = manager.arenaOf(event.getPlayer());
+        if (arena == null) {
+            return;
+        }
+        var hook = arena.getSneakHook();
+        if (hook != null) {
+            hook.onSneak(event.getPlayer(), event.isSneaking());
+        }
+    }
+
+    // ---------- 其它保护 ----------
+
+    @EventHandler
+    public void onFood(FoodLevelChangeEvent event) {
+        if (event.getEntity() instanceof Player player && manager.arenaOf(player) != null
+                && !manager.arenaOf(player).isLive()) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler
+    public void onDrop(PlayerDropItemEvent event) {
+        DisasterArena arena = manager.arenaOf(event.getPlayer());
+        if (arena != null && !arena.isLive()) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onPortal(PlayerPortalEvent event) {
+        if (manager.arenaOf(event.getPlayer()) != null) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onBucket(org.bukkit.event.player.PlayerBucketEmptyEvent event) {
+        if (manager.arenaAt(event.getBlock().getLocation()) != null
+                || manager.arenaOf(event.getPlayer()) != null) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onBucketFill(org.bukkit.event.player.PlayerBucketFillEvent event) {
+        if (manager.arenaAt(event.getBlock().getLocation()) != null
+                || manager.arenaOf(event.getPlayer()) != null) {
+            event.setCancelled(true);
+        }
+    }
+}

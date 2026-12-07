@@ -1,0 +1,39 @@
+package com.disaster.disaster.impl;
+
+import com.disaster.disaster.Disaster;
+import com.disaster.disaster.DisasterContext;
+import com.disaster.disaster.DisasterDef;
+import org.bukkit.Location;
+import org.bukkit.entity.LargeFireball;
+
+public class MeteorShowerDisaster implements Disaster {
+
+    public static final DisasterDef DEF = DisasterDef.of("meteor-shower", "流星雨", 14, 6,
+            "rising-lava", "zero-gravity");
+
+    @Override
+    public DisasterDef def() {
+        return DEF;
+    }
+
+    @Override
+    public void start(DisasterContext ctx) {
+        ctx.broadcast("&c&l流星雨 &7正在坠落！");
+    }
+
+    @Override
+    public void pulse(DisasterContext ctx) {
+        int count = 1 + ctx.random().nextInt(2);
+        for (int i = 0; i < count; i++) {
+            Location spawn = ctx.randomAt(ctx.arena().getMaxY() + 12.0);
+            if (spawn == null) {
+                return;
+            }
+            LargeFireball meteor = spawn.getWorld().spawn(spawn, LargeFireball.class);
+            meteor.setDirection(new org.bukkit.util.Vector(0.0, -1.0, 0.0));
+            meteor.setYield(3.0f);
+            meteor.setIsIncendiary(false);
+            ctx.track(meteor);
+        }
+    }
+}

@@ -133,3 +133,18 @@ worlds:
     fire-spread: true
     mob-griefing: true
     mob-loot: true
+
+  # Disaster (末日降临) world: flat arena, fixed daytime, no weather/fire/mob griefing.
+  world_disaster:
+    enabled: true
+    environment: NORMAL
+    type: FLAT
+    fixed-time: 6000
+    difficulty: NORMAL
+    pvp: false
+    mob-spawning: false
+    weather-cycle: false
+    fire-spread: false
+    mob-griefing: false
+    mob-loot: false
+    keep-inventory: true

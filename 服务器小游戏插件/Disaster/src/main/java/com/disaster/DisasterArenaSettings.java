@@ -1,0 +1,174 @@
+package com.disaster;
+
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.file.FileConfiguration;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Random;
+import java.util.Set;
+
+/** 一个场地的规则（全局默认 + arenas.&lt;名&gt; 的覆盖）。 */
+public final class DisasterArenaSettings {
+
+    private int minPlayers;
+    private int maxPlayers;
+    private int gameSeconds;
+    private int firstDelaySeconds;
+    private int intervalSeconds;
+    private int intervalJitterSeconds;
+    private int maxSimultaneous;
+    private int maxDurationSeconds;
+    private int blocksPerPulse;
+    private int entitiesPerDisaster;
+    private int regionMargin;
+    private boolean partyMode;
+
+    private final Map<String, Boolean> enabled = new HashMap<>();
+    private final Map<String, Integer> weights = new HashMap<>();
+    private final Map<String, Integer> triggers = new HashMap<>();
+    private final Map<String, Integer> durations = new HashMap<>();
+    private final Set<String> onlyEnabled = new LinkedHashSet<>();
+
+    public DisasterArenaSettings(FileConfiguration root, ConfigurationSection arena) {
+        minPlayers = readInt(arena, "min-players", root.getInt("min-players", 2));
+        maxPlayers = readInt(arena, "max-players", root.getInt("max-players", 12));
+        gameSeconds = readInt(arena, "game-seconds", root.getInt("game-seconds", 300));
+        firstDelaySeconds = readInt(arena, "first-disaster-delay-seconds",
+                root.getInt("first-disaster-delay-seconds", 10));
+        intervalSeconds = readInt(arena, "disaster-interval-seconds",
+                root.getInt("disaster-interval-seconds", 15));
+        intervalJitterSeconds = readInt(arena, "disaster-interval-jitter-seconds",
+                root.getInt("disaster-interval-jitter-seconds", 5));
+        maxSimultaneous = readInt(arena, "max-simultaneous", root.getInt("max-simultaneous", 2));
+        maxDurationSeconds = readInt(arena, "max-duration-seconds", root.getInt("max-duration-seconds", 30));
+        blocksPerPulse = readInt(arena, "blocks-per-pulse", root.getInt("blocks-per-pulse", 64));
+        entitiesPerDisaster = readInt(arena, "entities-per-disaster",
+                root.getInt("entities-per-disaster", 80));
+        regionMargin = readInt(arena, "region-margin", root.getInt("region-margin", 3));
+        partyMode = readBool(arena, "party-mode", root.getBoolean("party-mode", false));
+
+        if (arena != null && arena.isList("enabled-disasters")) {
+            onlyEnabled.addAll(arena.getStringList("enabled-disasters"));
+        }
+        readDisasterSection(root.getConfigurationSection("disasters"));
+        if (arena != null) {
+            readDisasterSection(arena.getConfigurationSection("disasters"));
+        }
+    }
+
+    private void readDisasterSection(ConfigurationSection section) {
+        if (section == null) {
+            return;
+        }
+        for (String id : section.getKeys(false)) {
+            ConfigurationSection entry = section.getConfigurationSection(id);
+            if (entry == null) {
+                continue;
+            }
+            if (entry.isSet("enabled")) {
+                enabled.put(id, entry.getBoolean("enabled"));
+            }
+            if (entry.isSet("weight")) {
+                weights.put(id, entry.getInt("weight"));
+            }
+            if (entry.isSet("max-triggers")) {
+                triggers.put(id, entry.getInt("max-triggers"));
+            }
+            if (entry.isSet("duration-seconds")) {
+                durations.put(id, entry.getInt("duration-seconds"));
+            }
+        }
+    }
+
+    private static int readInt(ConfigurationSection sec, String key, int fallback) {
+        return sec != null && sec.isSet(key) ? sec.getInt(key) : fallback;
+    }
+
+    private static boolean readBool(ConfigurationSection sec, String key, boolean fallback) {
+        return sec != null && sec.isSet(key) ? sec.getBoolean(key) : fallback;
+    }
+
+    // ---------- getters ----------
+
+    public int getMinPlayers() {
+        return Math.max(1, minPlayers);
+    }
+
+    public int getMaxPlayers() {
+        return Math.max(getMinPlayers(), maxPlayers);
+    }
+
+    public int getGameSeconds() {
+        return Math.max(30, gameSeconds);
+    }
+
+    public int getFirstDelaySeconds() {
+        return Math.max(0, firstDelaySeconds);
+    }
+
+    public int getIntervalSeconds() {
+        return Math.max(3, intervalSeconds);
+    }
+
+    public int getMaxSimultaneous() {
+        return Math.max(1, maxSimultaneous);
+    }
+
+    public int getBlocksPerPulse() {
+        return Math.max(1, blocksPerPulse);
+    }
+
+    public int getEntitiesPerDisaster() {
+        return Math.max(4, entitiesPerDisaster);
+    }
+
+    public int getRegionMargin() {
+        return Math.max(0, regionMargin);
+    }
+
+    public boolean isPartyMode() {
+        return partyMode;
+    }
+
+    public long nextIntervalMs(Random random) {
+        int base = getIntervalSeconds();
+        int jitter = Math.max(0, intervalJitterSeconds);
+        int delta = jitter == 0 ? 0 : random.nextInt(jitter * 2 + 1) - jitter;
+        return Math.max(3, base + delta) * 1000L;
+    }
+
+    public boolean isDisasterEnabled(String id) {
+        if (!onlyEnabled.isEmpty()) {
+            return onlyEnabled.contains(id);
+        }
+        Boolean value = enabled.get(id);
+        return value == null || value;
+    }
+
+    public int getWeight(String id, int fallback) {
+        return Math.max(1, weights.getOrDefault(id, fallback));
+    }
+
+    /** 0 = 不限次数；这里换成 Integer.MAX_VALUE，调用方直接比较即可。 */
+    public int getMaxTriggers(String id) {
+        int value = triggers.getOrDefault(id, 0);
+        return value <= 0 ? Integer.MAX_VALUE : value;
+    }
+
+    public int getDurationSeconds(String id, int fallback) {
+        int value = durations.getOrDefault(id, fallback);
+        return Math.max(1, Math.min(Math.max(1, maxDurationSeconds), value));
+    }
+
+    public List<String> describeEnabled() {
+        List<String> out = new ArrayList<>();
+        for (String id : onlyEnabled) {
+            out.add(id);
+        }
+        return out;
+    }
+}

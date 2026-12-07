@@ -135,7 +135,7 @@ if (Test-Path $players) {
     $kb = [math]::Round((Get-Item $players).Length / 1KB, 1)
     Ok "plugins\MiniGameLib\players.yml present ($kb KB) - the ONLY player-record file"
     $txt = Get-Content $players -Raw -Encoding UTF8
-    foreach ($ns in @('duel', 'gtb', 'hotpotato', 'tntrun', 'murdermystery', 'skypit', 'football', 'colorparty', 'buildrun', 'luckypillar')) {
+    foreach ($ns in @('duel', 'gtb', 'hotpotato', 'tntrun', 'murdermystery', 'skypit', 'football', 'colorparty', 'buildrun', 'luckypillar', 'disaster')) {
         # handles both "duel:" blocks and the inline "duel: {}" form of a cleared namespace
         $m = [regex]::Match($txt, "(?ms)^  $ns\s*:(.*?)(?=^  \S|\z)")
         if (-not $m.Success) {

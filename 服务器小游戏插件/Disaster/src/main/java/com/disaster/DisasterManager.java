@@ -1,0 +1,860 @@
+package com.disaster;
+
+import com.disaster.disaster.ActiveDisaster;
+import com.disaster.disaster.DisasterScheduler;
+import com.disaster.loot.LootService;
+import com.disaster.modifier.GameModifier;
+import com.disaster.modifier.ModifierRegistry;
+import com.disaster.vote.VoteSession;
+import com.hub.api.ArcadeBridge;
+import com.hub.api.GameState;
+import com.hub.api.HubAPI;
+import com.hub.data.PlayerStats;
+import com.hub.util.Chat;
+import com.hub.util.LiveSidebar;
+import com.hub.util.StartCountdown;
+import com.hub.util.WaitCountdown;
+import org.bukkit.Bukkit;
+import org.bukkit.GameMode;
+import org.bukkit.Location;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.file.FileConfiguration;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.entity.Player;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.scheduler.BukkitTask;
+
+import java.io.File;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Random;
+import java.util.Set;
+import java.util.UUID;
+
+/** 末日降临的全局管理器：场地、对局、结算、统计、主城联动。 */
+public final class DisasterManager {
+
+    public static final String GAME = "末日降临";
+    public static final String NAMESPACE = "disaster";
+
+    private final DisasterPlugin plugin;
+    private final Map<String, DisasterArena> arenas = new LinkedHashMap<>();
+    private final Map<UUID, String> playerArena = new LinkedHashMap<>();
+    private final Map<String, WaitCountdown> waits = new LinkedHashMap<>();
+    private final Map<String, BukkitTask> liveTasks = new LinkedHashMap<>();
+    private final Map<String, LootService> loots = new LinkedHashMap<>();
+
+    private final StartCountdown startCountdown;
+    private final LiveSidebar sidebar;
+    private final DisasterMessages messages;
+    private YamlConfiguration data;
+
+    public DisasterManager(DisasterPlugin plugin) {
+        this.plugin = plugin;
+        this.startCountdown = new StartCountdown(plugin);
+        this.sidebar = new LiveSidebar(plugin);
+        this.messages = new DisasterMessages(plugin);
+    }
+
+    // ---------- 载入 ----------
+
+    public void load() {
+        for (WaitCountdown countdown : waits.values()) {
+            countdown.cancel();
+        }
+        waits.clear();
+        for (BukkitTask task : liveTasks.values()) {
+            task.cancel();
+        }
+        liveTasks.clear();
+        arenas.clear();
+        ConfigurationSection section = plugin.getConfig().getConfigurationSection("arenas");
+        if (section != null) {
+            for (String name : section.getKeys(false)) {
+                ConfigurationSection entry = section.getConfigurationSection(name);
+                arenamap(name, DisasterArena.fromConfig(plugin, name, entry, plugin.getConfig()));
+            }
+        }
+        data = PlayerStats.load(NAMESPACE, new File(plugin.getDataFolder(), "data.yml"));
+        plugin.getLogger().info("已载入 " + arenas.size() + " 个末日降临场地");
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            HubAPI.registerGame(GAME, GAME, "FIRE_CHARGE", "c");
+            for (DisasterArena arena : arenas.values()) {
+                arena.getSnapshot().sweepByTag();
+                reportArena(arena);
+            }
+        }, 60L);
+    }
+
+    private void arenamap(String name, DisasterArena arena) {
+        arenas.put(name, arena);
+    }
+
+    public void saveAll() {
+        plugin.reloadConfig();
+        plugin.getConfig().set("arenas", null);
+        ConfigurationSection section = plugin.getConfig().createSection("arenas");
+        for (DisasterArena arena : arenas.values()) {
+            arena.save(section.createSection(arena.getName()));
+        }
+        plugin.saveConfig();
+    }
+
+    public void shutdown() {
+        for (BukkitTask task : new ArrayList<>(liveTasks.values())) {
+            task.cancel();
+        }
+        liveTasks.clear();
+        for (DisasterArena arena : arenas.values()) {
+            for (ActiveDisaster active : new ArrayList<>(arena.getActiveDisasters())) {
+                try {
+                    active.disaster().stop(active.context());
+                } catch (Throwable ignored) {
+                    // 关闭时尽力而为
+                }
+                active.context().cleanup();
+            }
+            arena.getActiveDisasters().clear();
+            for (GameModifier modifier : new ArrayList<>(arena.getModifiers())) {
+                try {
+                    modifier.revert(arena);
+                } catch (Throwable ignored) {
+                    // 关闭时尽力而为
+                }
+            }
+            arena.getModifiers().clear();
+            LootService loot = loots.remove(arena.getName());
+            if (loot != null) {
+                loot.clear();
+            }
+            for (UUID id : new ArrayList<>(arena.getPlayers())) {
+                Player player = Bukkit.getPlayer(id);
+                if (player != null) {
+                    HubAPI.clearGame(id);
+                    HubAPI.teleportToLobby(player);
+                }
+            }
+            arena.getPlayers().clear();
+            arena.getAlive().clear();
+            arena.setState(DisasterArena.State.WAITING);
+        }
+        saveAll();
+    }
+
+    public void reload() {
+        for (DisasterArena arena : arenas.values()) {
+            if (!arena.getPlayers().isEmpty()) {
+                return;
+            }
+        }
+        load();
+    }
+
+    // ---------- 查询 ----------
+
+    public Collection<DisasterArena> arenas() {
+        return arenas.values();
+    }
+
+    public DisasterArena arena(String name) {
+        return name == null ? null : arenas.get(name);
+    }
+
+    public DisasterArena arenaOf(Player player) {
+        String name = playerArena.get(player.getUniqueId());
+        return name == null ? null : arenas.get(name);
+    }
+
+    public DisasterArena arenaAt(Location loc) {
+        if (loc == null) {
+            return null;
+        }
+        for (DisasterArena arena : arenas.values()) {
+            if (arena.isInside(loc, 1)) {
+                return arena;
+            }
+        }
+        return null;
+    }
+
+    public DisasterMessages messages() {
+        return messages;
+    }
+
+    public DisasterPlugin plugin() {
+        return plugin;
+    }
+
+    public DisasterArena createArena(String name) {
+        if (name == null || name.isBlank() || arenas.containsKey(name)) {
+            return null;
+        }
+        DisasterArena arena = new DisasterArena(plugin, name,
+                new DisasterArenaSettings(plugin.getConfig(), null));
+        arenas.put(name, arena);
+        saveAll();
+        return arena;
+    }
+
+    public boolean removeArena(String name) {
+        DisasterArena arena = arenas.remove(name);
+        if (arena == null) {
+            return false;
+        }
+        HubAPI.removeArena(GAME, name);
+        saveAll();
+        return true;
+    }
+
+    public int getWins(UUID id) {
+        return data == null ? 0 : data.getInt("wins." + id, 0);
+    }
+
+    public int getGames(UUID id) {
+        return data == null ? 0 : data.getInt("games." + id, 0);
+    }
+
+    public int getKills(UUID id) {
+        return data == null ? 0 : data.getInt("kills." + id, 0);
+    }
+
+    public int getDeaths(UUID id) {
+        return data == null ? 0 : data.getInt("deaths." + id, 0);
+    }
+
+    public int getBestSurvival(UUID id) {
+        return data == null ? 0 : data.getInt("survival." + id, 0);
+    }
+
+    public void resetStats(UUID id) {
+        if (data == null) {
+            return;
+        }
+        for (String key : List.of("wins", "games", "kills", "deaths", "survival")) {
+            data.set(key + "." + id, null);
+        }
+        saveData();
+    }
+
+    // ---------- 加入 / 离开 ----------
+
+    public boolean join(Player player, String arenaName) {
+        DisasterArena arena = arena(arenaName);
+        if (arena == null) {
+            Chat.send(player, "&c场地不存在：" + arenaName);
+            return false;
+        }
+        String current = HubAPI.gameOf(player.getUniqueId());
+        if (current != null && !GAME.equals(current)) {
+            Chat.send(player, "&c你正在其它游戏中，先退出再来。");
+            return false;
+        }
+        DisasterArena existing = arenaOf(player);
+        if (existing != null) {
+            if (existing == arena) {
+                Chat.send(player, "&e你已经在这个场地里了。");
+                return false;
+            }
+            leave(player, true);
+        }
+        if (!arena.isOpenForJoin()) {
+            Chat.send(player, "&c这个场地正在对局中，等结算后再来。");
+            return false;
+        }
+        if (!arena.isReady()) {
+            Chat.send(player, "&c这个场地还没配置好（需要 pos1/pos2/lobby/出生点）。");
+            return false;
+        }
+        if (arena.isFull()) {
+            Chat.send(player, "&c场地已满。");
+            return false;
+        }
+
+        UUID id = player.getUniqueId();
+        playerArena.put(id, arena.getName());
+        arena.getPlayers().add(id);
+        arena.getAlive().add(id);
+        arena.getNames().put(id, player.getName());
+        arena.getKills().put(id, 0);
+        arena.getJoinedAt().put(id, System.currentTimeMillis());
+        if (arena.getVote() == null && isVotingEnabled()) {
+            arena.setVote(new VoteSession(plugin, arena));
+        }
+
+        player.getInventory().clear();
+        player.setGameMode(GameMode.ADVENTURE);
+        player.setHealth(20.0);
+        player.setFoodLevel(20);
+        player.getActivePotionEffects().forEach(effect -> player.removePotionEffect(effect.getType()));
+        Location lobby = arena.getLobby() != null ? arena.getLobby() : HubAPI.getLobby();
+        if (lobby != null) {
+            player.teleport(lobby);
+        }
+
+        HubAPI.setGame(id, GAME);
+        HubAPI.announceJoin(GAME, player.getName(), arena.getName());
+        giveWaitItems(arena, player);
+        updateWaitCountdown(arena);
+        reportArena(arena);
+        Chat.send(player, "&a你加入了 &e" + arena.getDisplayName() + "&a，等待开始…");
+        return true;
+    }
+
+    private void giveWaitItems(DisasterArena arena, Player player) {
+        player.getInventory().clear();
+        com.disaster.util.GameItems.giveLeaveBed(player);
+        if (isVotingEnabled()) {
+            com.disaster.util.GameItems.giveVoteItem(player);
+        }
+        wait(arena).giveReadyItem(player);
+        if (player.isOp() || player.hasPermission("disaster.admin")) {
+            com.disaster.util.GameItems.giveStartPaper(player);
+        }
+    }
+
+    private boolean isVotingEnabled() {
+        return plugin.getConfig().getBoolean("voting.enabled", true);
+    }
+
+    public boolean leave(Player player, boolean silent) {
+        UUID id = player.getUniqueId();
+        DisasterArena arena = arenaOf(player);
+        if (arena == null) {
+            return false;
+        }
+        boolean wasAlive = arena.getAlive().remove(id);
+        arena.getPlayers().remove(id);
+        arena.getNames().remove(id);
+        arena.getKills().remove(id);
+        arena.getJoinedAt().remove(id);
+        arena.getDiedAt().remove(id);
+        playerArena.remove(id);
+
+        WaitCountdown countdown = waits.get(arena.getName());
+        if (countdown != null) {
+            countdown.removeReady(id);
+        }
+        clearGameItems(player);
+
+        if (arena.getState() == DisasterArena.State.COUNTDOWN) {
+            if (arena.getPlayers().size() < 2) {
+                startCountdown.cancel("disaster:" + arena.getName());
+                arena.setState(DisasterArena.State.WAITING);
+                arena.broadcast("&c人数不足，开局取消。");
+            }
+        }
+        if (arena.getState() == DisasterArena.State.LIVE) {
+            if (wasAlive && arena.getAlive().size() <= 1) {
+                Bukkit.getScheduler().runTask(plugin, () -> endGame(arena, false));
+            }
+        }
+
+        HubAPI.clearGame(id);
+        if (!silent) {
+            player.setGameMode(GameMode.SURVIVAL);
+            player.setHealth(20.0);
+            player.setFoodLevel(20);
+            HubAPI.teleportToLobby(player);
+        }
+        updateWaitCountdown(arena);
+        reportArena(arena);
+        return true;
+    }
+
+    public void handleQuit(Player player) {
+        leave(player, true);
+    }
+
+    private void clearGameItems(Player player) {
+        for (int slot = 0; slot < player.getInventory().getSize(); slot++) {
+            org.bukkit.inventory.ItemStack item = player.getInventory().getItem(slot);
+            if (item == null) {
+                continue;
+            }
+            if (com.disaster.util.GameItems.isLeaveBed(item)
+                    || com.disaster.util.GameItems.isStartPaper(item)
+                    || com.disaster.util.GameItems.isVoteItem(item)
+                    || com.hub.util.ReadyItems.isReadyItem(item)) {
+                player.getInventory().setItem(slot, null);
+            }
+        }
+    }
+
+    // ---------- 等待倒计时 ----------
+
+    private WaitCountdown wait(DisasterArena arena) {
+        return waits.computeIfAbsent(arena.getName(), name -> new WaitCountdown(plugin,
+                new WaitCountdown.Host() {
+                    @Override
+                    public Collection<UUID> waitingPlayers() {
+                        return arena.getPlayers();
+                    }
+
+                    @Override
+                    public int minPlayers() {
+                        return arena.getSettings().getMinPlayers();
+                    }
+
+                    @Override
+                    public int maxPlayers() {
+                        return arena.getSettings().getMaxPlayers();
+                    }
+
+                    @Override
+                    public boolean hasOpQueued() {
+                        for (UUID id : arena.getPlayers()) {
+                            Player player = Bukkit.getPlayer(id);
+                            if (player != null && (player.isOp()
+                                    || player.hasPermission("disaster.admin"))) {
+                                return true;
+                            }
+                        }
+                        return false;
+                    }
+
+                    @Override
+                    public void onTick(long secondsLeft) {
+                        for (UUID id : arena.getPlayers()) {
+                            Player player = Bukkit.getPlayer(id);
+                            if (player != null) {
+                                Chat.actionBar(player, "&6开始倒计时：&e" + secondsLeft + "s");
+                            }
+                        }
+                    }
+
+                    @Override
+                    public void onMessage(String message) {
+                        arena.broadcast(message);
+                    }
+
+                    @Override
+                    public void onStart() {
+                        Player opener = null;
+                        for (UUID id : arena.getPlayers()) {
+                            opener = Bukkit.getPlayer(id);
+                            if (opener != null) {
+                                break;
+                            }
+                        }
+                        if (opener != null) {
+                            start(opener, arena.getName());
+                        }
+                    }
+                }).exemptFromGlobalSuppression());
+    }
+
+    private void updateWaitCountdown(DisasterArena arena) {
+        if (arena.getState() == DisasterArena.State.WAITING) {
+            wait(arena).update();
+        } else {
+            wait(arena).cancel();
+        }
+    }
+
+    // ---------- 开局 ----------
+
+    public boolean start(Player opener, String arenaName) {
+        DisasterArena arena = arena(arenaName);
+        if (arena == null) {
+            return false;
+        }
+        if (arena.getState() == DisasterArena.State.LIVE
+                || arena.getState() == DisasterArena.State.ENDING
+                || arena.getState() == DisasterArena.State.SETTLING) {
+            return false;
+        }
+        if (arena.getPlayers().size() < 2) {
+            if (opener != null) {
+                Chat.send(opener, "&c至少需要 2 名玩家才能开局。");
+            }
+            return false;
+        }
+        if (arena.getState() == DisasterArena.State.WAITING) {
+            arena.setState(DisasterArena.State.COUNTDOWN);
+        }
+        if (arena.getVote() != null) {
+            arena.getVote().open();
+        }
+        String key = "disaster:" + arena.getName();
+        if (startCountdown.begin(key, new ArrayList<>(arena.getPlayers()),
+                () -> start(opener, arenaName))) {
+            wait(arena).cancel();
+            arena.broadcast("&e对局即将开始…");
+            return true;
+        }
+        beginLive(arena);
+        return true;
+    }
+
+    private void beginLive(DisasterArena arena) {
+        if (arena.getState() != DisasterArena.State.COUNTDOWN) {
+            return;
+        }
+        if (!arena.getSnapshot().hasSnapshot()) {
+            int blocks = arena.getSnapshot().capture();
+            if (blocks > 0) {
+                try {
+                    arena.getSnapshot().saveFile();
+                } catch (IOException ex) {
+                    plugin.getLogger().warning("自动保存快照失败：" + ex.getMessage());
+                }
+                plugin.getLogger().warning("场地 " + arena.getName()
+                        + " 没有快照，已按当前地图自动抓取 " + blocks + " 个方块（请确认地图是干净的）");
+            }
+        }
+        wait(arena).cancel();
+        startCountdown.cancel("disaster:" + arena.getName());
+
+        List<String> selected = List.of();
+        VoteSession vote = arena.getVote();
+        if (vote != null) {
+            selected = vote.resolve();
+            arena.setVote(null);
+        }
+        for (String id : selected) {
+            GameModifier modifier = ModifierRegistry.create(id);
+            if (modifier != null) {
+                arena.getModifiers().add(modifier);
+                modifier.apply(arena);
+            }
+        }
+
+        arena.setState(DisasterArena.State.LIVE);
+        arena.startRound();
+        long now = System.currentTimeMillis();
+        arena.setStartMillis(now);
+        arena.setEndsAtMs(now + arena.getSettings().getGameSeconds() * 1000L);
+        arena.setNextDisasterAtMs(now + arena.getSettings().getFirstDelaySeconds() * 1000L);
+        arena.getAlive().clear();
+        arena.getAlive().addAll(arena.getPlayers());
+        arena.getDiedAt().clear();
+
+        for (Player player : arena.onlinePlayers()) {
+            HubAPI.setPlaying(player.getUniqueId(), GAME);
+            clearGameItems(player);
+            player.getInventory().clear();
+            player.setGameMode(GameMode.SURVIVAL);
+            player.setHealth(20.0);
+            player.setFoodLevel(20);
+            player.setFireTicks(0);
+            player.getActivePotionEffects().forEach(effect ->
+                    player.removePotionEffect(effect.getType()));
+            Location spawn = randomSpawn(arena);
+            if (spawn != null) {
+                player.teleport(spawn);
+            }
+            Chat.title(player, "&c&l末日降临", "&7活到最后");
+        }
+        arena.broadcast("&c&l灾难即将降临 &7——活到最后！");
+
+        LootService loot = new LootService(plugin, arena);
+        loot.start();
+        loots.put(arena.getName(), loot);
+
+        BukkitTask old = liveTasks.remove(arena.getName());
+        if (old != null) {
+            old.cancel();
+        }
+        BukkitTask task = Bukkit.getScheduler().runTaskTimer(plugin,
+                () -> tickLive(arena), 20L, 20L);
+        liveTasks.put(arena.getName(), task);
+        reportArena(arena);
+    }
+
+    private Location randomSpawn(DisasterArena arena) {
+        List<Location> spawns = arena.getSpawns();
+        if (spawns.isEmpty()) {
+            return arena.getLobby();
+        }
+        return spawns.get(arena.getRandom().nextInt(spawns.size()));
+    }
+
+    // ---------- 每秒推进 ----------
+
+    private void tickLive(DisasterArena arena) {
+        if (!arena.isLive()) {
+            return;
+        }
+        DisasterScheduler.tick(arena, plugin);
+
+        LootService loot = loots.get(arena.getName());
+        if (loot != null) {
+            loot.tick();
+        }
+
+        int second = (int) ((System.currentTimeMillis() - arena.getStartMillis()) / 1000L);
+        for (GameModifier modifier : new ArrayList<>(arena.getModifiers())) {
+            try {
+                modifier.tick(arena, second);
+            } catch (Throwable t) {
+                plugin.getLogger().warning("修正 " + modifier.id() + " tick 失败: " + t);
+            }
+        }
+
+        double margin = arena.getSettings().getRegionMargin();
+        for (Player player : new ArrayList<>(arena.alivePlayers())) {
+            Location loc = player.getLocation();
+            if (loc.getY() < arena.getMinY() - 8 || !arena.isInside(loc, margin)) {
+                arena.tagPlayer(player.getUniqueId(), "out-of-bounds", 3000L);
+                player.setHealth(0.0);
+            }
+        }
+
+        if (arena.getAlive().size() <= 1) {
+            endGame(arena, false);
+            return;
+        }
+        if (System.currentTimeMillis() >= arena.getEndsAtMs()) {
+            endGame(arena, true);
+            return;
+        }
+        updateSidebar(arena);
+        reportArena(arena);
+    }
+
+    private void updateSidebar(DisasterArena arena) {
+        List<LiveSidebar.Line> lines = new ArrayList<>();
+        lines.add(new LiveSidebar.Line("&7剩余时间 &f" + com.disaster.util.RoundUtil.clock(arena.getRemainingSeconds()), 100));
+        lines.add(new LiveSidebar.Line("&7存活 &f" + arena.getAlive().size() + "&7/&f" + arena.getPlayers().size(), 90));
+        int index = 0;
+        for (UUID id : arena.getAlive()) {
+            Player player = Bukkit.getPlayer(id);
+            if (player == null) {
+                continue;
+            }
+            index++;
+            lines.add(new LiveSidebar.Line("&f" + player.getName() + " &c" + (int) Math.ceil(player.getHealth()) / 2, 80 - index));
+        }
+        sidebar.update("disaster:" + arena.getName(), "&c&l末日降临",
+                new ArrayList<>(arena.getPlayers()), lines);
+    }
+
+    // ---------- 死亡 ----------
+
+    public void onDeath(DisasterArena arena, Player player) {
+        if (!arena.isLive()) {
+            return;
+        }
+        UUID id = player.getUniqueId();
+        if (!arena.getAlive().remove(id)) {
+            return;
+        }
+        arena.getDiedAt().put(id, System.currentTimeMillis());
+        addStat("deaths", id);
+
+        DisasterArena.DeathTag tag = arena.deathTag(id);
+        String disasterId = tag == null ? null : tag.disasterId();
+        UUID killer = tag == null ? null : tag.killer();
+        if (killer != null) {
+            arena.getKills().merge(killer, 1, Integer::sum);
+            addStat("kills", killer);
+        }
+        String message = messages.death(player, killer, disasterId);
+        arena.broadcast(message);
+
+        long survival = Math.max(0,
+                (System.currentTimeMillis() - arena.getJoinedAt().getOrDefault(id, System.currentTimeMillis())) / 1000L);
+        if (data != null) {
+            int best = getBestSurvival(id);
+            if (survival > best) {
+                data.set("survival." + id, (int) survival);
+                saveData();
+            }
+        }
+    }
+
+    public void onRespawn(DisasterArena arena, Player player) {
+        if (arena == null) {
+            return;
+        }
+        if (arena.getState() == DisasterArena.State.LIVE
+                || arena.getState() == DisasterArena.State.ENDING) {
+            Location spot = arena.getSpectatorSpot();
+            if (spot != null) {
+                player.teleport(spot);
+            }
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                if (player.isOnline()) {
+                    player.setGameMode(GameMode.SPECTATOR);
+                }
+            });
+        }
+    }
+
+    // ---------- 结算 ----------
+
+    public void endGame(DisasterArena arena, boolean timeUp) {
+        if (!arena.isLive() || arena.isFinishing()) {
+            return;
+        }
+        arena.setFinishing(true);
+        arena.setState(DisasterArena.State.ENDING);
+
+        BukkitTask task = liveTasks.remove(arena.getName());
+        if (task != null) {
+            task.cancel();
+        }
+        for (ActiveDisaster active : new ArrayList<>(arena.getActiveDisasters())) {
+            try {
+                active.disaster().stop(active.context());
+            } catch (Throwable t) {
+                plugin.getLogger().warning("灾难 " + active.def().id() + " 收尾失败: " + t);
+            }
+            active.context().cleanup();
+        }
+        arena.getActiveDisasters().clear();
+
+        LootService loot = loots.remove(arena.getName());
+        if (loot != null) {
+            loot.clear();
+        }
+        for (GameModifier modifier : new ArrayList<>(arena.getModifiers())) {
+            try {
+                modifier.revert(arena);
+            } catch (Throwable t) {
+                plugin.getLogger().warning("修正 " + modifier.id() + " 还原失败: " + t);
+            }
+        }
+        arena.getModifiers().clear();
+
+        List<UUID> firsts = new ArrayList<>(arena.getAlive());
+        List<UUID> seconds = new ArrayList<>();
+        List<UUID> thirds = new ArrayList<>();
+        if (firsts.isEmpty()) {
+            List<UUID> ranked = rankDead(arena);
+            if (!ranked.isEmpty()) {
+                firsts.add(ranked.get(0));
+            }
+            for (int i = 1; i < ranked.size() && seconds.size() < 2; i++) {
+                seconds.add(ranked.get(i));
+            }
+        }
+
+        arena.broadcast("&b&l========== 末日降临 ==========");
+        if (timeUp) {
+            arena.broadcast("&7时间到！按存活状态与血量排名。");
+        }
+        if (!firsts.isEmpty()) {
+            StringBuilder names = new StringBuilder();
+            for (UUID id : firsts) {
+                Player player = Bukkit.getPlayer(id);
+                names.append(player != null ? player.getName() : "?").append(" ");
+                addStat("wins", id);
+            }
+            arena.broadcast("&6&l获胜：&f" + names.toString().trim());
+            ArcadeBridge.report("disaster", firsts, seconds, thirds);
+        } else {
+            arena.broadcast("&7本局没有产生获胜者。");
+        }
+        for (UUID id : arena.getPlayers()) {
+            addStat("games", id);
+        }
+        saveData();
+        arena.broadcast("&b=================================");
+
+        sidebar.hide("disaster:" + arena.getName());
+
+        for (UUID id : new ArrayList<>(arena.getPlayers())) {
+            Player player = Bukkit.getPlayer(id);
+            playerArena.remove(id);
+            HubAPI.clearGame(id);
+            if (player != null && player.isOnline()) {
+                player.setGameMode(GameMode.SURVIVAL);
+                player.setHealth(20.0);
+                player.getInventory().clear();
+                player.setFireTicks(0);
+                player.getActivePotionEffects().forEach(effect ->
+                        player.removePotionEffect(effect.getType()));
+                org.bukkit.attribute.AttributeInstance scale =
+                        player.getAttribute(org.bukkit.attribute.Attribute.SCALE);
+                if (scale != null) {
+                    scale.setBaseValue(1.0);
+                }
+                player.setGravity(true);
+                HubAPI.teleportToLobby(player);
+            }
+        }
+        arena.getPlayers().clear();
+        arena.getAlive().clear();
+        arena.getNames().clear();
+        arena.getKills().clear();
+        arena.getJoinedAt().clear();
+        arena.getDiedAt().clear();
+
+        arena.getSnapshot().clearEntities();
+        arena.setState(DisasterArena.State.SETTLING);
+        int perTick = plugin.getConfig().getInt("restore.blocks-per-tick", 8192);
+        arena.getSnapshot().startRestore(perTick, () -> {
+            arena.resetRoundState();
+            arena.setState(DisasterArena.State.WAITING);
+            arena.setFinishing(false);
+            reportArena(arena);
+            updateWaitCountdown(arena);
+            plugin.getLogger().info("场地 " + arena.getName() + " 已还原");
+        });
+    }
+
+    private List<UUID> rankDead(DisasterArena arena) {
+        List<UUID> ranked = new ArrayList<>(arena.getPlayers());
+        ranked.removeIf(id -> arena.getAlive().contains(id));
+        ranked.sort(Comparator.<UUID>comparingLong(id ->
+                        arena.getDiedAt().getOrDefault(id, 0L)).reversed()
+                .thenComparing(Comparator.<UUID>comparingInt(id ->
+                        arena.getKills().getOrDefault(id, 0)).reversed()));
+        return ranked;
+    }
+
+    public boolean stop(DisasterArena arena) {
+        if (arena == null || !arena.isLive()) {
+            return false;
+        }
+        endGame(arena, false);
+        ArcadeBridge.aborted("disaster");
+        return true;
+    }
+
+    // ---------- 工具 ----------
+
+    private void addStat(String key, UUID id) {
+        if (data == null || id == null) {
+            return;
+        }
+        int value = data.getInt(key + "." + id, 0) + 1;
+        data.set(key + "." + id, value);
+    }
+
+    private void saveData() {
+        if (data == null) {
+            return;
+        }
+        try {
+            PlayerStats.save(NAMESPACE, data);
+        } catch (IOException ex) {
+            plugin.getLogger().warning("保存玩家记录失败：" + ex.getMessage());
+        }
+    }
+
+    public void reportArena(DisasterArena arena) {
+        if (!HubAPI.isReady()) {
+            return;
+        }
+        GameState state = arena.getState() == DisasterArena.State.LIVE
+                ? GameState.PLAYING : GameState.WAITING;
+        String extra = null;
+        if (arena.getState() == DisasterArena.State.LIVE) {
+            extra = "存活 " + arena.getAlive().size() + "/" + arena.getPlayers().size();
+        }
+        HubAPI.setArena(GAME, arena.getName(), state, arena.getPlayers().size(), extra);
+        HubAPI.setArenaSpectator(GAME, arena.getName(), arena.getSpectatorSpot());
+    }
+
+    public Random random() {
+        return new Random();
+    }
+}

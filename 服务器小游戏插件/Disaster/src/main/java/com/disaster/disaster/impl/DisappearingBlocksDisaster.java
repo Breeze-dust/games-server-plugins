@@ -1,0 +1,44 @@
+package com.disaster.disaster.impl;
+
+import com.disaster.disaster.Disaster;
+import com.disaster.disaster.DisasterContext;
+import com.disaster.disaster.DisasterDef;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.block.Block;
+import org.bukkit.entity.Player;
+
+public class DisappearingBlocksDisaster implements Disaster {
+
+    public static final DisasterDef DEF = DisasterDef.of("disappearing-blocks", "消失方块", 15, 8,
+            "sinkhole");
+
+    @Override
+    public DisasterDef def() {
+        return DEF;
+    }
+
+    @Override
+    public void start(DisasterContext ctx) {
+        ctx.broadcast("&7&l脚下的方块开始消失了…");
+    }
+
+    @Override
+    public void pulse(DisasterContext ctx) {
+        for (Player player : ctx.alive()) {
+            if (ctx.random().nextInt(100) >= 40) {
+                continue;
+            }
+            Location below = player.getLocation().subtract(0.0, 1.0, 0.0);
+            if (!ctx.inside(below)) {
+                continue;
+            }
+            Block block = below.getBlock();
+            if (block.getType().isAir()) {
+                continue;
+            }
+            block.setType(Material.AIR, false);
+            ctx.tag(player, 4000L);
+        }
+    }
+}

@@ -163,3 +163,9 @@ games:
     color: '5'
     command: lp join
     join-prefix: lp join
+  - icon: FIRE_CHARGE
+    name: 末日降临
+    alias: 末日
+    color: 'c'
+    command: disaster list
+    join-prefix: disaster join

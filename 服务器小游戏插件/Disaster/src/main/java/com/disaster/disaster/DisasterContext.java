@@ -1,0 +1,234 @@
+package com.disaster.disaster;
+
+import com.disaster.DisasterArena;
+import com.disaster.DisasterPlugin;
+import com.hub.util.Chat;
+import org.bukkit.Bukkit;
+import org.bukkit.Location;
+import org.bukkit.World;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.Player;
+import org.bukkit.event.player.PlayerMoveEvent;
+import org.bukkit.potion.PotionEffectType;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Random;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * 一次灾难激活的运行上下文：限制预算、登记实体与效果、结束时统一收尾。
+ */
+public final class DisasterContext {
+
+    public interface MoveHook {
+        void onMove(PlayerMoveEvent event);
+    }
+
+    public interface JumpHook {
+        void onJump(Player player);
+    }
+
+    public interface SneakHook {
+        void onSneak(Player player, boolean sneaking);
+    }
+
+    private final DisasterPlugin plugin;
+    private final DisasterArena arena;
+    private final String disasterId;
+    private final Random random = new Random();
+
+    private final Set<UUID> spawned = new LinkedHashSet<>();
+    private final Map<UUID, List<PotionEffectType>> effects = new HashMap<>();
+    private final Set<UUID> noGravity = new LinkedHashSet<>();
+
+    public DisasterContext(DisasterPlugin plugin, DisasterArena arena, String disasterId) {
+        this.plugin = plugin;
+        this.arena = arena;
+        this.disasterId = disasterId;
+    }
+
+    public DisasterPlugin plugin() {
+        return plugin;
+    }
+
+    public DisasterArena arena() {
+        return arena;
+    }
+
+    public String id() {
+        return disasterId;
+    }
+
+    public Random random() {
+        return random;
+    }
+
+    // ---------- 玩家与位置 ----------
+
+    public List<Player> alive() {
+        return arena.alivePlayers();
+    }
+
+    public Player randomAlive() {
+        List<Player> alive = alive();
+        return alive.isEmpty() ? null : alive.get(random.nextInt(alive.size()));
+    }
+
+    public boolean inside(Location loc) {
+        return arena.isInside(loc);
+    }
+
+    /** 场地内随机地面点（向下找第一个非空气方块）；找不到时退回最低层上方。 */
+    public Location randomGround(double margin) {
+        World world = arena.getWorld();
+        if (world == null) {
+            return null;
+        }
+        int minX = arena.getMinX() + (int) Math.ceil(margin);
+        int maxX = arena.getMaxX() - (int) Math.ceil(margin);
+        int minZ = arena.getMinZ() + (int) Math.ceil(margin);
+        int maxZ = arena.getMaxZ() - (int) Math.ceil(margin);
+        if (minX > maxX || minZ > maxZ) {
+            minX = arena.getMinX();
+            maxX = arena.getMaxX();
+            minZ = arena.getMinZ();
+            maxZ = arena.getMaxZ();
+        }
+        int x = minX + random.nextInt(maxX - minX + 1);
+        int z = minZ + random.nextInt(maxZ - minZ + 1);
+        for (int y = arena.getMaxY() - 1; y >= arena.getMinY(); y--) {
+            if (!world.getBlockAt(x, y, z).getType().isAir()) {
+                return new Location(world, x + 0.5, y + 1.0, z + 0.5);
+            }
+        }
+        return new Location(world, x + 0.5, arena.getMinY() + 1.0, z + 0.5);
+    }
+
+    /** 场地内随机点，指定高度（用于从天上往下扔东西）。 */
+    public Location randomAt(double y) {
+        World world = arena.getWorld();
+        if (world == null) {
+            return null;
+        }
+        int x = arena.getMinX() + random.nextInt(Math.max(1, arena.getMaxX() - arena.getMinX() + 1));
+        int z = arena.getMinZ() + random.nextInt(Math.max(1, arena.getMaxZ() - arena.getMinZ() + 1));
+        return new Location(world, x + 0.5, y, z + 0.5);
+    }
+
+    // ---------- 预算 ----------
+
+    public int blocksPerPulse() {
+        return arena.getSettings().getBlocksPerPulse();
+    }
+
+    public int entityCap() {
+        return arena.getSettings().getEntitiesPerDisaster();
+    }
+
+    public int spawnedCount() {
+        return spawned.size();
+    }
+
+    // ---------- 登记与效果 ----------
+
+    public <T extends Entity> T track(T entity) {
+        if (entity != null) {
+            spawned.add(entity.getUniqueId());
+            arena.trackEntity(entity.getUniqueId(), disasterId);
+            com.disaster.util.EntityTag.tag(entity, com.disaster.util.EntityTag.ARENA, arena.getName());
+            com.disaster.util.EntityTag.tag(entity, com.disaster.util.EntityTag.DISASTER, disasterId);
+        }
+        return entity;
+    }
+
+    public void untrack(UUID id) {
+        spawned.remove(id);
+        arena.untrackEntity(id);
+    }
+
+    public void tag(Player player, long ttlMs) {
+        if (player != null) {
+            arena.tagPlayer(player.getUniqueId(), disasterId, ttlMs);
+        }
+    }
+
+    public void effect(Player player, PotionEffectType type, int seconds, int amplifier) {
+        if (player == null) {
+            return;
+        }
+        player.addPotionEffect(new org.bukkit.potion.PotionEffect(type, Math.max(20, seconds * 20), amplifier));
+        effects.computeIfAbsent(player.getUniqueId(), k -> new ArrayList<>()).add(type);
+    }
+
+    public void noGravity(Player player, boolean value) {
+        if (player == null) {
+            return;
+        }
+        player.setGravity(!value);
+        if (value) {
+            noGravity.add(player.getUniqueId());
+        } else {
+            noGravity.remove(player.getUniqueId());
+        }
+    }
+
+    public void setMoveHook(MoveHook hook) {
+        arena.setMoveHook(this, hook);
+    }
+
+    public void setJumpHook(JumpHook hook) {
+        arena.setJumpHook(this, hook);
+    }
+
+    public void setSneakHook(SneakHook hook) {
+        arena.setSneakHook(this, hook);
+    }
+
+    public void broadcast(String message) {
+        arena.broadcast(message);
+    }
+
+    public void actionBarAll(String message) {
+        for (Player p : alive()) {
+            Chat.actionBar(p, message);
+        }
+    }
+
+    // ---------- 收尾 ----------
+
+    public void cleanup() {
+        for (UUID id : new ArrayList<>(spawned)) {
+            Entity entity = Bukkit.getEntity(id);
+            if (entity != null && !(entity instanceof Player)) {
+                entity.remove();
+            }
+            arena.untrackEntity(id);
+        }
+        spawned.clear();
+
+        for (Map.Entry<UUID, List<PotionEffectType>> entry : effects.entrySet()) {
+            Player player = Bukkit.getPlayer(entry.getKey());
+            if (player != null) {
+                for (PotionEffectType type : entry.getValue()) {
+                    player.removePotionEffect(type);
+                }
+            }
+        }
+        effects.clear();
+
+        for (UUID id : noGravity) {
+            Player player = Bukkit.getPlayer(id);
+            if (player != null) {
+                player.setGravity(true);
+            }
+        }
+        noGravity.clear();
+
+        arena.clearHooks(this);
+    }
+}
