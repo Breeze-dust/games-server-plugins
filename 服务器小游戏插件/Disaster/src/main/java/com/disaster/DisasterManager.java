@@ -160,6 +160,7 @@ public final class DisasterManager {
     }
 
     public void reload() {
+        plugin.reloadConfig();
         if (rooms.activeCount() > 0) {
             return;
         }

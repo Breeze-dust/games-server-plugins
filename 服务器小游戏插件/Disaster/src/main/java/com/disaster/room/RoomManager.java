@@ -98,7 +98,8 @@ public final class RoomManager {
         long volume = (long) sizeX * sizeY * sizeZ;
         int maxVolume = Math.max(1000, plugin.getConfig().getInt("rooms.max-volume", 1500000));
         if (volume > maxVolume) {
-            Chat.send(host, "&c模板太大（" + volume + " 格，上限 " + maxVolume + "）。");
+            Chat.send(host, "&c模板太大（" + volume + " 格）。当前上限 " + maxVolume
+                    + " 格，可在 plugins/Disaster/config.yml 的 rooms.max-volume 调高。");
             return null;
         }
         World world = ensureWorld();
