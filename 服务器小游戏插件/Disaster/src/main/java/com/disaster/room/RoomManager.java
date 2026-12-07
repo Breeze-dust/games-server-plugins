@@ -96,7 +96,7 @@ public final class RoomManager {
         int sizeY = blueprint.getMaxY() - blueprint.getMinY() + 1;
         int sizeZ = blueprint.getMaxZ() - blueprint.getMinZ() + 1;
         long volume = (long) sizeX * sizeY * sizeZ;
-        int maxVolume = Math.max(1000, plugin.getConfig().getInt("rooms.max-volume", 1500000));
+        int maxVolume = manager.maxVolume();
         if (volume > maxVolume) {
             Chat.send(host, "&c模板太大（" + volume + " 格）。当前上限 " + maxVolume
                     + " 格，可在 plugins/Disaster/config.yml 的 rooms.max-volume 调高。");

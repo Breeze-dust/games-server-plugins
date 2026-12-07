@@ -205,8 +205,15 @@ public final class DisasterCommand implements TabExecutor {
                     Chat.send(sender, "&c没有权限。");
                     return true;
                 }
-                manager().reload();
-                Chat.send(sender, "&a已重载配置，当前场地数：" + manager().arenas().size());
+                boolean full = manager().reload();
+                int limit = manager().maxVolume();
+                if (full) {
+                    Chat.send(sender, "&a已重载配置：rooms.max-volume=" + limit
+                            + "，场地数 " + manager().arenas().size());
+                } else {
+                    Chat.send(sender, "&e配置已重新读盘：rooms.max-volume=" + limit
+                            + " &7（有房间/玩家在游戏中，场地列表未重载）");
+                }
             }
             default -> help(sender);
         }

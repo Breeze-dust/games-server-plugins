@@ -88,6 +88,9 @@ public final class DisasterManager {
         data = PlayerStats.load(NAMESPACE, new File(plugin.getDataFolder(), "data.yml"));
         rooms.load();
         plugin.getLogger().info("已载入 " + arenas.size() + " 个末日降临场地");
+        plugin.getLogger().info("配置 " + new File(plugin.getDataFolder(), "config.yml").getAbsolutePath()
+                + " | rooms.max-volume=" + plugin.getConfig().getInt("rooms.max-volume", 1500000)
+                + " | rooms.world=" + plugin.getConfig().getString("rooms.world", "world_disaster_rooms"));
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             HubAPI.registerGame(GAME, GAME, "FIRE_CHARGE", "c");
             for (DisasterArena arena : arenas.values()) {
@@ -159,17 +162,26 @@ public final class DisasterManager {
         saveAll();
     }
 
-    public void reload() {
+    /**
+     * 重新读盘。返回 true = 连场地列表也重载了；false = 有房间/玩家在游戏中，
+     * 只更新了配置值（max-volume 等即时生效），场地列表保持不动。
+     */
+    public boolean reload() {
         plugin.reloadConfig();
         if (rooms.activeCount() > 0) {
-            return;
+            return false;
         }
         for (DisasterArena arena : arenas.values()) {
             if (!arena.getPlayers().isEmpty()) {
-                return;
+                return false;
             }
         }
         load();
+        return true;
+    }
+
+    public int maxVolume() {
+        return Math.max(1000, plugin.getConfig().getInt("rooms.max-volume", 1500000));
     }
 
     // ---------- 查询 ----------
