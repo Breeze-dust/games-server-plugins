@@ -17,7 +17,7 @@ disasters:
     weight: 10
     multiplier: 30.0
     damage-multiplier: 1.0
-    power-multiplier: 1.0
+    power-multiplier: 4.0
     duration-seconds: 12
     max-triggers: 3
   # 铁砧雨
@@ -44,7 +44,7 @@ disasters:
     weight: 8
     multiplier: 30.0
     damage-multiplier: 1.0
-    power-multiplier: 1.0
+    power-multiplier: 5.333
     duration-seconds: 12
     max-triggers: 3
   # 流星雨
@@ -53,7 +53,7 @@ disasters:
     weight: 6
     multiplier: 30.0
     damage-multiplier: 1.0
-    power-multiplier: 1.0
+    power-multiplier: 5.333
     duration-seconds: 14
     max-triggers: 2
   # 雷暴
@@ -169,7 +169,7 @@ disasters:
     weight: 7
     multiplier: 30.0
     damage-multiplier: 1.0
-    power-multiplier: 1.0
+    power-multiplier: 5.0
     duration-seconds: 15
     max-triggers: 2
   # 蜘蛛网
@@ -223,7 +223,7 @@ disasters:
     weight: 6
     multiplier: 30.0
     damage-multiplier: 1.0
-    power-multiplier: 1.0
+    power-multiplier: 4.0
     duration-seconds: 15
     max-triggers: 2
   # 零重力
@@ -277,7 +277,7 @@ disasters:
     weight: 2
     multiplier: 30.0
     damage-multiplier: 1.0
-    power-multiplier: 1.0
+    power-multiplier: 3.0
     duration-seconds: 8
     max-triggers: 1
 

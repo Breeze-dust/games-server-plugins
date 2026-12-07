@@ -72,7 +72,7 @@ public class LandminesDisaster implements Disaster {
         loc.getBlock().setType(Material.AIR, false);
         World world = loc.getWorld();
         if (world != null) {
-            world.createExplosion(loc, ctx.power(10.0f), false, true);
+            world.createExplosion(loc, ctx.power(2.0f), false, true);
         }
         for (Player target : ctx.alive()) {
             if (target.getWorld() != loc.getWorld()) {

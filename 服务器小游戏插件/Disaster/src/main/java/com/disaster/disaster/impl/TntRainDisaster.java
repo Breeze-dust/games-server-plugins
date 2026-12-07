@@ -52,7 +52,7 @@ public class TntRainDisaster implements Disaster {
                 TNTPrimed tnt = spawn.getWorld().spawn(spawn, TNTPrimed.class);
                 // 长引信：保证不会在半空爆炸；落地点燃由 igniteLanded 负责
                 tnt.setFuseTicks(600);
-                tnt.setYield(ctx.power(16.0f));
+                tnt.setYield(ctx.power(4.0f));
                 tnt.setVelocity(new Vector(0.0, -0.5, 0.0));
                 ctx.track(tnt);
                 falling.add(tnt.getUniqueId());

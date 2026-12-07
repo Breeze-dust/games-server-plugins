@@ -40,7 +40,7 @@ public class FireballShowerDisaster implements Disaster {
                     fireball.setDirection(target.toVector()
                             .add(new org.bukkit.util.Vector(0.0, 0.5, 0.0))
                             .subtract(spawn.toVector()).normalize().multiply(1.2));
-                    fireball.setYield(ctx.power(8.0f));
+                    fireball.setYield(ctx.power(1.5f));
                     fireball.setIsIncendiary(false);
                     ctx.track(fireball);
                 }
