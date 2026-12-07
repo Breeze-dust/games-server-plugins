@@ -191,8 +191,11 @@ public final class DisasterListener implements Listener {
         String debrisTag = EntityTag.get(entity, EntityTag.DISASTER);
         if (entity instanceof FallingBlock
                 && ("earthquake".equals(debrisTag) || "debris".equals(debrisTag))) {
-            event.setCancelled(true);
-            entity.remove();
+            // 碎片在场地内落地正常堆方块；落到场外则取消，避免污染地图外面
+            if (manager.arenaAt(event.getBlock().getLocation()) == null) {
+                event.setCancelled(true);
+                entity.remove();
+            }
             return;
         }
         if ((entity instanceof Wither || entity instanceof org.bukkit.entity.Enderman)
