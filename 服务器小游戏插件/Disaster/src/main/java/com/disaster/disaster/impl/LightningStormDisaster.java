@@ -46,7 +46,7 @@ public class LightningStormDisaster implements Disaster {
         final int fminZ = minZ;
         final int fmaxZ = maxZ;
         final Set<UUID> hit = new HashSet<>();
-        int strikes = ctx.scaled(60 + ctx.random().nextInt(61));
+        int strikes = ctx.scaled(2 + ctx.random().nextInt(3));
         ctx.stagger(strikes, 5, amount -> {
             for (int i = 0; i < amount; i++) {
                 int x = fminX + ctx.random().nextInt(fmaxX - fminX + 1);

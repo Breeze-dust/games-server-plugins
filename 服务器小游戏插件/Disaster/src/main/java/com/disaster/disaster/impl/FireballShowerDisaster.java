@@ -24,7 +24,7 @@ public class FireballShowerDisaster implements Disaster {
 
     @Override
     public void pulse(DisasterContext ctx) {
-        int perPlayer = ctx.scaled(12);
+        int perPlayer = ctx.scaled(0.4);
         ctx.stagger(perPlayer, 5, amount -> {
             for (Player player : ctx.alive()) {
                 for (int i = 0; i < amount; i++) {

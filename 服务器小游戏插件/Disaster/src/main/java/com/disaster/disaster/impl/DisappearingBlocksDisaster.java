@@ -26,7 +26,7 @@ public class DisappearingBlocksDisaster implements Disaster {
     @Override
     public void pulse(DisasterContext ctx) {
         for (Player player : ctx.alive()) {
-            int per = ctx.scaled(12);
+            int per = ctx.scaled(0.4);
             for (int i = 0; i < per; i++) {
                 Location below = player.getLocation().clone().add(
                         ctx.random().nextInt(-1, 2), -1.0, ctx.random().nextInt(-1, 2));

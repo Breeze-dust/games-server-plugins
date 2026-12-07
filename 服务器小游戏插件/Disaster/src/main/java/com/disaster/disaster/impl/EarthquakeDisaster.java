@@ -41,7 +41,7 @@ public class EarthquakeDisaster implements Disaster {
                             ctx.random().nextDouble(-0.15, 0.15))));
         }
         // 地表方块被震飞：原地方块保留，生成带速度的飞溅碎片
-        int count = ctx.scaled(90 + ctx.random().nextInt(91));
+        int count = ctx.scaled(3 + ctx.random().nextInt(4));
         ctx.stagger(count, 5, amount -> {
             for (int i = 0; i < amount; i++) {
                 if (ctx.spawnedCount() >= ctx.entityCap()) {

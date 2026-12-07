@@ -224,6 +224,10 @@ public final class DisasterContext {
         return Math.max(0, (int) Math.round(base * arena.getSettings().getMultiplier(disasterId)));
     }
 
+    public int scaled(double base) {
+        return Math.max(0, (int) Math.round(base * arena.getSettings().getMultiplier(disasterId)));
+    }
+
     /** 按 config 的 disasters.<id>.damage-multiplier 缩放伤害（默认 1.0）。 */
     public double damage(double base) {
         return Math.max(0.0, base * arena.getSettings().getDamageMultiplier(disasterId));

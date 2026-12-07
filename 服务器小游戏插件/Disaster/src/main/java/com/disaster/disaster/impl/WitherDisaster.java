@@ -23,7 +23,7 @@ public class WitherDisaster implements Disaster {
         if (base == null) {
             return;
         }
-        int witherCount = ctx.scaled(Math.max(1, ctx.alive().size() / 2));
+        int witherCount = Math.max(1, ctx.alive().size() / 2);
         for (int i = 0; i < witherCount; i++) {
             if (ctx.spawnedCount() >= ctx.entityCap()) {
                 break;
