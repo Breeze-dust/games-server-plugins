@@ -94,6 +94,7 @@ public class StampedeDisaster implements Disaster {
     }
 
     private void startWarning(DisasterContext ctx) {
+        boolean fullHeight = ctx.extraInt("full-height", 1) != 0;
         bandRange = Math.max(1, Math.min(20, ctx.extraInt("vertical-range", 5)));
         // 以玩家站立的高度为准，避免场地有屋顶时把刷新带算进天花板里
         int playerY = Integer.MAX_VALUE;
@@ -109,6 +110,10 @@ public class StampedeDisaster implements Disaster {
         int maxBase = ctx.arena().getMaxY() - bandRange + 1;
         bandBaseY = Math.max(ctx.arena().getMinY(),
                 Math.min(base, Math.max(ctx.arena().getMinY(), maxBase)));
+        if (fullHeight) {
+            // 整根高度都出兽群：从地面一直铺到场地顶部
+            bandRange = Math.max(1, ctx.arena().getMaxY() - bandBaseY + 1);
+        }
         bandXAxis = ctx.random().nextBoolean();
         bandDir = ctx.random().nextBoolean() ? 1 : -1;
         // 垂直于运动方向的一条带子，兽群只在这条带子里冲

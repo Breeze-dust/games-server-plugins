@@ -45,7 +45,11 @@ public class BatArmyDisaster implements Disaster {
     private BukkitTask task;
     private final List<UUID> bats = new ArrayList<>();
     private final Map<UUID, Long> lastDamageMs = new HashMap<>();
+    private final Map<UUID, Vector> grabDir = new HashMap<>();
     private int damageCooldownMs = 1000;
+    private double speed = 0.25;
+    private double fleeSpeed = 0.6;
+    private double pullStrength = 0.2;
 
     @Override
     public DisasterDef def() {
@@ -69,7 +73,11 @@ public class BatArmyDisaster implements Disaster {
         bats.clear();
         FLEE.clear();
         lastDamageMs.clear();
+        grabDir.clear();
         damageCooldownMs = Math.max(200, (int) (ctx.extraDouble("damage-cooldown-seconds", 1.0) * 1000));
+        speed = Math.max(0.05, ctx.extraDouble("speed", 0.25));
+        fleeSpeed = Math.max(0.1, ctx.extraDouble("flee-speed", 0.6));
+        pullStrength = Math.max(0.0, ctx.extraDouble("pull-strength", 0.2));
         int count = Math.max(1, ctx.extraInt("count", 30));
         for (int i = 0; i < count && ctx.spawnedCount() < ctx.entityCap(); i++) {
             Location ground = ctx.randomGround(2.0);
@@ -111,6 +119,7 @@ public class BatArmyDisaster implements Disaster {
         }
         bats.clear();
         lastDamageMs.clear();
+        grabDir.clear();
     }
 
     private void tick(DisasterContext ctx) {
@@ -147,7 +156,7 @@ public class BatArmyDisaster implements Disaster {
                     if (away.lengthSquared() < 0.01) {
                         away = new Vector(1.0, 0.2, 0.0);
                     }
-                    Location next = bat.getLocation().add(away.normalize().multiply(0.8));
+                    Location next = bat.getLocation().add(away.normalize().multiply(fleeSpeed));
                     next.setYaw(bat.getLocation().getYaw());
                     bat.teleport(next);
                     continue;
@@ -164,22 +173,27 @@ public class BatArmyDisaster implements Disaster {
             Location head = target.getLocation().clone().add(0.0, 1.8, 0.0);
             Vector direction = head.toVector().subtract(bat.getLocation().toVector());
             double distance = direction.length();
-            if (distance <= 1.4) {
-                // 贴紧：拉扯玩家 + 扣血
+            if (distance <= 1.6) {
+                // 贴紧：沿固定方向拉扯玩家 + 扣血
                 playerGrab(target, bat, ctx, now, damage);
                 continue;
             }
-            Location next = bat.getLocation().add(direction.normalize().multiply(0.45));
+            grabDir.remove(id);
+            Location next = bat.getLocation().add(direction.normalize().multiply(speed));
             next.setYaw(bat.getLocation().getYaw());
             bat.teleport(next);
         }
     }
 
     private void playerGrab(Player player, Bat bat, DisasterContext ctx, long now, double damage) {
-        Vector pull = new Vector(
-                ctx.random().nextDouble(-0.25, 0.25),
-                0.12,
-                ctx.random().nextDouble(-0.25, 0.25));
+        Vector fixed = grabDir.get(bat.getUniqueId());
+        if (fixed == null) {
+            double angle = ctx.random().nextDouble(Math.PI * 2.0);
+            fixed = new Vector(Math.cos(angle), 0.0, Math.sin(angle));
+            grabDir.put(bat.getUniqueId(), fixed);
+        }
+        // 抓住期间始终朝同一个方向拉扯
+        Vector pull = new Vector(fixed.getX() * pullStrength, 0.08, fixed.getZ() * pullStrength);
         player.setVelocity(player.getVelocity().add(pull));
         Long last = lastDamageMs.get(player.getUniqueId());
         if (last != null && now - last < damageCooldownMs) {
