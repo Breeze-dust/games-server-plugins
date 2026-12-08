@@ -13,6 +13,8 @@ import org.bukkit.entity.Entity;
 import org.bukkit.entity.FallingBlock;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Projectile;
+import org.bukkit.entity.WitherSkull;
+import org.bukkit.event.entity.ProjectileHitEvent;
 import org.bukkit.entity.Wither;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -547,6 +549,26 @@ public final class DisasterListener implements Listener {
         if (hook != null) {
             hook.onMove(event);
         }
+    }
+
+    /** 凋灵骷髅命中方块：炸一小块并产生溅射碎片。 */
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onWitherSkullHit(ProjectileHitEvent event) {
+        if (!(event.getEntity() instanceof WitherSkull skull)) {
+            return;
+        }
+        if (event.getHitBlock() == null) {
+            return;
+        }
+        DisasterArena arena = manager.arenaAt(skull.getLocation());
+        if (arena == null || !arena.isLive() || !arena.hasActive("wither")) {
+            return;
+        }
+        Location loc = event.getHitBlock().getLocation().add(0.5, 0.5, 0.5);
+        skull.remove();
+        float power = (float) Math.max(0.5,
+                arena.getSettings().getPowerMultiplier("wither")) * 2.0f;
+        loc.getWorld().createExplosion(loc, power, false, true);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)

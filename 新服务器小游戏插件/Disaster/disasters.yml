@@ -70,6 +70,8 @@ disasters:
     duration-seconds: 10
     max-triggers: 1
     marker-seconds: 4      # 黄色预警出现后多久落雷
+    break-radius: 2        # 落雷破坏半径
+    break-count: 6         # 每次落雷破坏的方块数
     persistent: true
   # 酸雨
   acid-rain:

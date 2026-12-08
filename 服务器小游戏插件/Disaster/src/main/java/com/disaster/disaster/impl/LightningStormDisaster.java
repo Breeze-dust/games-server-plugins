@@ -3,12 +3,17 @@ package com.disaster.disaster.impl;
 import com.disaster.disaster.Disaster;
 import com.disaster.disaster.DisasterContext;
 import com.disaster.disaster.DisasterDef;
+import com.disaster.util.EntityTag;
 import com.hub.util.Chat;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.World;
+import org.bukkit.Material;
+import org.bukkit.block.Block;
+import org.bukkit.block.data.BlockData;
+import org.bukkit.entity.FallingBlock;
 import org.bukkit.entity.Player;
 import org.bukkit.scheduler.BukkitTask;
 
@@ -144,6 +149,7 @@ public class LightningStormDisaster implements Disaster {
             return;
         }
         world.strikeLightningEffect(loc);
+        splash(ctx, loc);
         for (Player player : ctx.alive()) {
             if (player.getWorld() != world) {
                 continue;
@@ -160,6 +166,43 @@ public class LightningStormDisaster implements Disaster {
             player.damage(ctx.damage(3.0));
             ctx.tag(player, 5000L);
             Chat.actionBar(player, "&e被雷劈了！");
+        }
+    }
+
+    /** 落雷点周围炸碎几块方块，带飞溅碎片。 */
+    private void splash(DisasterContext ctx, Location loc) {
+        World world = loc.getWorld();
+        if (world == null) {
+            return;
+        }
+        int radius = Math.max(1, ctx.extraInt("break-radius", 2));
+        int count = Math.max(0, ctx.extraInt("break-count", 6));
+        int attempts = count * 4;
+        while (count > 0 && attempts-- > 0) {
+            int x = loc.getBlockX() + ctx.random().nextInt(-radius, radius + 1);
+            int y = loc.getBlockY() + ctx.random().nextInt(-1, 2);
+            int z = loc.getBlockZ() + ctx.random().nextInt(-radius, radius + 1);
+            Block block = world.getBlockAt(x, y, z);
+            if (!ctx.inside(block.getLocation())) {
+                continue;
+            }
+            Material type = block.getType();
+            if (type.isAir() || type == Material.BEDROCK) {
+                continue;
+            }
+            BlockData data = block.getBlockData();
+            block.setType(Material.AIR, false);
+            FallingBlock debris = world.spawnFallingBlock(
+                    block.getLocation().add(0.5, 0.2, 0.5), data);
+            debris.setDropItem(false);
+            debris.setHurtEntities(true);
+            debris.setVelocity(new org.bukkit.util.Vector(
+                    ctx.random().nextDouble(-0.4, 0.4),
+                    0.5 + ctx.random().nextDouble(0.5),
+                    ctx.random().nextDouble(-0.4, 0.4)));
+            EntityTag.tag(debris, EntityTag.ARENA, ctx.arena().getName());
+            EntityTag.tag(debris, EntityTag.DISASTER, "debris");
+            count--;
         }
     }
 
