@@ -44,6 +44,7 @@ public final class DisasterContext {
     private final Random random = new Random();
 
     private final Set<UUID> spawned = new LinkedHashSet<>();
+    private long lastSpawnPruneMs;
     private final Map<UUID, List<PotionEffectType>> effects = new HashMap<>();
     private final Set<UUID> noGravity = new LinkedHashSet<>();
     private final Set<UUID> weatherPlayers = new LinkedHashSet<>();
@@ -276,6 +277,19 @@ public final class DisasterContext {
     }
 
     public int spawnedCount() {
+        // 常驻灾难会一直刷新；每秒清一次已经消失的实体，否则数量永远卡在上限
+        long now = System.currentTimeMillis();
+        if (now - lastSpawnPruneMs >= 1000L) {
+            lastSpawnPruneMs = now;
+            spawned.removeIf(id -> {
+                Entity entity = Bukkit.getEntity(id);
+                boolean gone = entity == null || !entity.isValid();
+                if (gone) {
+                    arena.untrackEntity(id);
+                }
+                return gone;
+            });
+        }
         return spawned.size();
     }
 

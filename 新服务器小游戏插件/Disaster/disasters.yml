@@ -4,7 +4,7 @@
 #   weight: 抽取权重
 #   duration-seconds: 持续秒数
 #   max-triggers: 整场最多出现几次（0 = 不限）
-#   persistent: true = 持续到对局结束（洪水/岩浆/缩圈用）
+#   persistent: true = 持续到对局结束（洪水/岩浆/缩圈/空袭类）
 #   multiplier: 数量倍率（1.0 = 1 倍原始密度；默认 30 = 当前节奏；0 = 不刷新）；damage-multiplier: 伤害倍率（1.0 = 默认）；power-multiplier: 爆炸破坏倍率（1.0 = 默认）
 # 改完执行 /disaster reload。
 
@@ -20,6 +20,7 @@ disasters:
     power-multiplier: 4.0
     duration-seconds: 12
     max-triggers: 3
+    persistent: true          # 持续到对局结束
     fuse-ticks: 10            # 落地后到爆炸的引信 tick（20 tick = 1 秒）
   # 铁砧雨
   anvil-rain:
@@ -30,6 +31,7 @@ disasters:
     power-multiplier: 1.0
     duration-seconds: 10
     max-triggers: 3
+    persistent: true          # 持续到对局结束
   # 箭雨
   arrow-rain:
     enabled: true
@@ -39,6 +41,7 @@ disasters:
     power-multiplier: 1.0
     duration-seconds: 10
     max-triggers: 3
+    persistent: true          # 持续到对局结束
   # 流星雨
   meteor-shower:
     enabled: true
@@ -48,6 +51,7 @@ disasters:
     power-multiplier: 1.0
     duration-seconds: 14
     max-triggers: 2
+    persistent: true          # 持续到对局结束
   # 雷暴
   lightning-storm:
     enabled: true
