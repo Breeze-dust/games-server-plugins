@@ -167,7 +167,7 @@ disasters:
     duration-seconds: 20
     max-triggers: 2
     persistent: true          # 持续到对局结束
-    shrink-per-second: 1       # 每秒收缩多少格
+    shrink-per-second: 1       # 每秒收缩的半边长（边长每秒减少两倍）
   # 地雷
   landmines:
     enabled: true

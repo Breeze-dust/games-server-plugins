@@ -464,18 +464,20 @@ public final class DisasterArena {
         return random;
     }
 
-    /** 记录刚结束的灾难（侧边栏用灰色划掉显示）。 */
+    /** 记录刚结束的灾难（侧边栏用灰色划掉显示，整局保留不删除）。 */
     public void addEndedDisaster(String display) {
         endedDisasters.put(display, System.currentTimeMillis());
-        while (endedDisasters.size() > 6) {
-            String eldest = endedDisasters.keySet().iterator().next();
-            endedDisasters.remove(eldest);
-        }
+    }
+
+    public void removeEndedDisaster(String display) {
+        endedDisasters.remove(display);
     }
 
     public Map<String, Long> getEndedDisasters(int ttlSeconds) {
-        long cutoff = System.currentTimeMillis() - ttlSeconds * 1000L;
-        endedDisasters.entrySet().removeIf(entry -> entry.getValue() < cutoff);
+        if (ttlSeconds > 0) {
+            long cutoff = System.currentTimeMillis() - ttlSeconds * 1000L;
+            endedDisasters.entrySet().removeIf(entry -> entry.getValue() < cutoff);
+        }
         return endedDisasters;
     }
 

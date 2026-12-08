@@ -878,7 +878,7 @@ public final class DisasterManager {
             lines.add(new LiveSidebar.Line(side("&" + disasterColor(active.def().id())
                     + "● " + active.def().display()), score--));
         }
-        for (String ended : arena.getEndedDisasters(15).keySet()) {
+        for (String ended : arena.getEndedDisasters(0).keySet()) {
             if (lines.size() >= 13) {
                 break;
             }

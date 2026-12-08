@@ -64,11 +64,12 @@ public class StampedeDisaster implements Disaster {
             startWarning(ctx);
         }
         if (warning) {
-            showWarning(ctx);
             if (timer >= warningEnd) {
                 spawnWave(ctx);
                 warning = false;
                 nextWaveAt = timer + Math.max(4, ctx.extraInt("spawn-interval-seconds", 12));
+            } else {
+                showWarning(ctx);
             }
         }
     }
@@ -126,7 +127,9 @@ public class StampedeDisaster implements Disaster {
             int y = bandBaseY + ctx.random().nextInt(bandRange);
             Location loc = new Location(world, x + 0.5, y + 0.5, z + 0.5);
             world.spawnParticle(Particle.DUST, loc, 1, 0.0, 0.0, 0.0, 0.0, dust);
-            world.spawnParticle(Particle.BLOCK_MARKER, loc, 1);
+            // BLOCK_MARKER 必须带方块数据，用屏障显示禁止号
+            world.spawnParticle(Particle.BLOCK_MARKER, loc, 1,
+                    Material.BARRIER.createBlockData());
         }
     }
 

@@ -190,6 +190,11 @@ public final class DisasterListener implements Listener {
         Entity entity = event.getEntity();
         // 地震的飞溅碎片落地后直接消失，不铺方块
         String debrisTag = EntityTag.get(entity, EntityTag.DISASTER);
+        // 流星落地：爆炸 + 火焰 + 方块飞溅
+        if (entity instanceof FallingBlock && "meteor-shower".equals(debrisTag)) {
+            meteorImpact(entity, event);
+            return;
+        }
         if (entity instanceof FallingBlock
                 && ("earthquake".equals(debrisTag) || "tornado".equals(debrisTag)
                 || "debris".equals(debrisTag))) {
@@ -229,6 +234,30 @@ public final class DisasterListener implements Listener {
     }
 
 
+
+    /** 流星落地：场内炸出小范围爆炸（带火），方块飞溅交给 onEntityExplode。 */
+    private void meteorImpact(Entity entity, EntityChangeBlockEvent event) {
+        Location loc = event.getBlock().getLocation();
+        DisasterArena arena = manager.arenaAt(loc);
+        if (arena == null) {
+            event.setCancelled(true);
+            entity.remove();
+            return;
+        }
+        if (!arena.isLive() || loc.getWorld() == null) {
+            return;
+        }
+        Location center = loc.clone().add(0.5, 0.5, 0.5);
+        float power = (float) Math.max(0.5,
+                arena.getSettings().getPowerMultiplier("meteor-shower")) * 2.0f;
+        for (Player player : arena.alivePlayers()) {
+            if (player.getWorld() == loc.getWorld()
+                    && player.getLocation().distanceSquared(center) <= 64.0) {
+                arena.tagPlayer(player.getUniqueId(), "meteor-shower", 6000L);
+            }
+        }
+        loc.getWorld().createExplosion(center, power, true, true);
+    }
 
     /** 铁砧落地：随机把周围 3 格内最多 4 块方块变成飞溅碎片。 */
     private void knockNearbyBlocks(DisasterArena arena, org.bukkit.Location center) {

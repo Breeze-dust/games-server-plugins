@@ -1,23 +1,21 @@
 package com.disaster.disaster.impl;
 
 import com.disaster.disaster.Disaster;
-import com.disaster.util.ArenaBorder;
 import com.disaster.disaster.DisasterContext;
 import com.disaster.disaster.DisasterDef;
+import com.disaster.util.ArenaBorder;
 import org.bukkit.Location;
-import org.bukkit.Particle;
-import org.bukkit.World;
 import org.bukkit.entity.Player;
 import org.bukkit.util.Vector;
 
+/** 缩圈：方形安全区与世界边界一起向内收缩，不再画圆形粒子环。 */
 public class ShrinkingBorderDisaster implements Disaster {
 
     public static final DisasterDef DEF = DisasterDef.of("shrinking-border", "缩圈", 20, 7);
 
     private double centerX;
     private double centerZ;
-    private double radius;
-    private int arenaRadius;
+    private double size;
 
     @Override
     public DisasterDef def() {
@@ -26,23 +24,12 @@ public class ShrinkingBorderDisaster implements Disaster {
 
     @Override
     public void start(DisasterContext ctx) {
-        centerX = (ctx.arena().getMinX() + ctx.arena().getMaxX()) / 2.0 + 0.5;
-        centerZ = (ctx.arena().getMinZ() + ctx.arena().getMaxZ()) / 2.0 + 0.5;
-        arenaRadius = Math.max(4,
-                Math.min(ctx.arena().getMaxX() - ctx.arena().getMinX(),
-                        ctx.arena().getMaxZ() - ctx.arena().getMinZ()) / 2);
-        radius = arenaRadius;
+        centerX = (ctx.arena().getMinX() + ctx.arena().getMaxX() + 1) / 2.0;
+        centerZ = (ctx.arena().getMinZ() + ctx.arena().getMaxZ() + 1) / 2.0;
+        size = Math.max(3, Math.max(ctx.arena().getMaxX() - ctx.arena().getMinX() + 1,
+                ctx.arena().getMaxZ() - ctx.arena().getMinZ() + 1));
         applyBorder(ctx);
         ctx.broadcast("&e&l安全区正在收缩！");
-    }
-
-
-
-    /** 把每名存活玩家的世界边界收到当前圈内。 */
-    private void applyBorder(DisasterContext ctx) {
-        for (Player player : ctx.alive()) {
-            ArenaBorder.apply(player, centerX, centerZ, radius * 2.0);
-        }
     }
 
     @Override
@@ -52,36 +39,23 @@ public class ShrinkingBorderDisaster implements Disaster {
         }
     }
 
-    /** 在每名存活玩家眼睛高度画红色粒子环，保证在任何地形高度都看得见。 */
-    private void drawRing(DisasterContext ctx) {
-        int points = Math.max(48, (int) Math.ceil(2.0 * Math.PI * radius / 1.5));
-        Particle.DustOptions dust = new Particle.DustOptions(org.bukkit.Color.RED, 1.4f);
+    private void applyBorder(DisasterContext ctx) {
         for (Player player : ctx.alive()) {
-            World world = player.getWorld();
-            if (world == null) {
-                continue;
-            }
-            double y = player.getLocation().getY() + 1.2;
-            for (int i = 0; i < points; i++) {
-                double angle = 2.0 * Math.PI * i / points;
-                double x = centerX + Math.cos(angle) * radius;
-                double z = centerZ + Math.sin(angle) * radius;
-                world.spawnParticle(Particle.DUST, x, y, z, 1, 0.0, 0.0, 0.0, 0.0, dust);
-            }
+            ArenaBorder.apply(player, centerX, centerZ, size);
         }
     }
 
     @Override
     public void pulse(DisasterContext ctx) {
-        radius = Math.max(3.0, radius - ctx.extraInt("shrink-per-second", 1));
+        double shrink = Math.max(0.5, ctx.extraDouble("shrink-per-second", 1.0));
+        size = Math.max(6.0, size - shrink * 2.0);
         applyBorder(ctx);
-        drawRing(ctx);
+        double half = size / 2.0;
         for (Player player : ctx.alive()) {
             Location loc = player.getLocation();
-            double dx = loc.getX() - centerX;
-            double dz = loc.getZ() - centerZ;
-            double dist = Math.sqrt(dx * dx + dz * dz);
-            if (dist <= radius) {
+            double dx = Math.abs(loc.getX() - centerX);
+            double dz = Math.abs(loc.getZ() - centerZ);
+            if (dx <= half && dz <= half) {
                 continue;
             }
             player.damage(ctx.damage(2.0));
