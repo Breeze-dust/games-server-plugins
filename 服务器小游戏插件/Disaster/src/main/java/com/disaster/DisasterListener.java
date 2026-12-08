@@ -466,6 +466,9 @@ public final class DisasterListener implements Listener {
             if (player.isOnline() && player.isDead()) {
                 player.spigot().respawn();
             }
+            // 若这一死直接结束了对局（最后一个存活者），重生时必须再兜一次：送回大厅
+            org.bukkit.Bukkit.getScheduler().runTaskLater(manager.plugin(),
+                    () -> manager.normalizeRespawn(player), 2L);
         });
     }
 

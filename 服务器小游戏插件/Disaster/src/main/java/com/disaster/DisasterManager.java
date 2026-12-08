@@ -979,6 +979,35 @@ public final class DisasterManager {
         });
     }
 
+    /**
+     * 死亡重生后的兜底：如果这一死让对局当场结算（最后一个存活者被炸死），
+     * endGame 的传送会因为玩家还在死亡界面而失效；等他重生的落点是场地世界默认出生点、
+     * 对局状态已清空，就会出现“物品点不动但还能和场景交互”。这里把人收回大厅。
+     */
+    public void normalizeRespawn(Player player) {
+        if (player == null || !player.isOnline()) {
+            return;
+        }
+        DisasterArena arena = arenaOf(player);
+        if (arena != null && arena.getState() == DisasterArena.State.LIVE
+                && arena.isInGame(player.getUniqueId())) {
+            return;
+        }
+        if (player.getGameMode() != GameMode.SURVIVAL) {
+            player.setGameMode(GameMode.SURVIVAL);
+        }
+        player.setAllowFlight(false);
+        player.setFlying(false);
+        player.setHealth(20.0);
+        player.setFoodLevel(20);
+        HubAPI.clearGame(player.getUniqueId());
+        Location lobby = HubAPI.getLobby();
+        if (lobby != null && lobby.getWorld() != null
+                && player.getWorld() != lobby.getWorld()) {
+            HubAPI.teleportToLobby(player);
+        }
+    }
+
     // ---------- 结算 ----------
 
     public void endGame(DisasterArena arena, boolean timeUp) {
