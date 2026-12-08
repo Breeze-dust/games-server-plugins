@@ -1225,7 +1225,15 @@ public final class DisasterManager {
         List<UUID> firsts = new ArrayList<>(arena.getAlive());
         List<UUID> seconds = new ArrayList<>();
         List<UUID> thirds = new ArrayList<>();
-        if (firsts.isEmpty() && arena.getStartPlayers() > 1) {
+        // 狼人：必须活到最后且亲手击杀其余所有玩家才算获胜，否则按普通规则结算
+        UUID wolf = arena.getWerewolf();
+        if (wolf != null && firsts.contains(wolf)
+                && arena.getKills().getOrDefault(wolf, 0) >= arena.getStartPlayers() - 1) {
+            firsts.clear();
+            firsts.add(wolf);
+            seconds.clear();
+            thirds.clear();
+        } else if (firsts.isEmpty() && arena.getStartPlayers() > 1) {
             List<UUID> ranked = rankDead(arena);
             if (!ranked.isEmpty()) {
                 firsts.add(ranked.get(0));

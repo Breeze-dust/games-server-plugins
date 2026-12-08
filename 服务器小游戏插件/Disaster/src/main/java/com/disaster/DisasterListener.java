@@ -97,6 +97,10 @@ public final class DisasterListener implements Listener {
                 return;
             }
         }
+        // 末影珍珠之类的投掷物要能对着方块丢出去
+        if (item != null && item.getType() == Material.ENDER_PEARL) {
+            return;
+        }
         if (event.getClickedBlock() != null) {
             DisasterArena clicked = manager.arenaAt(event.getClickedBlock().getLocation());
             if (clicked != null) {

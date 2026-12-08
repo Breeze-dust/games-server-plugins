@@ -65,6 +65,7 @@ public final class DisasterArena {
     private final Random random = new Random();
     private int round;
     private int startPlayers;
+    private UUID werewolf;
     private long startedAtMs;
     private long endsAtMs;
     private long nextDisasterAtMs;
@@ -542,7 +543,15 @@ public final class DisasterArena {
     }
 
     public long nextIntervalMs() {
-        return settings.nextIntervalMs(random);
+        // 实时读 config.yml，改了间隔不用重启也不用 reload
+        int base = plugin.getConfig().getInt("disaster-interval-seconds",
+                settings.getIntervalSeconds());
+        int jitter = plugin.getConfig().getInt("disaster-interval-jitter-seconds", -1);
+        if (jitter < 0) {
+            return Math.max(3, base) * 1000L;
+        }
+        int delta = jitter == 0 ? 0 : random.nextInt(jitter * 2 + 1) - jitter;
+        return Math.max(3, base + delta) * 1000L;
     }
 
     public int getRound() {
@@ -570,7 +579,17 @@ public final class DisasterArena {
         this.finishing = finishing;
     }
 
+    /** 本轮被选中的狼人（没有就返回 null）。 */
+    public UUID getWerewolf() {
+        return werewolf;
+    }
+
+    public void setWerewolf(UUID werewolf) {
+        this.werewolf = werewolf;
+    }
+
     public void resetRoundState() {
+        werewolf = null;
         alive.clear();
         activeDisasters.clear();
         triggerCounts.clear();

@@ -51,6 +51,7 @@ public final class DisasterRegistry {
         register(EnderDragonDisaster.DEF, EnderDragonDisaster::new);
         register(BlackoutDisaster.DEF, BlackoutDisaster::new);
         register(BatArmyDisaster.DEF, BatArmyDisaster::new);
+        register(WerewolfDisaster.DEF, WerewolfDisaster::new);
     }
 
     private DisasterRegistry() {
@@ -91,6 +92,7 @@ public final class DisasterRegistry {
         DESCRIPTIONS.put("ender-dragon", "召唤几只末影龙横冲直撞，沿途撞碎方块并产生飞溅");
         DESCRIPTIONS.put("blackout", "全场停电，所有玩家失明");
         DESCRIPTIONS.put("bat-army", "蝙蝠会贴到玩家头顶拉扯并扣血，攻击蝙蝠可以把它们赶走");
+        DESCRIPTIONS.put("werewolf", "随机一名玩家变成狼人，击杀其余所有玩家并活到最后才能获胜");
     }
 
     public static String description(String id) {

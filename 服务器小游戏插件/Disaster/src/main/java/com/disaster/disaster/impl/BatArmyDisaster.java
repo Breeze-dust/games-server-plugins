@@ -46,10 +46,12 @@ public class BatArmyDisaster implements Disaster {
     private final List<UUID> bats = new ArrayList<>();
     private final Map<UUID, Long> lastDamageMs = new HashMap<>();
     private final Map<UUID, Vector> grabDir = new HashMap<>();
+    private final Map<UUID, Float> grabbedWalkSpeed = new HashMap<>();
     private int damageCooldownMs = 1000;
     private double speed = 0.25;
     private double fleeSpeed = 0.6;
     private double pullStrength = 0.2;
+    private int maxPerPlayer = 2;
 
     @Override
     public DisasterDef def() {
@@ -78,6 +80,7 @@ public class BatArmyDisaster implements Disaster {
         speed = Math.max(0.05, ctx.extraDouble("speed", 0.25));
         fleeSpeed = Math.max(0.1, ctx.extraDouble("flee-speed", 0.6));
         pullStrength = Math.max(0.0, ctx.extraDouble("pull-strength", 0.2));
+        maxPerPlayer = Math.max(1, ctx.extraInt("max-per-player", 2));
         int count = Math.max(1, ctx.extraInt("count", 30));
         for (int i = 0; i < count && ctx.spawnedCount() < ctx.entityCap(); i++) {
             Location ground = ctx.randomGround(2.0);
@@ -89,7 +92,6 @@ public class BatArmyDisaster implements Disaster {
                 entity.setAwake(true);
                 entity.setPersistent(true);
                 entity.setSilent(false);
-                entity.setInvulnerable(true);
             });
             ctx.track(bat);
             bats.add(bat.getUniqueId());
@@ -120,6 +122,13 @@ public class BatArmyDisaster implements Disaster {
         bats.clear();
         lastDamageMs.clear();
         grabDir.clear();
+        for (Map.Entry<UUID, Float> entry : grabbedWalkSpeed.entrySet()) {
+            Player player = Bukkit.getPlayer(entry.getKey());
+            if (player != null) {
+                player.setWalkSpeed(entry.getValue());
+            }
+        }
+        grabbedWalkSpeed.clear();
     }
 
     private void tick(DisasterContext ctx) {
@@ -136,6 +145,8 @@ public class BatArmyDisaster implements Disaster {
         }
         long now = System.currentTimeMillis();
         double damage = ctx.extraDouble("damage", 1.0);
+        java.util.Set<UUID> grabbedNow = new java.util.HashSet<>();
+        java.util.Map<UUID, Integer> cling = new java.util.HashMap<>();
         Iterator<UUID> iterator = bats.iterator();
         while (iterator.hasNext()) {
             UUID id = iterator.next();
@@ -170,11 +181,26 @@ public class BatArmyDisaster implements Disaster {
             if (target == null) {
                 continue;
             }
+            int clinging = cling.getOrDefault(target.getUniqueId(), 0);
+            if (clinging >= maxPerPlayer) {
+                // 已经有足够多的蝙蝠锁着这个人了，其它蝙蝠自动远离
+                Vector away = bat.getLocation().toVector()
+                        .subtract(target.getLocation().toVector());
+                if (away.lengthSquared() < 0.01) {
+                    away = new Vector(1.0, 0.2, 0.0);
+                }
+                Location avoid = bat.getLocation().add(away.normalize().multiply(speed));
+                bat.teleport(avoid);
+                continue;
+            }
             Location head = target.getLocation().clone().add(0.0, 1.8, 0.0);
             Vector direction = head.toVector().subtract(bat.getLocation().toVector());
             double distance = direction.length();
             if (distance <= 1.6) {
-                // 贴紧：沿固定方向拉扯玩家 + 扣血
+                cling.put(target.getUniqueId(), clinging + 1);
+                // 贴紧：沿固定方向拉扯玩家 + 扣血，同时锁住玩家自己的水平移动
+                grabbedNow.add(target.getUniqueId());
+                freezeWalk(target);
                 playerGrab(target, bat, ctx, now, damage);
                 continue;
             }
@@ -183,6 +209,25 @@ public class BatArmyDisaster implements Disaster {
             next.setYaw(bat.getLocation().getYaw());
             bat.teleport(next);
         }
+        // 不再被抓住的人恢复移动
+        for (UUID id : new ArrayList<>(grabbedWalkSpeed.keySet())) {
+            if (grabbedNow.contains(id)) {
+                continue;
+            }
+            Float original = grabbedWalkSpeed.remove(id);
+            Player player = Bukkit.getPlayer(id);
+            if (player != null && original != null) {
+                player.setWalkSpeed(original);
+            }
+        }
+    }
+
+    private void freezeWalk(Player player) {
+        if (grabbedWalkSpeed.containsKey(player.getUniqueId())) {
+            return;
+        }
+        grabbedWalkSpeed.put(player.getUniqueId(), player.getWalkSpeed());
+        player.setWalkSpeed(0.0f);
     }
 
     private void playerGrab(Player player, Bat bat, DisasterContext ctx, long now, double damage) {

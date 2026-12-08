@@ -63,12 +63,22 @@ public class EnderDragonDisaster implements Disaster {
             }
             EnderDragon dragon = world.spawn(spawn, EnderDragon.class,
                     entity -> {
-                        entity.setAI(false);
-                        entity.setGravity(false);
+                        entity.setAI(true);
                         entity.setPersistent(true);
+                        entity.setRemoveWhenFarAway(false);
+                        Location podium = new Location(world,
+                                ctx.arena().getMinX() + 0.5,
+                                ctx.arena().getMinY() + 2.0,
+                                ctx.arena().getMinZ() + 0.5);
+                        try {
+                            entity.setPodium(podium);
+                        } catch (RuntimeException ignored) {
+                            // 某些版本不允许改 podium，忽略
+                        }
+                        entity.setPhase(org.bukkit.entity.EnderDragon.Phase.CIRCLING);
                     });
             ctx.track(dragon);
-            dragons.add(new DragonState(dragon.getUniqueId(), 0.55 + ctx.random().nextDouble(0.2)));
+            dragons.add(new DragonState(dragon.getUniqueId(), 0.0));
         }
         ctx.announce("&5&l末影龙 &7撕裂了天空，小心它们撞碎地面！");
         task = Bukkit.getScheduler().runTaskTimer(ctx.plugin(), () -> tick(ctx), 1L, 1L);
@@ -117,21 +127,12 @@ public class EnderDragonDisaster implements Disaster {
                 ctx.untrack(state.id);
                 continue;
             }
-            dragon.setGravity(false);
-            Location loc = dragon.getLocation();
-            if (state.target == null || loc.distanceSquared(state.target) < 16.0) {
-                state.target = randomPoint(ctx, world);
+            Location next = dragon.getLocation();
+            if (!ctx.arena().isInside(next, 8.0)) {
+                // 飞出场地就拉回来
+                dragon.teleport(randomPoint(ctx, world));
+                continue;
             }
-            Vector direction = state.target.toVector().subtract(loc.toVector());
-            if (direction.lengthSquared() > 0.01) {
-                direction.normalize().multiply(state.speed);
-            } else {
-                direction = new Vector(0.3, 0.0, 0.0);
-            }
-            Location next = loc.clone().add(direction);
-            next.setYaw(loc.getYaw() + 10.0f);
-            dragon.teleport(next);
-
             for (int i = 0; i < 24 && breakBudget > 0; i++) {
                 smash(ctx, world, next);
             }

@@ -369,6 +369,15 @@ disasters:
     power-multiplier: 1.0
     duration-seconds: 15
     max-triggers: 2
+  # 狼人入侵
+  werewolf:
+    enabled: true
+    earliest-seconds: 0      # 开局多少秒后才可能出现（0 = 不限）
+    weight: 5
+    damage-multiplier: 1.0
+    power-multiplier: 1.0
+    duration-seconds: 8
+    max-triggers: 1
   # 蝙蝠大军
   bat-army:
     enabled: true
@@ -378,6 +387,7 @@ disasters:
     speed: 0.25              # 追玩家时每 tick 移动速度
     flee-speed: 0.6          # 被赶走时的逃跑速度
     pull-strength: 0.2       # 贴脸时每秒拉扯力度
+    max-per-player: 2        # 同时最多几只蝙蝠能贴住同一个玩家
     damage: 1.0              # 贴脸每次扣血
     damage-cooldown-seconds: 1.0
     flee-seconds: 12         # 被打后躲开该玩家的秒数
@@ -396,6 +406,7 @@ broadcasts:
   ender-dragon: '&5&l末影龙 &7撕裂了天空！'
   blackout: '&0&l停电 &7——一片漆黑！'
   bat-army: '&8&l蝙蝠大军 &7笼罩了场地！'
+  werewolf: '&4&l狼人入侵 &7——有人变成了狼人！'
   rising-flood: '&9&l洪水 &7开始上涨！'
   rising-lava: '&c&l岩浆 &7开始上涨！'
   floor-is-lava: '&c&l地板变岩浆 &7——走过的路会变成岩浆，别停下！'
@@ -432,6 +443,7 @@ descriptions:
   ender-dragon: 召唤几只末影龙横冲直撞，撞碎沿途方块并产生飞溅
   blackout: 全场停电，所有玩家失明
   bat-army: 蝙蝠会贴到玩家头顶拉扯并扣血，攻击蝙蝠可以把它们赶走
+  werewolf: 随机一名玩家变成狼人（铁剑+皮革甲+跳跃/回复/速度），击杀其余所有玩家才能获胜
   rising-flood: 洪水持续上涨，直到淹没场地
   rising-lava: 岩浆持续上涨，接触即重伤
   floor-is-lava: 走过的地面会依次变黄、橙、红羊毛，最后变成岩浆
