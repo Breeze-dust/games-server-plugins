@@ -35,7 +35,7 @@ public class LandminesDisaster implements Disaster {
     @Override
     public void pulse(DisasterContext ctx) {
         pruneBroken(ctx);
-        int count = ctx.scaled(1 + ctx.random().nextInt(2));
+        int count = ctx.scaled((1 + ctx.random().nextInt(2)) * 30);
         ctx.stagger(count, 5, amount -> {
             for (int i = 0; i < amount; i++) {
                 place(ctx);

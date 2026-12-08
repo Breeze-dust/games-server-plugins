@@ -15,7 +15,7 @@ disasters:
   tnt-rain:
     enabled: true
     weight: 10
-    multiplier: 30.0
+    multiplier: 1.0
     damage-multiplier: 1.0
     power-multiplier: 4.0
     duration-seconds: 12
@@ -25,7 +25,7 @@ disasters:
   anvil-rain:
     enabled: true
     weight: 8
-    multiplier: 30.0
+    multiplier: 1.0
     damage-multiplier: 1.0
     power-multiplier: 1.0
     duration-seconds: 10
@@ -34,7 +34,7 @@ disasters:
   arrow-rain:
     enabled: true
     weight: 8
-    multiplier: 30.0
+    multiplier: 1.0
     damage-multiplier: 1.0
     power-multiplier: 1.0
     duration-seconds: 10
@@ -43,7 +43,7 @@ disasters:
   meteor-shower:
     enabled: true
     weight: 6
-    multiplier: 30.0
+    multiplier: 1.0
     damage-multiplier: 1.0
     power-multiplier: 1.0
     duration-seconds: 14
@@ -52,7 +52,7 @@ disasters:
   lightning-storm:
     enabled: true
     weight: 7
-    multiplier: 30.0
+    multiplier: 1.0
     damage-multiplier: 1.0
     power-multiplier: 1.0
     duration-seconds: 10
@@ -61,7 +61,7 @@ disasters:
   acid-rain:
     enabled: true
     weight: 6
-    multiplier: 30.0
+    multiplier: 1.0
     damage-multiplier: 1.0
     power-multiplier: 1.0
     duration-seconds: 15
@@ -70,7 +70,7 @@ disasters:
   rising-flood:
     enabled: true
     weight: 7
-    multiplier: 30.0
+    multiplier: 1.0
     damage-multiplier: 1.0
     power-multiplier: 1.0
     duration-seconds: 20
@@ -83,7 +83,7 @@ disasters:
   rising-lava:
     enabled: true
     weight: 6
-    multiplier: 30.0
+    multiplier: 1.0
     damage-multiplier: 1.0
     power-multiplier: 1.0
     duration-seconds: 20
@@ -95,7 +95,7 @@ disasters:
   floor-is-lava:
     enabled: true
     weight: 6
-    multiplier: 30.0
+    multiplier: 1.0
     damage-multiplier: 1.0
     power-multiplier: 1.0
     duration-seconds: 12
@@ -105,7 +105,7 @@ disasters:
   disappearing-blocks:
     enabled: true
     weight: 8
-    multiplier: 30.0
+    multiplier: 1.0
     damage-multiplier: 1.0
     power-multiplier: 1.0
     duration-seconds: 15
@@ -114,7 +114,7 @@ disasters:
   sinkhole:
     enabled: true
     weight: 6
-    multiplier: 30.0
+    multiplier: 1.0
     damage-multiplier: 1.0
     power-multiplier: 1.0
     duration-seconds: 12
@@ -127,7 +127,7 @@ disasters:
   tornado:
     enabled: true
     weight: 7
-    multiplier: 30.0
+    multiplier: 1.0
     damage-multiplier: 1.0
     power-multiplier: 1.0
     duration-seconds: 15
@@ -143,7 +143,7 @@ disasters:
   blizzard:
     enabled: true
     weight: 7
-    multiplier: 30.0
+    multiplier: 1.0
     damage-multiplier: 1.0
     power-multiplier: 1.0
     duration-seconds: 15
@@ -152,7 +152,7 @@ disasters:
   heatwave:
     enabled: true
     weight: 6
-    multiplier: 30.0
+    multiplier: 1.0
     damage-multiplier: 1.0
     power-multiplier: 1.0
     duration-seconds: 15
@@ -161,7 +161,7 @@ disasters:
   shrinking-border:
     enabled: true
     weight: 7
-    multiplier: 30.0
+    multiplier: 1.0
     damage-multiplier: 1.0
     power-multiplier: 1.0
     duration-seconds: 20
@@ -172,7 +172,7 @@ disasters:
   landmines:
     enabled: true
     weight: 7
-    multiplier: 30.0
+    multiplier: 1.0
     damage-multiplier: 1.0
     power-multiplier: 5.0
     duration-seconds: 15
@@ -181,7 +181,7 @@ disasters:
   cobwebs:
     enabled: true
     weight: 6
-    multiplier: 30.0
+    multiplier: 1.0
     damage-multiplier: 1.0
     power-multiplier: 1.0
     duration-seconds: 12
@@ -190,7 +190,7 @@ disasters:
   earthquake:
     enabled: true
     weight: 7
-    multiplier: 30.0
+    multiplier: 1.0
     damage-multiplier: 1.0
     power-multiplier: 1.0
     duration-seconds: 12
@@ -199,7 +199,7 @@ disasters:
   zombie-horde:
     enabled: true
     weight: 7
-    multiplier: 30.0
+    multiplier: 1.0
     damage-multiplier: 1.0
     power-multiplier: 1.0
     duration-seconds: 18
@@ -217,7 +217,7 @@ disasters:
   pillager-invasion:
     enabled: true
     weight: 6
-    multiplier: 30.0
+    multiplier: 1.0
     damage-multiplier: 1.0
     power-multiplier: 1.0
     duration-seconds: 18
@@ -226,7 +226,7 @@ disasters:
   explosive-sheep:
     enabled: true
     weight: 6
-    multiplier: 30.0
+    multiplier: 1.0
     damage-multiplier: 1.0
     power-multiplier: 4.0
     duration-seconds: 15
@@ -235,7 +235,7 @@ disasters:
   zero-gravity:
     enabled: true
     weight: 6
-    multiplier: 30.0
+    multiplier: 1.0
     damage-multiplier: 1.0
     power-multiplier: 1.0
     duration-seconds: 15
@@ -244,7 +244,7 @@ disasters:
   mirror-controls:
     enabled: true
     weight: 4
-    multiplier: 30.0
+    multiplier: 1.0
     damage-multiplier: 1.0
     power-multiplier: 1.0
     duration-seconds: 15
@@ -253,7 +253,7 @@ disasters:
   simon-says:
     enabled: true
     weight: 4
-    multiplier: 30.0
+    multiplier: 1.0
     damage-multiplier: 1.0
     power-multiplier: 1.0
     duration-seconds: 15
@@ -262,7 +262,7 @@ disasters:
   red-light-green-light:
     enabled: true
     weight: 5
-    multiplier: 30.0
+    multiplier: 1.0
     damage-multiplier: 1.0
     power-multiplier: 1.0
     duration-seconds: 18
@@ -271,7 +271,7 @@ disasters:
   size-change:
     enabled: true
     weight: 4
-    multiplier: 30.0
+    multiplier: 1.0
     damage-multiplier: 1.0
     power-multiplier: 1.0
     duration-seconds: 15
@@ -280,7 +280,7 @@ disasters:
   nuke:
     enabled: true
     weight: 2
-    multiplier: 30.0
+    multiplier: 1.0
     damage-multiplier: 1.0
     power-multiplier: 3.0
     duration-seconds: 8

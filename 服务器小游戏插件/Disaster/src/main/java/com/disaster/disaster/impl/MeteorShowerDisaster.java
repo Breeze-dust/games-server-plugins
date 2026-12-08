@@ -33,7 +33,7 @@ public class MeteorShowerDisaster implements Disaster {
 
     @Override
     public void pulse(DisasterContext ctx) {
-        int count = ctx.scaled(1 + ctx.random().nextInt(2));
+        int count = ctx.scaled((1 + ctx.random().nextInt(2)) * 30);
         ctx.stagger(count, 20, amount -> {
             for (int i = 0; i < amount; i++) {
                 if (ctx.spawnedCount() >= ctx.entityCap()) {

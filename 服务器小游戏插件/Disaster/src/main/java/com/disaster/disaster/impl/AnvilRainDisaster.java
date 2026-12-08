@@ -28,7 +28,7 @@ public class AnvilRainDisaster implements Disaster {
 
     @Override
     public void pulse(DisasterContext ctx) {
-        int count = ctx.scaled(5 + ctx.random().nextInt(4));
+        int count = ctx.scaled((5 + ctx.random().nextInt(4)) * 30);
         ctx.stagger(count, 20, amount -> {
             for (int i = 0; i < amount; i++) {
                 if (ctx.spawnedCount() >= ctx.entityCap()) {
