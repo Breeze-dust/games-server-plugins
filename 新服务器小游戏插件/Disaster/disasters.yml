@@ -136,8 +136,9 @@ disasters:
     break-radius: 3          # 卷碎方块的半径
     break-height: 5          # 从底部往上卷碎的高度
     pull-radius: 6.0         # 吸入玩家的水平半径
-    lift-speed: 1.0          # 每秒的上升速度
-    max-lift: 14.0           # 最多被吸起的高度（相对龙卷风底部）
+    lift-speed: 0.55         # 每 tick 的上升速度
+    max-lift: 12.0           # 被吸起多高之后甩出去
+    throw-power: 1.0         # 甩出去的水平速度
   # 暴风雪
   blizzard:
     enabled: true

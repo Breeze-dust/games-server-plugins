@@ -65,6 +65,7 @@ public class TornadoDisaster implements Disaster {
     private BukkitTask task;
     private final List<Orbiter> orbiters = new ArrayList<>();
     private final Set<UUID> lifted = new LinkedHashSet<>();
+    private final java.util.Map<UUID, Long> thrownUntil = new java.util.HashMap<>();
 
     @Override
     public DisasterDef def() {
@@ -79,6 +80,7 @@ public class TornadoDisaster implements Disaster {
         dirZ = ctx.random().nextDouble(-1.0, 1.0);
         tick = 0;
         lifted.clear();
+        thrownUntil.clear();
         orbiters.clear();
         spawnFunnel(ctx);
         task = Bukkit.getScheduler().runTaskTimer(ctx.plugin(), () -> tickOrbiters(ctx), 1L, 1L);
@@ -97,7 +99,6 @@ public class TornadoDisaster implements Disaster {
             center = center.clone().add(dirX * 3.0, 0.0, dirZ * 3.0);
         }
         breakAlongPath(ctx);
-        liftPlayers(ctx);
     }
 
     @Override
@@ -173,6 +174,7 @@ public class TornadoDisaster implements Disaster {
         if (tick % 2 == 0) {
             drawParticles(world);
         }
+        tickLift(ctx, world);
     }
 
     private Location orbitLocation(World world, double angle, double progress) {
@@ -271,34 +273,43 @@ public class TornadoDisaster implements Disaster {
         return count;
     }
 
-    /** 靠近的玩家被竖直吸起来，到上限高度后悬停；离开范围恢复重力。 */
-    private void liftPlayers(DisasterContext ctx) {
-        World world = center.getWorld();
-        if (world == null) {
-            return;
-        }
+    /** 靠近的玩家被竖直吸到天上，到了上限高度就被朝外甩出去。 */
+    private void tickLift(DisasterContext ctx, World world) {
         double radius = Math.max(2.0, ctx.extraDouble("pull-radius", 6.0));
-        double rise = Math.max(0.2, ctx.extraDouble("lift-speed", 1.0));
-        double maxLift = Math.max(1.0, ctx.extraDouble("max-lift", 14.0));
+        double rise = Math.max(0.05, ctx.extraDouble("lift-speed", 0.55));
+        double maxLift = Math.max(1.0, ctx.extraDouble("max-lift", 12.0));
+        double throwPower = Math.max(0.1, ctx.extraDouble("throw-power", 1.0));
+        long now = System.currentTimeMillis();
         Set<UUID> inside = new HashSet<>();
         for (Player player : ctx.alive()) {
             if (player.getWorld() != world) {
                 continue;
             }
-            double dx = player.getLocation().getX() - center.getX();
-            double dz = player.getLocation().getZ() - center.getZ();
-            if (dx * dx + dz * dz > radius * radius) {
+            UUID id = player.getUniqueId();
+            Long until = thrownUntil.get(id);
+            if (until != null && now < until) {
                 continue;
             }
-            UUID id = player.getUniqueId();
+            double dx = player.getLocation().getX() - center.getX();
+            double dz = player.getLocation().getZ() - center.getZ();
+            double distSq = dx * dx + dz * dz;
+            if (distSq > radius * radius) {
+                continue;
+            }
             inside.add(id);
+            double height = player.getLocation().getY() - center.getY();
+            if (height >= maxLift) {
+                throwOut(ctx, player, dx, dz, throwPower);
+                lifted.remove(id);
+                thrownUntil.put(id, now + 3000L);
+                continue;
+            }
             lifted.add(id);
             // 长时间离地会被原版反飞行踢出，先放开飞行权限
             ctx.allowFlight(player, true);
             ctx.noGravity(player, true);
-            double height = player.getLocation().getY() - center.getY();
-            player.setVelocity(new Vector(0.0, height >= maxLift ? 0.0 : rise, 0.0));
-            ctx.tag(player, 6000L);
+            player.setVelocity(new Vector(0.0, rise, 0.0));
+            ctx.tag(player, 8000L);
         }
         Iterator<UUID> iterator = lifted.iterator();
         while (iterator.hasNext()) {
@@ -312,5 +323,31 @@ public class TornadoDisaster implements Disaster {
                 ctx.noGravity(player, false);
             }
         }
+        thrownUntil.entrySet().removeIf(entry -> entry.getValue() < now);
+    }
+
+    /** 朝远离风柱的方向甩出去，恢复重力自由落体。 */
+    private void throwOut(DisasterContext ctx, Player player, double dx, double dz,
+                          double power) {
+        double dist = Math.sqrt(dx * dx + dz * dz);
+        double nx;
+        double nz;
+        if (dist < 0.01) {
+            double angle = ctx.random().nextDouble(Math.PI * 2.0);
+            nx = Math.cos(angle);
+            nz = Math.sin(angle);
+        } else {
+            nx = dx / dist;
+            nz = dz / dist;
+        }
+        // 加一点随机偏转，避免所有人被甩向同一条线
+        double offset = ctx.random().nextDouble(-0.5, 0.5);
+        double cos = Math.cos(offset);
+        double sin = Math.sin(offset);
+        double vx = nx * cos - nz * sin;
+        double vz = nx * sin + nz * cos;
+        ctx.noGravity(player, false);
+        player.setVelocity(new Vector(vx * power, 0.35, vz * power));
+        ctx.tag(player, 8000L);
     }
 }
