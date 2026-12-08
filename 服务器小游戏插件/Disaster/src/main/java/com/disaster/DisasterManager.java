@@ -56,6 +56,7 @@ public final class DisasterManager {
     private final Map<String, BukkitTask> liveTasks = new LinkedHashMap<>();
     private final Map<String, LootService> loots = new LinkedHashMap<>();
     private final Map<String, BukkitTask> startTasks = new LinkedHashMap<>();
+    private final Map<String, BukkitTask> countdownSounds = new LinkedHashMap<>();
     private final StartCountdown startCountdown;
 
     private final LiveSidebar sidebar;
@@ -123,6 +124,10 @@ public final class DisasterManager {
             task.cancel();
         }
         startTasks.clear();
+        for (BukkitTask task : countdownSounds.values()) {
+            task.cancel();
+        }
+        countdownSounds.clear();
         arenas.clear();
         disastersConfig = disasterStore.load();
         messages = new DisasterMessages(disastersConfig);
@@ -278,19 +283,6 @@ public final class DisasterManager {
             }
         }
         return null;
-    }
-
-    /** 玩家是否站在某个灾难场地世界里（含房间世界）。 */
-    public boolean isDisasterWorld(Player player) {
-        if (player == null || player.getWorld() == null) {
-            return false;
-        }
-        for (DisasterArena arena : arenas.values()) {
-            if (player.getWorld().equals(arena.getWorld())) {
-                return true;
-            }
-        }
-        return false;
     }
 
     public DisasterMessages messages() {
@@ -535,6 +527,7 @@ public final class DisasterManager {
         if (arena.getState() == DisasterArena.State.COUNTDOWN) {
             if (arena.getPlayers().size() < 2) {
                 cancelStartTask("disaster:" + arena.getName());
+                cancelCountdownSound("disaster:" + arena.getName());
                 startCountdown.cancel("disaster:" + arena.getName());
                 arena.setState(DisasterArena.State.WAITING);
                 arena.broadcast("&c人数不足，开局取消。");
@@ -696,6 +689,9 @@ public final class DisasterManager {
                     () -> start(opener, arenaName))) {
                 wait(arena).cancel();
                 arena.broadcast("&e对局即将开始…");
+                FileConfiguration cfg = libConfig();
+                int seconds = cfg == null ? 3 : Math.max(1, cfg.getInt("countdown.seconds", 3));
+                playCountdownSound(arena, key, seconds);
                 return true;
             }
             beginLive(arena);
@@ -757,6 +753,34 @@ public final class DisasterManager {
         return cfg == null || cfg.getBoolean("countdown.freeze", true);
     }
 
+    private void playCountdownSound(DisasterArena arena, String key, int seconds) {
+        cancelCountdownSound(key);
+        final int[] left = {seconds};
+        BukkitTask task = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            if (left[0] < 0 || arena.getState() != DisasterArena.State.COUNTDOWN) {
+                cancelCountdownSound(key);
+                return;
+            }
+            for (UUID id : arena.getPlayers()) {
+                Player player = Bukkit.getPlayer(id);
+                if (player != null) {
+                    // 固定音调的"叮"
+                    player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING,
+                            1.0f, 1.0f);
+                }
+            }
+            left[0]--;
+        }, 0L, 20L);
+        countdownSounds.put(key, task);
+    }
+
+    private void cancelCountdownSound(String key) {
+        BukkitTask task = countdownSounds.remove(key);
+        if (task != null) {
+            task.cancel();
+        }
+    }
+
     private void cancelStartTask(String key) {
         BukkitTask task = startTasks.remove(key);
         if (task != null) {
@@ -782,6 +806,7 @@ public final class DisasterManager {
         }
         wait(arena).cancel();
         cancelStartTask("disaster:" + arena.getName());
+        cancelCountdownSound("disaster:" + arena.getName());
         startCountdown.cancel("disaster:" + arena.getName());
 
         List<String> selected = List.of();
@@ -1075,6 +1100,11 @@ public final class DisasterManager {
      */
     public void normalizeRespawn(Player player) {
         if (player == null || !player.isOnline()) {
+            return;
+        }
+        // 在别的小游戏里（活着或观战）不要动
+        String game = HubAPI.gameOf(player.getUniqueId());
+        if (game != null && !GAME.equals(game)) {
             return;
         }
         DisasterArena arena = arenaOf(player);
