@@ -50,12 +50,6 @@ public class EarthquakeDisaster implements Disaster {
                 splashSurface(ctx);
             }
         });
-        if (timer % 3 == 0) {
-            for (Player player : ctx.alive()) {
-                player.damage(ctx.damage(1.0));
-                ctx.tag(player, 4000L);
-            }
-        }
     }
 
     /** 随机取一列的地表方块，生成一块飞溅的碎片（不破坏原方块）。 */

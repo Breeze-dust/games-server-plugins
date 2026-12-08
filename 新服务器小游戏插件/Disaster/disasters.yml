@@ -332,9 +332,7 @@ disasters:
     power-multiplier: 1.0
     duration-seconds: 25
     max-triggers: 1
-    full-height: 1              # 1 = 整根高度都出兽群；0 = 只用下面的 vertical-range
-    vertical-range: 5           # full-height=0 时的竖直范围（格）
-    band-width: 12              # 预警带宽度（垂直于冲锋方向）
+    band-width: 0               # 0 = 占满整个横向；填数字则限制预警带宽度
     warning-seconds: 4          # 出现前的预警秒数
     spawn-interval-seconds: 12  # 两波兽群之间的间隔
     animal-count: 30            # 每波动物数量
@@ -457,7 +455,7 @@ descriptions:
   size-change: 所有人体型随机变化
   nuke: 四分之一场地会先变黄再变橙，倒计时后整片消失
   disco: 迪斯科舞池：必须持续移动，停下每秒掉 0.5 心
-  stampede: 预警带（一条穿越场地的长方体区域）内会出现兽群，撞飞玩家并撞碎带内方块
+  stampede: 一条横贯场地的水平预警带会出现兽群，撞飞玩家并撞碎带内方块
   no-jump: 所有人无法起跳，跳跃键完全失效
 
 # ---- 死亡播报 ----

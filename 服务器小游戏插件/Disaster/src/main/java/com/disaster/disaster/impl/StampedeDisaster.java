@@ -94,38 +94,31 @@ public class StampedeDisaster implements Disaster {
     }
 
     private void startWarning(DisasterContext ctx) {
-        boolean fullHeight = ctx.extraInt("full-height", 1) != 0;
-        bandRange = Math.max(1, Math.min(20, ctx.extraInt("vertical-range", 5)));
+        // 兽群只在一层水平面上冲锋（不再铺满竖直高度）
+        bandRange = 1;
         // 以玩家站立的高度为准，避免场地有屋顶时把刷新带算进天花板里
         int playerY = Integer.MAX_VALUE;
         World world = ctx.arena().getWorld();
         for (Player player : ctx.alive()) {
             if (world != null && player.getWorld() == world) {
-                playerY = Math.min(playerY, player.getLocation().getBlockY() - 1);
+                playerY = Math.min(playerY, player.getLocation().getBlockY());
             }
         }
         int base = playerY == Integer.MAX_VALUE
-                ? ctx.arena().lowestExposedBlockY()
+                ? ctx.arena().lowestExposedBlockY() + 1
                 : playerY;
         int maxBase = ctx.arena().getMaxY() - bandRange + 1;
         bandBaseY = Math.max(ctx.arena().getMinY(),
                 Math.min(base, Math.max(ctx.arena().getMinY(), maxBase)));
-        if (fullHeight) {
-            // 整根高度都出兽群：从地面一直铺到场地顶部
-            bandRange = Math.max(1, ctx.arena().getMaxY() - bandBaseY + 1);
-        }
         bandXAxis = ctx.random().nextBoolean();
         bandDir = ctx.random().nextBoolean() ? 1 : -1;
         // 垂直于运动方向的一条带子，兽群只在这条带子里冲
         int perpMin = bandXAxis ? ctx.arena().getMinZ() + 1 : ctx.arena().getMinX() + 1;
         int perpMax = bandXAxis ? ctx.arena().getMaxZ() - 1 : ctx.arena().getMaxX() - 1;
-        int wanted = Math.max(2, ctx.extraInt("band-width", 12));
-        bandWidth = Math.max(2, Math.min(wanted, perpMax - perpMin + 1));
-        int low = perpMin + bandWidth / 2;
-        int high = perpMax - bandWidth / 2;
-        bandCenter = low >= high
-                ? (perpMin + perpMax) / 2
-                : low + ctx.random().nextInt(high - low + 1);
+        int perpLength = Math.max(1, perpMax - perpMin + 1);
+        int wanted = ctx.extraInt("band-width", 0);
+        bandWidth = wanted <= 0 ? perpLength : Math.max(2, Math.min(wanted, perpLength));
+        bandCenter = perpMin + bandWidth / 2;
         warning = true;
         warningEnd = timer + Math.max(1, ctx.extraInt("warning-seconds", 4));
         ctx.plugin().getLogger().info("[stampede] 预警带 宽=" + bandWidth
