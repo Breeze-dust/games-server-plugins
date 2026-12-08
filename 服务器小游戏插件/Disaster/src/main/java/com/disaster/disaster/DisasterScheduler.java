@@ -170,7 +170,7 @@ public final class DisasterScheduler {
         // 同一灾难再次降临：侧边栏去掉上次的划掉条目
         arena.removeEndedDisaster(def.display());
         arena.broadcast("&c&l⚠ &f" + def.display() + " &7降临！");
-        String description = DisasterRegistry.description(def.id());
+        String description = arena.getSettings().getDescription(def.id());
         if (description != null && !description.isBlank()) {
             arena.broadcast("&7效果：&f" + description);
         }

@@ -152,7 +152,7 @@ disasters:
     power-multiplier: 1.0
     duration-seconds: 15
     max-triggers: 2
-  # 热浪
+  # SCP-001 破晓之时
   heatwave:
     enabled: true
     weight: 6
@@ -319,6 +319,39 @@ disasters:
     speed: 0.45                 # 每 tick 移动速度
     block-break-per-tick: 2     # 每只动物每 tick 破坏方块数
     player-damage: 2.0          # 被撞伤害
+# ---- 灾难降临时的效果说明（改完 /disaster reload；留空则不播报） ----
+descriptions:
+  tnt-rain: 全场随机下 TNT，落地后才点燃爆炸
+  anvil-rain: 场地随机掉落铁砧，落地会砸飞周围方块
+  arrow-rain: 箭矢从天而降，注意找掩体
+  meteor-shower: 岩浆块从天砸下，落地爆炸起火并炸飞方块
+  lightning-storm: 全场随机落雷，顶棚下安全
+  acid-rain: 露天玩家持续中毒掉血，躲进遮蔽处可免疫
+  rising-flood: 洪水持续上涨，直到淹没场地
+  rising-lava: 岩浆持续上涨，接触即重伤
+  floor-is-lava: 走过的地面会依次变黄、橙、红羊毛，最后变成岩浆
+  disappearing-blocks: 踩过的方块会持续裂开，站着不动也会加深，裂四次后碎裂
+  sinkhole: 场地随机出现塌陷深坑
+  tornado: 龙卷风会卷碎沿途方块，靠近的人被竖直吸上天
+  blizzard: 持续暴风雪：减速并周期掉血
+  heatwave: SCP-001 破晓之时：骄阳升起，持续着火、饥饿并周期掉血
+  shrinking-border: 安全区与世界边界持续收缩，圈外掉血
+  landmines: 地面埋有压力板地雷，踩到才爆炸
+  cobwebs: 地面不断生成蜘蛛网，限制移动
+  earthquake: 持续震动，地表方块被震飞
+  zombie-horde: 僵尸从视野盲区不断涌出
+  wither: 凋灵出现并追杀玩家
+  pillager-invasion: 掠夺者小队从盲区刷出
+  explosive-sheep: 会爆炸的羊靠近玩家后引爆
+  zero-gravity: 所有人失去重力，飘在空中
+  mirror-controls: 移动方向完全反转
+  simon-says: 听指令做动作，做错掉血
+  red-light-green-light: 红灯时必须停下，否则掉血
+  size-change: 所有人体型随机变化
+  nuke: 四分之一场地会先变黄再变橙，倒计时后整片消失
+  disco: 迪斯科舞池：必须持续移动，停下每秒掉 0.5 心
+  stampede: 预报区域会出现兽群横穿场地，撞飞玩家并撞碎沿途方块
+
 # ---- 死亡播报 ----
 death-messages:
   fire: '&c{player} 被火焰烧死了。'
@@ -340,7 +373,7 @@ death-messages:
   sinkhole: '&c{player} 掉进了塌陷的深坑。'
   tornado: '&c{player} 被龙卷风卷走了。'
   blizzard: '&c{player} 在暴风雪中冻僵了。'
-  heatwave: '&c{player} 被热浪烤干了。'
+  heatwave: '&c{player} 被破晓的烈日烤干了。'
   shrinking-border: '&c{player} 被缩圈淘汰了。'
   landmines: '&c{player} 踩到了地雷。'
   cobwebs: '&c{player} 被蜘蛛网困死了。'

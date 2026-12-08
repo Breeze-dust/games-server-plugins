@@ -8,7 +8,7 @@ import org.bukkit.potion.PotionEffectType;
 
 public class HeatwaveDisaster implements Disaster {
 
-    public static final DisasterDef DEF = DisasterDef.of("heatwave", "热浪", 15, 6,
+    public static final DisasterDef DEF = DisasterDef.of("heatwave", "SCP-001 破晓之时", 15, 6,
             "blizzard", "acid-rain");
 
     private int timer;

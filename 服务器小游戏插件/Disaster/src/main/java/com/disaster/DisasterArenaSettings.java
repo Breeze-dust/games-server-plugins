@@ -36,6 +36,7 @@ public final class DisasterArenaSettings {
     private final Map<String, Double> powerMultipliers = new HashMap<>();
     private final Map<String, Boolean> persistent = new HashMap<>();
     private final Map<String, Map<String, Object>> extras = new HashMap<>();
+    private final Map<String, String> descriptions = new HashMap<>();
     private final Set<String> onlyEnabled = new LinkedHashSet<>();
 
     public DisasterArenaSettings(FileConfiguration root, FileConfiguration disasters,
@@ -64,6 +65,22 @@ public final class DisasterArenaSettings {
         if (arena != null) {
             readDisasterSection(arena.getConfigurationSection("disasters"));
         }
+        ConfigurationSection descriptionSection =
+                disasters.getConfigurationSection("descriptions");
+        if (descriptionSection != null) {
+            for (String id : descriptionSection.getKeys(false)) {
+                String text = descriptionSection.getString(id);
+                if (text != null && !text.isBlank()) {
+                    descriptions.put(id, text);
+                }
+            }
+        }
+    }
+
+    /** 灾难降临时的效果说明：优先读 disasters.yml 的 descriptions，没有就用代码里的默认文案。 */
+    public String getDescription(String id) {
+        String text = descriptions.get(id);
+        return text != null ? text : com.disaster.disaster.DisasterRegistry.description(id);
     }
 
     private void readDisasterSection(ConfigurationSection section) {

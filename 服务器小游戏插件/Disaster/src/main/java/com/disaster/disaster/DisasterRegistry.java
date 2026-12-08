@@ -66,7 +66,7 @@ public final class DisasterRegistry {
         DESCRIPTIONS.put("sinkhole", "场地随机出现塌陷深坑");
         DESCRIPTIONS.put("tornado", "龙卷风会卷碎沿途方块，靠近的人被竖直吸上天");
         DESCRIPTIONS.put("blizzard", "持续暴风雪：减速并周期掉血");
-        DESCRIPTIONS.put("heatwave", "持续热浪：着火、饥饿并周期掉血");
+        DESCRIPTIONS.put("heatwave", "SCP-001 破晓之时：骄阳升起，持续着火、饥饿并周期掉血");
         DESCRIPTIONS.put("shrinking-border", "安全区与世界边界持续收缩，圈外掉血");
         DESCRIPTIONS.put("landmines", "地面埋有压力板地雷，踩到才爆炸");
         DESCRIPTIONS.put("cobwebs", "地面不断生成蜘蛛网，限制移动");
