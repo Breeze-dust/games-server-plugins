@@ -20,6 +20,7 @@ disasters:
     power-multiplier: 4.0
     duration-seconds: 12
     max-triggers: 3
+    fuse-ticks: 10            # 落地后到爆炸的引信 tick（20 tick = 1 秒）
   # 铁砧雨
   anvil-rain:
     enabled: true

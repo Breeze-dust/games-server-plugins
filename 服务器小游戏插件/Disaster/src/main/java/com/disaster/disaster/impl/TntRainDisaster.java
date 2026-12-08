@@ -38,7 +38,7 @@ public class TntRainDisaster implements Disaster {
         igniteLanded(ctx);
 
         int count = ctx.scaled(Math.max(1, ctx.alive().size()) * 0.5);
-        ctx.stagger(count, 5, amount -> {
+        ctx.stagger(count, 20, amount -> {
             for (int i = 0; i < amount; i++) {
                 if (ctx.spawnedCount() >= ctx.entityCap()) {
                     return;
@@ -73,7 +73,7 @@ public class TntRainDisaster implements Disaster {
             if (!landed(tnt)) {
                 continue;
             }
-            tnt.setFuseTicks(10);
+            tnt.setFuseTicks(Math.max(1, ctx.extraInt("fuse-ticks", 10)));
             it.remove();
         }
     }
