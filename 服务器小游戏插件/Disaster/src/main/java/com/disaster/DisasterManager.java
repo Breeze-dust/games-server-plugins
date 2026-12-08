@@ -141,6 +141,14 @@ public final class DisasterManager {
         data = PlayerStats.load(NAMESPACE, new File(plugin.getDataFolder(), "data.yml"));
         rooms.load();
         plugin.getLogger().info("已载入 " + arenas.size() + " 个末日降临场地");
+        List<String> templateNames = new ArrayList<>();
+        for (DisasterArena arena : arenas.values()) {
+            if (arena.isTemplate()) {
+                templateNames.add(arena.getName());
+            }
+        }
+        plugin.getLogger().info("模板地图：" + (templateNames.isEmpty()
+                ? "无" : String.join("、", templateNames)));
         plugin.getLogger().info("配置 " + new File(plugin.getDataFolder(), "config.yml").getAbsolutePath()
                 + " | 场地 " + arenaStore.file().getAbsolutePath()
                 + " | 灾难 " + disasterStore.file().getAbsolutePath());
@@ -265,7 +273,21 @@ public final class DisasterManager {
     }
 
     public DisasterArena arena(String name) {
-        return name == null ? null : arenas.get(name);
+        if (name == null) {
+            return null;
+        }
+        DisasterArena exact = arenas.get(name);
+        if (exact != null) {
+            return exact;
+        }
+        // 名字大小写/前后空格不一致也尽量找到
+        String trimmed = name.trim();
+        for (Map.Entry<String, DisasterArena> entry : arenas.entrySet()) {
+            if (entry.getKey().trim().equalsIgnoreCase(trimmed)) {
+                return entry.getValue();
+            }
+        }
+        return null;
     }
 
     public DisasterArena arenaOf(Player player) {
@@ -440,9 +462,23 @@ public final class DisasterManager {
         return rooms;
     }
 
-    public DisasterRoom createRoom(Player host, String blueprintName) {        DisasterArena blueprint = arena(blueprintName);
-        if (blueprint == null || !blueprint.isTemplate()) {
-            Chat.send(host, "&c模板地图不存在：" + blueprintName);
+    public DisasterRoom createRoom(Player host, String blueprintName) {
+        DisasterArena blueprint = arena(blueprintName);
+        if (blueprint == null) {
+            List<String> templates = new ArrayList<>();
+            for (DisasterArena arena : arenas.values()) {
+                if (arena.isTemplate()) {
+                    templates.add(arena.getName());
+                }
+            }
+            Chat.send(host, "&c场地不存在：" + blueprintName
+                    + (templates.isEmpty() ? "（当前没有任何模板）"
+                    : "（现有模板：" + String.join("、", templates) + "）"));
+            return null;
+        }
+        if (!blueprint.isTemplate()) {
+            Chat.send(host, "&c" + blueprintName
+                    + " 还不是模板，先用 /disaster template " + blueprintName + " true 标记。");
             return null;
         }
         if (arenaOf(host) != null) {
