@@ -374,6 +374,11 @@ public final class DisasterContext {
         arena.setJumpHook(this, hook);
     }
 
+    /** 禁止跳跃开关（结束/清理时由 clearHooks 兜底复位）。 */
+    public void setNoJump(boolean value) {
+        arena.setNoJump(this, value);
+    }
+
     public void setSneakHook(SneakHook hook) {
         arena.setSneakHook(this, hook);
     }

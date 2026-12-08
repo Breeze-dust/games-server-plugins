@@ -80,6 +80,8 @@ public final class DisasterArena {
     private DisasterContext.MoveHook moveHook;
     private DisasterContext jumpHookOwner;
     private DisasterContext.JumpHook jumpHook;
+    private DisasterContext noJumpOwner;
+    private boolean noJump;
     private DisasterContext sneakHookOwner;
     private DisasterContext.SneakHook sneakHook;
 
@@ -657,6 +659,21 @@ public final class DisasterArena {
         jumpHook = hook;
     }
 
+    /** 禁止跳跃（禁止跳跃灾难期间为 true）。 */
+    public void setNoJump(DisasterContext owner, boolean value) {
+        if (value) {
+            noJumpOwner = owner;
+            noJump = true;
+        } else if (noJumpOwner == owner) {
+            noJumpOwner = null;
+            noJump = false;
+        }
+    }
+
+    public boolean isNoJump() {
+        return noJump;
+    }
+
     public void setSneakHook(DisasterContext owner, DisasterContext.SneakHook hook) {
         sneakHookOwner = owner;
         sneakHook = hook;
@@ -670,6 +687,10 @@ public final class DisasterArena {
         if (jumpHookOwner == owner) {
             jumpHookOwner = null;
             jumpHook = null;
+        }
+        if (noJumpOwner == owner) {
+            noJumpOwner = null;
+            noJump = false;
         }
         if (sneakHookOwner == owner) {
             sneakHookOwner = null;

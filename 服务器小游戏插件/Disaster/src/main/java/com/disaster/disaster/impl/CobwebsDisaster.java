@@ -25,19 +25,16 @@ public class CobwebsDisaster implements Disaster {
     @Override
     public void pulse(DisasterContext ctx) {
         for (Player player : ctx.alive()) {
-            int per = ctx.scaled(9);
-            for (int i = 0; i < per; i++) {
-                Location loc = player.getLocation().clone().add(
-                        ctx.random().nextInt(-1, 2), 0.0, ctx.random().nextInt(-1, 2));
-                if (!ctx.inside(loc)) {
-                    continue;
-                }
-                Block block = loc.getBlock();
-                if (!block.getType().isAir()) {
-                    continue;
-                }
-                block.setType(Material.COBWEB, false);
+            Location loc = player.getLocation();
+            if (!ctx.inside(loc)) {
+                continue;
             }
+            // 只在玩家脚底那一格生成，不往四周乱铺
+            Block block = loc.getBlock();
+            if (!block.getType().isAir()) {
+                continue;
+            }
+            block.setType(Material.COBWEB, false);
             ctx.tag(player, 4000L);
         }
     }

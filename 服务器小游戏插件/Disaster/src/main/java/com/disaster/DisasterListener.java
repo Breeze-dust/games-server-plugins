@@ -520,6 +520,15 @@ public final class DisasterListener implements Listener {
         }
     }
 
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onJumpBlocked(PlayerJumpEvent event) {
+        DisasterArena arena = manager.arenaOf(event.getPlayer());
+        if (arena != null && arena.isNoJump()
+                && arena.isAlive(event.getPlayer().getUniqueId())) {
+            event.setCancelled(true);
+        }
+    }
+
     @EventHandler(priority = EventPriority.MONITOR)
     public void onJump(PlayerJumpEvent event) {
         DisasterArena arena = manager.arenaOf(event.getPlayer());

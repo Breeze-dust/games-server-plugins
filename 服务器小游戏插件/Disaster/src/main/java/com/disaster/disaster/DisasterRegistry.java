@@ -47,6 +47,7 @@ public final class DisasterRegistry {
         register(NukeDisaster.DEF, NukeDisaster::new);
         register(DiscoDisaster.DEF, DiscoDisaster::new);
         register(StampedeDisaster.DEF, StampedeDisaster::new);
+        register(NoJumpDisaster.DEF, NoJumpDisaster::new);
     }
 
     private DisasterRegistry() {
@@ -83,6 +84,7 @@ public final class DisasterRegistry {
         DESCRIPTIONS.put("nuke", "四分之一场地会先变黄再变橙，倒计时后整片消失");
         DESCRIPTIONS.put("disco", "迪斯科舞池：必须持续移动，停下每秒掉 0.5 心");
         DESCRIPTIONS.put("stampede", "预报区域会出现兽群横穿场地，撞飞玩家并撞碎沿途方块");
+        DESCRIPTIONS.put("no-jump", "所有人无法起跳，跳跃键完全失效");
     }
 
     public static String description(String id) {

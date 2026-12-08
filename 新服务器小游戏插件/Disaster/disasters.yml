@@ -320,6 +320,15 @@ disasters:
     speed: 0.45                 # 每 tick 移动速度
     block-break-per-tick: 2     # 每只动物每 tick 破坏方块数
     player-damage: 2.0          # 被撞伤害
+  # 禁止跳跃
+  no-jump:
+    enabled: true
+    weight: 6
+    multiplier: 1.0
+    damage-multiplier: 1.0
+    power-multiplier: 1.0
+    duration-seconds: 15
+    max-triggers: 2
 # ---- 灾难降临时的效果说明（改完 /disaster reload；留空则不播报） ----
 descriptions:
   tnt-rain: 全场随机下 TNT，落地后才点燃爆炸
@@ -352,6 +361,7 @@ descriptions:
   nuke: 四分之一场地会先变黄再变橙，倒计时后整片消失
   disco: 迪斯科舞池：必须持续移动，停下每秒掉 0.5 心
   stampede: 预报区域会出现兽群横穿场地，撞飞玩家并撞碎沿途方块
+  no-jump: 所有人无法起跳，跳跃键完全失效
 
 # ---- 死亡播报 ----
 death-messages:
