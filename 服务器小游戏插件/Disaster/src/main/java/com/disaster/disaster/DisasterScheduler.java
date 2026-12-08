@@ -125,6 +125,10 @@ public final class DisasterScheduler {
             if (arena.triggerCount(def.id()) >= arena.getSettings().getMaxTriggers(def.id())) {
                 continue;
             }
+            int elapsedSeconds = (int) ((System.currentTimeMillis() - arena.getStartMillis()) / 1000L);
+            if (elapsedSeconds < arena.getSettings().getEarliestSeconds(def.id())) {
+                continue;
+            }
             if (arena.hasActive(def.id())) {
                 continue;
             }

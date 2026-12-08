@@ -48,6 +48,9 @@ public final class DisasterRegistry {
         register(DiscoDisaster.DEF, DiscoDisaster::new);
         register(StampedeDisaster.DEF, StampedeDisaster::new);
         register(NoJumpDisaster.DEF, NoJumpDisaster::new);
+        register(EnderDragonDisaster.DEF, EnderDragonDisaster::new);
+        register(BlackoutDisaster.DEF, BlackoutDisaster::new);
+        register(BatArmyDisaster.DEF, BatArmyDisaster::new);
     }
 
     private DisasterRegistry() {
@@ -85,6 +88,9 @@ public final class DisasterRegistry {
         DESCRIPTIONS.put("disco", "迪斯科舞池：必须持续移动，停下每秒掉 0.5 心");
         DESCRIPTIONS.put("stampede", "预警带（一条穿越场地的长方体区域）内会出现兽群，撞飞玩家并撞碎带内方块");
         DESCRIPTIONS.put("no-jump", "所有人无法起跳，跳跃键完全失效");
+        DESCRIPTIONS.put("ender-dragon", "召唤几只末影龙横冲直撞，沿途撞碎方块并产生飞溅");
+        DESCRIPTIONS.put("blackout", "全场停电，所有玩家失明");
+        DESCRIPTIONS.put("bat-army", "蝙蝠会贴到玩家头顶拉扯并扣血，攻击蝙蝠可以把它们赶走");
     }
 
     public static String description(String id) {

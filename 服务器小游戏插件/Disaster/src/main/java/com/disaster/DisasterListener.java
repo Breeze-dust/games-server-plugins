@@ -545,6 +545,26 @@ public final class DisasterListener implements Listener {
         }
     }
 
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onBatHit(EntityDamageByEntityEvent event) {
+        if (!(event.getEntity() instanceof org.bukkit.entity.Bat bat)) {
+            return;
+        }
+        if (!"bat-army".equals(EntityTag.get(bat, EntityTag.DISASTER))) {
+            return;
+        }
+        // 蝙蝠打不死，只会被赶走
+        event.setCancelled(true);
+        if (event.getDamager() instanceof Player player) {
+            DisasterArena arena = manager.arenaOf(player);
+            if (arena == null) {
+                return;
+            }
+            int seconds = arena.getSettings().getExtraInt("bat-army", "flee-seconds", 12);
+            com.disaster.disaster.impl.BatArmyDisaster.markFlee(bat, player, seconds);
+        }
+    }
+
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onJumpBlocked(PlayerJumpEvent event) {
         DisasterArena arena = manager.arenaOf(event.getPlayer());

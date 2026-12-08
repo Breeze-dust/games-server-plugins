@@ -35,6 +35,7 @@ public final class DisasterArenaSettings {
     private final Map<String, Double> damageMultipliers = new HashMap<>();
     private final Map<String, Double> powerMultipliers = new HashMap<>();
     private final Map<String, Boolean> persistent = new HashMap<>();
+    private final Map<String, Integer> earliest = new HashMap<>();
     private final Map<String, Map<String, Object>> extras = new HashMap<>();
     private final Map<String, String> descriptions = new HashMap<>();
     private final Map<String, String> broadcasts = new HashMap<>();
@@ -133,11 +134,14 @@ public final class DisasterArenaSettings {
             if (entry.isSet("persistent")) {
                 persistent.put(id, entry.getBoolean("persistent"));
             }
+            if (entry.isSet("earliest-seconds")) {
+                earliest.put(id, entry.getInt("earliest-seconds"));
+            }
             Map<String, Object> extra = new HashMap<>();
             for (String key : entry.getKeys(false)) {
                 if (Set.of("enabled", "weight", "max-triggers", "duration-seconds",
                         "multiplier", "damage-multiplier", "power-multiplier",
-                        "persistent").contains(key)) {
+                        "persistent", "earliest-seconds").contains(key)) {
                     continue;
                 }
                 extra.put(key, entry.get(key));
@@ -221,6 +225,11 @@ public final class DisasterArenaSettings {
     public int getMaxTriggers(String id) {
         int value = triggers.getOrDefault(id, 0);
         return value <= 0 ? Integer.MAX_VALUE : value;
+    }
+
+    /** 这个灾难在开局多少秒之后才允许出现（0 = 不限）。 */
+    public int getEarliestSeconds(String id) {
+        return Math.max(0, earliest.getOrDefault(id, 0));
     }
 
     public int getDurationSeconds(String id, int fallback) {

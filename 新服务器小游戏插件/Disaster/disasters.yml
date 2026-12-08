@@ -5,19 +5,21 @@
 #   duration-seconds: 持续秒数
 #   max-triggers: 整场最多出现几次（0 = 不限）
 #   persistent: true = 持续到对局结束（洪水/岩浆/缩圈/空袭类）
+#   earliest-seconds: 开局多少秒后才允许出现（0 = 不限）
 #   count: 每次刷新的确切数量（每秒刷新的灾难就是每秒数量）；damage-multiplier: 伤害倍率（1.0 = 默认）；power-multiplier: 爆炸破坏倍率（1.0 = 默认）
 # 改完执行 /disaster reload。
 
 # ---- 每种灾难的参数 ----
-# enabled: 是否进入抽取池；weight: 抽取权重；duration-seconds: 持续秒数；max-triggers: 整场最多出现几次（0 = 不限）；count: 每次刷新的确切数量
+# enabled: 是否进入抽取池；weight: 抽取权重；duration-seconds: 持续秒数；max-triggers: 整场最多出现几次（0 = 不限）；count: 每次刷新的确切数量；earliest-seconds: 开局多少秒后才允许出现
 disasters:
   # TNT 雨
   tnt-rain:
     enabled: true
+    earliest-seconds: 0      # 开局多少秒后才可能出现（0 = 不限）
     weight: 10
-    count: 8              # 每秒生成数量
+    count: 5              # 每秒生成数量
     damage-multiplier: 0.5
-    power-multiplier: 2.0
+    power-multiplier: 1.0
     duration-seconds: 12
     max-triggers: 3
     persistent: true          # 持续到对局结束
@@ -25,6 +27,7 @@ disasters:
   # 铁砧雨
   anvil-rain:
     enabled: true
+    earliest-seconds: 0      # 开局多少秒后才可能出现（0 = 不限）
     weight: 8
     count: 20             # 每秒生成数量
     damage-multiplier: 1.0
@@ -35,6 +38,7 @@ disasters:
   # 箭雨
   arrow-rain:
     enabled: true
+    earliest-seconds: 0      # 开局多少秒后才可能出现（0 = 不限）
     weight: 8
     count: 100             # 每秒生成数量
     damage-multiplier: 1.0
@@ -45,6 +49,7 @@ disasters:
   # 流星雨
   meteor-shower:
     enabled: true
+    earliest-seconds: 0      # 开局多少秒后才可能出现（0 = 不限）
     weight: 6
     count: 8              # 每秒生成数量
     damage-multiplier: 0.5
@@ -57,6 +62,7 @@ disasters:
   # 雷暴
   lightning-storm:
     enabled: true
+    earliest-seconds: 0      # 开局多少秒后才可能出现（0 = 不限）
     weight: 7
     count: 10              # 每秒新增的随机预警点
     damage-multiplier: 1.0
@@ -68,26 +74,31 @@ disasters:
   # 酸雨
   acid-rain:
     enabled: true
+    earliest-seconds: 0      # 开局多少秒后才可能出现（0 = 不限）
     weight: 6
     damage-multiplier: 1.0
     power-multiplier: 1.0
     duration-seconds: 15
     max-triggers: 1
+    damage-per-second: 1.0   # 露天玩家每秒受到的酸雨伤害
+    erode-per-second: 8      # 每秒随机侵蚀的露天方块数
   # 洪水上涨
   rising-flood:
     enabled: true
+    earliest-seconds: 0      # 开局多少秒后才可能出现（0 = 不限）
     weight: 7
     damage-multiplier: 1.0
     power-multiplier: 1.0
     duration-seconds: 20
     max-triggers: 1
     persistent: true          # 持续到对局结束
-    rise-interval-seconds: 2   # 每层上涨间隔（秒）
+    rise-interval-seconds: 4   # 每层上涨间隔（秒）
     blocks-per-pulse: 2048      # 每 tick 最多写多少方块
     damage-per-second: 1.0    # 泡在水里每秒受到的伤害
   # 岩浆上涨
   rising-lava:
     enabled: true
+    earliest-seconds: 0      # 开局多少秒后才可能出现（0 = 不限）
     weight: 6
     damage-multiplier: 1.0
     power-multiplier: 1.0
@@ -99,6 +110,7 @@ disasters:
   # 地板变岩浆
   floor-is-lava:
     enabled: true
+    earliest-seconds: 0      # 开局多少秒后才可能出现（0 = 不限）
     weight: 6
     damage-multiplier: 1.0
     power-multiplier: 1.0
@@ -108,6 +120,7 @@ disasters:
   # 易碎地面
   disappearing-blocks:
     enabled: true
+    earliest-seconds: 0      # 开局多少秒后才可能出现（0 = 不限）
     weight: 8
     damage-multiplier: 1.0
     power-multiplier: 1.0
@@ -116,6 +129,7 @@ disasters:
   # 塌陷
   sinkhole:
     enabled: true
+    earliest-seconds: 0      # 开局多少秒后才可能出现（0 = 不限）
     weight: 6
     damage-multiplier: 1.0
     power-multiplier: 1.0
@@ -130,6 +144,7 @@ disasters:
   # 龙卷风
   tornado:
     enabled: true
+    earliest-seconds: 0      # 开局多少秒后才可能出现（0 = 不限）
     weight: 7
     damage-multiplier: 1.0
     power-multiplier: 1.0
@@ -145,6 +160,7 @@ disasters:
   # 暴风雪
   blizzard:
     enabled: true
+    earliest-seconds: 0      # 开局多少秒后才可能出现（0 = 不限）
     weight: 7
     damage-multiplier: 1.0
     power-multiplier: 1.0
@@ -153,6 +169,7 @@ disasters:
   # SCP-001 破晓之时
   heatwave:
     enabled: true
+    earliest-seconds: 0      # 开局多少秒后才可能出现（0 = 不限）
     weight: 6
     damage-multiplier: 1.0
     power-multiplier: 1.0
@@ -161,6 +178,7 @@ disasters:
   # 缩圈
   shrinking-border:
     enabled: true
+    earliest-seconds: 0      # 开局多少秒后才可能出现（0 = 不限）
     weight: 7
     damage-multiplier: 1.0
     power-multiplier: 1.0
@@ -171,6 +189,7 @@ disasters:
   # 地雷
   landmines:
     enabled: true
+    earliest-seconds: 0      # 开局多少秒后才可能出现（0 = 不限）
     weight: 7
     count: 45              # 每秒生成数量
     damage-multiplier: 1.0
@@ -179,7 +198,8 @@ disasters:
     max-triggers: 1
   # 蜘蛛网
   cobwebs:
-    enabled: true
+    enabled: false
+    earliest-seconds: 0      # 开局多少秒后才可能出现（0 = 不限）
     weight: 3
     damage-multiplier: 1.0
     power-multiplier: 1.0
@@ -188,6 +208,7 @@ disasters:
   # 地震
   earthquake:
     enabled: true
+    earliest-seconds: 0      # 开局多少秒后才可能出现（0 = 不限）
     weight: 7
     count: 135             # 每秒生成数量
     damage-multiplier: 1.0
@@ -197,6 +218,7 @@ disasters:
   # 僵尸潮
   zombie-horde:
     enabled: true
+    earliest-seconds: 0      # 开局多少秒后才可能出现（0 = 不限）
     weight: 7
     count: 5               # 每名玩家身边数量
     damage-multiplier: 1.0
@@ -206,6 +228,7 @@ disasters:
   # 凋灵
   wither:
     enabled: true
+    earliest-seconds: 0      # 开局多少秒后才可能出现（0 = 不限）
     weight: 4
     damage-multiplier: 1.0
     power-multiplier: 1.0
@@ -214,6 +237,7 @@ disasters:
   # 掠夺者入侵
   pillager-invasion:
     enabled: true
+    earliest-seconds: 0      # 开局多少秒后才可能出现（0 = 不限）
     weight: 6
     count: 5               # 每名玩家身边数量
     damage-multiplier: 1.0
@@ -223,6 +247,7 @@ disasters:
   # 爆炸羊
   explosive-sheep:
     enabled: true
+    earliest-seconds: 0      # 开局多少秒后才可能出现（0 = 不限）
     weight: 6
     count: 10              # 同时在场数量
     damage-multiplier: 1.0
@@ -232,6 +257,7 @@ disasters:
   # 零重力
   zero-gravity:
     enabled: true
+    earliest-seconds: 0      # 开局多少秒后才可能出现（0 = 不限）
     weight: 6
     damage-multiplier: 1.0
     power-multiplier: 1.0
@@ -240,6 +266,7 @@ disasters:
   # 镜像操作
   mirror-controls:
     enabled: true
+    earliest-seconds: 0      # 开局多少秒后才可能出现（0 = 不限）
     weight: 4
     damage-multiplier: 1.0
     power-multiplier: 1.0
@@ -248,6 +275,7 @@ disasters:
   # 西蒙说
   simon-says:
     enabled: true
+    earliest-seconds: 0      # 开局多少秒后才可能出现（0 = 不限）
     weight: 4
     damage-multiplier: 1.0
     power-multiplier: 1.0
@@ -256,6 +284,7 @@ disasters:
   # 红绿灯
   red-light-green-light:
     enabled: true
+    earliest-seconds: 0      # 开局多少秒后才可能出现（0 = 不限）
     weight: 5
     damage-multiplier: 1.0
     power-multiplier: 1.0
@@ -264,6 +293,7 @@ disasters:
   # 大小变化
   size-change:
     enabled: true
+    earliest-seconds: 0      # 开局多少秒后才可能出现（0 = 不限）
     weight: 4
     damage-multiplier: 1.0
     power-multiplier: 1.0
@@ -272,6 +302,7 @@ disasters:
   # 核弹
   nuke:
     enabled: true
+    earliest-seconds: 0      # 开局多少秒后才可能出现（0 = 不限）
     weight: 2
     damage-multiplier: 1.0
     power-multiplier: 3.0
@@ -284,6 +315,7 @@ disasters:
   # 迪斯科
   disco:
     enabled: true
+    earliest-seconds: 0      # 开局多少秒后才可能出现（0 = 不限）
     weight: 5
     damage-multiplier: 1.0
     power-multiplier: 1.0
@@ -293,6 +325,7 @@ disasters:
   # 狂奔兽群
   stampede:
     enabled: true
+    earliest-seconds: 0      # 开局多少秒后才可能出现（0 = 不限）
     weight: 6
     damage-multiplier: 1.0
     power-multiplier: 1.0
@@ -309,10 +342,44 @@ disasters:
   # 禁止跳跃
   no-jump:
     enabled: true
+    earliest-seconds: 0      # 开局多少秒后才可能出现（0 = 不限）
     weight: 6
     damage-multiplier: 1.0
     power-multiplier: 1.0
     duration-seconds: 15
+    max-triggers: 2
+  # 末影龙
+  ender-dragon:
+    enabled: true
+    earliest-seconds: 0      # 开局多少秒后才可能出现（0 = 不限）
+    weight: 4
+    count: 3
+    damage-multiplier: 1.0
+    power-multiplier: 1.0
+    duration-seconds: 25
+    max-triggers: 1
+    blocks-per-pulse: 240    # 每 tick 最多撞碎多少方块
+  # 停电
+  blackout:
+    enabled: true
+    earliest-seconds: 0      # 开局多少秒后才可能出现（0 = 不限）
+    weight: 6
+    damage-multiplier: 1.0
+    power-multiplier: 1.0
+    duration-seconds: 15
+    max-triggers: 2
+  # 蝙蝠大军
+  bat-army:
+    enabled: true
+    earliest-seconds: 0      # 开局多少秒后才可能出现（0 = 不限）
+    weight: 6
+    count: 30
+    damage: 1.0              # 贴脸每次扣血
+    damage-cooldown-seconds: 1.0
+    flee-seconds: 12         # 被打后躲开该玩家的秒数
+    damage-multiplier: 1.0
+    power-multiplier: 1.0
+    duration-seconds: 20
     max-triggers: 2
 # ---- 灾难降临时的开场聊天播报（改完 /disaster reload；必须加引号） ----
 broadcasts:
@@ -322,6 +389,9 @@ broadcasts:
   meteor-shower: '&c&l流星雨 &7正在坠落！'
   lightning-storm: '&e&l雷暴 &7正在酝酿！注意脚下的落雷。'
   acid-rain: '&a&l酸雨 &7正在腐蚀一切！'
+  ender-dragon: '&5&l末影龙 &7撕裂了天空！'
+  blackout: '&0&l停电 &7——一片漆黑！'
+  bat-army: '&8&l蝙蝠大军 &7笼罩了场地！'
   rising-flood: '&9&l洪水 &7开始上涨！'
   rising-lava: '&c&l岩浆 &7开始上涨！'
   floor-is-lava: '&c&l地板变岩浆 &7——走过的路会变成岩浆，别停下！'
@@ -354,7 +424,10 @@ descriptions:
   arrow-rain: 箭矢从天而降，注意找掩体
   meteor-shower: 岩浆块从天砸下，落地爆炸起火并炸飞方块
   lightning-storm: 黄色预警出现 4 秒后落雷，顶棚下安全
-  acid-rain: 露天玩家持续中毒掉血，躲进遮蔽处可免疫
+  acid-rain: 露天玩家持续掉血，露天方块会被随机侵蚀
+  ender-dragon: 召唤几只末影龙横冲直撞，撞碎沿途方块并产生飞溅
+  blackout: 全场停电，所有玩家失明
+  bat-army: 蝙蝠会贴到玩家头顶拉扯并扣血，攻击蝙蝠可以把它们赶走
   rising-flood: 洪水持续上涨，直到淹没场地
   rising-lava: 岩浆持续上涨，接触即重伤
   floor-is-lava: 走过的地面会依次变黄、橙、红羊毛，最后变成岩浆

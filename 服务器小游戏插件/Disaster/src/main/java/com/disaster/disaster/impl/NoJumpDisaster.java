@@ -5,13 +5,19 @@ import com.disaster.disaster.DisasterContext;
 import com.disaster.disaster.DisasterDef;
 import com.hub.util.Chat;
 import org.bukkit.Bukkit;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.entity.Player;
 import org.bukkit.scheduler.BukkitTask;
-import org.bukkit.util.Vector;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
 
 /**
- * 禁止跳跃：跳跃事件被取消，并且每 tick 把向上速度清零，
- * 客户端就算先预测出起跳也会立刻被按回地面。开始时 title 提示，剩余时间显示在经验条上方。
+ * 禁止跳跃：把玩家的 JUMP_STRENGTH 属性设成 0（客户端同步生效，跳不起来），
+ * 同时取消跳跃事件兜底；结束时恢复原属性值。
+ * 开始时 title 提示，剩余时间显示在经验条上方。
  */
 public class NoJumpDisaster implements Disaster {
 
@@ -20,6 +26,7 @@ public class NoJumpDisaster implements Disaster {
 
     private int remaining;
     private BukkitTask task;
+    private final Map<UUID, Double> originalJump = new HashMap<>();
 
     @Override
     public DisasterDef def() {
@@ -33,20 +40,18 @@ public class NoJumpDisaster implements Disaster {
                 .getDurationSeconds(ctx.id(), DEF.defaultDurationSeconds()));
         for (Player player : ctx.alive()) {
             Chat.title(player, "&9&l禁止跳跃", "&7跳跃键已失效", 1);
+            disableJump(player);
         }
+        // 中途加入/复活的玩家也要按 0 处理
         task = Bukkit.getScheduler().runTaskTimer(ctx.plugin(), () -> {
             if (!ctx.arena().isLive()) {
                 cancelTask();
                 return;
             }
-            // 每 tick 把向上速度清零：客户端哪怕已经起跳也会立刻被按回地面
             for (Player player : ctx.alive()) {
-                Vector velocity = player.getVelocity();
-                if (velocity.getY() > 0.0) {
-                    player.setVelocity(new Vector(velocity.getX(), 0.0, velocity.getZ()));
-                }
+                disableJump(player);
             }
-        }, 1L, 1L);
+        }, 20L, 20L);
     }
 
     @Override
@@ -59,9 +64,33 @@ public class NoJumpDisaster implements Disaster {
     public void stop(DisasterContext ctx) {
         ctx.setNoJump(false);
         cancelTask();
+        for (Player player : ctx.arena().onlinePlayers()) {
+            restoreJump(player);
+        }
+        originalJump.clear();
         for (Player player : ctx.alive()) {
             Chat.title(player, "&a&l跳跃恢复", "&7可以起跳了", 1);
         }
+    }
+
+    private void disableJump(Player player) {
+        AttributeInstance attribute = player.getAttribute(Attribute.JUMP_STRENGTH);
+        if (attribute == null) {
+            return;
+        }
+        originalJump.putIfAbsent(player.getUniqueId(), attribute.getBaseValue());
+        if (attribute.getBaseValue() != 0.0) {
+            attribute.setBaseValue(0.0);
+        }
+    }
+
+    private void restoreJump(Player player) {
+        AttributeInstance attribute = player.getAttribute(Attribute.JUMP_STRENGTH);
+        if (attribute == null) {
+            return;
+        }
+        Double original = originalJump.get(player.getUniqueId());
+        attribute.setBaseValue(original != null ? original : 0.42);
     }
 
     private void cancelTask() {

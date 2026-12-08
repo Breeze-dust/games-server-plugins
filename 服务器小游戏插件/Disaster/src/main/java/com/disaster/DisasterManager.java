@@ -436,10 +436,44 @@ public final class DisasterManager {
         HubAPI.setGame(id, GAME);
         HubAPI.announceJoin(GAME, player.getName(), arena.getName());
         giveWaitItems(arena, player);
+        applyNoCollision(player);
         updateWaitCountdown(arena);
         reportArena(arena);
         Chat.send(player, "&a你加入了 &e" + arena.getDisplayName() + "&a，等待开始…");
         return true;
+    }
+
+    /** 玩家之间不互相挤压（整局都在一个 team 里，碰撞规则设成 NEVER）。 */
+    private void applyNoCollision(Player player) {
+        try {
+            org.bukkit.scoreboard.Scoreboard board =
+                    Bukkit.getScoreboardManager().getMainScoreboard();
+            org.bukkit.scoreboard.Team team = board.getTeam("disaster-nopush");
+            if (team == null) {
+                team = board.registerNewTeam("disaster-nopush");
+                team.setOption(org.bukkit.scoreboard.Team.Option.COLLISION_RULE,
+                        org.bukkit.scoreboard.Team.OptionStatus.NEVER);
+            }
+            team.addEntry(player.getName());
+        } catch (RuntimeException ignored) {
+            // 记分板异常不影响游戏
+        }
+    }
+
+    private void removeNoCollision(Player player) {
+        if (player == null) {
+            return;
+        }
+        try {
+            org.bukkit.scoreboard.Scoreboard board =
+                    Bukkit.getScoreboardManager().getMainScoreboard();
+            org.bukkit.scoreboard.Team team = board.getTeam("disaster-nopush");
+            if (team != null) {
+                team.removeEntry(player.getName());
+            }
+        } catch (RuntimeException ignored) {
+            // 记分板异常不影响游戏
+        }
     }
 
     private void giveWaitItems(DisasterArena arena, Player player) {
@@ -559,6 +593,7 @@ public final class DisasterManager {
             arena.getVote().removeVoter(id);
         }
         clearGameItems(player);
+        removeNoCollision(player);
 
         if (arena.getState() == DisasterArena.State.COUNTDOWN) {
             if (arena.getPlayers().size() < 2) {
@@ -1034,18 +1069,6 @@ public final class DisasterManager {
             }
             lines.add(new LiveSidebar.Line(side("&7&m" + ended + "&r"), score--));
         }
-        for (UUID id : arena.getAlive()) {
-            if (lines.size() >= 14) {
-                break;
-            }
-            Player player = Bukkit.getPlayer(id);
-            if (player == null) {
-                continue;
-            }
-            // 显示 0–20 的原始血量，不再除以 2
-            lines.add(new LiveSidebar.Line(side("&f" + player.getName() + " &c"
-                    + (int) Math.ceil(player.getHealth())), score--));
-        }
         sidebar.update("disaster:" + arena.getName(), "&c&l末日降临",
                 new ArrayList<>(arena.getPlayers()), lines);
     }
@@ -1254,6 +1277,7 @@ public final class DisasterManager {
             Player player = Bukkit.getPlayer(id);
             playerArena.remove(id);
             HubAPI.clearGame(id);
+            removeNoCollision(player);
             if (player != null && player.isOnline()) {
                 player.setGameMode(GameMode.SURVIVAL);
                 player.setHealth(20.0);
