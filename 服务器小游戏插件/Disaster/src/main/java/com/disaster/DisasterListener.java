@@ -231,6 +231,11 @@ public final class DisasterListener implements Listener {
         }
         event.blockList().removeIf(block -> !arena.isInside(block.getLocation(), 0));
         spawnExplosionDebris(arena, event.getLocation(), event.blockList());
+        // 环境破坏不掉落物品：自己清掉方块，再把爆炸的破坏列表清空
+        for (Block block : event.blockList()) {
+            block.setType(Material.AIR, false);
+        }
+        event.blockList().clear();
     }
 
 
@@ -340,6 +345,10 @@ public final class DisasterListener implements Listener {
             return;
         }
         event.blockList().removeIf(block -> !arena.isInside(block.getLocation(), 0));
+        for (Block block : event.blockList()) {
+            block.setType(Material.AIR, false);
+        }
+        event.blockList().clear();
     }
 
     // ---------- 伤害 / 死亡 ----------

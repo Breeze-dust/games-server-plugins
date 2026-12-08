@@ -28,6 +28,8 @@ public class DisappearingBlocksDisaster implements Disaster {
             "sinkhole");
 
     private static final int MAX_STAGE = 4;
+    /** 固定的虚拟挖掘者 id：让裂痕挂在"别的实体"名下，不会被玩家自身的挖掘状态清掉。 */
+    private static final int CRACK_SOURCE = 2_000_000;
 
     private final Map<String, Integer> stages = new HashMap<>();
     private BukkitTask refreshTask;
@@ -113,7 +115,7 @@ public class DisappearingBlocksDisaster implements Disaster {
                 int next = entry.getValue() + 1;
                 if (next >= MAX_STAGE) {
                     clearCracks(arena, block.getLocation());
-                    block.breakNaturally();
+                    breakWithoutDrop(block);
                     iterator.remove();
                     continue;
                 }
@@ -148,7 +150,7 @@ public class DisappearingBlocksDisaster implements Disaster {
         int next = stage + 1;
         if (next >= MAX_STAGE) {
             clearCracks(ctx.arena(), block.getLocation());
-            block.breakNaturally();
+            breakWithoutDrop(block);
             stages.remove(key);
             return;
         }
@@ -160,6 +162,17 @@ public class DisappearingBlocksDisaster implements Disaster {
                 block.getLocation().add(0.5, 0.5, 0.5), 8, 0.3, 0.3, 0.3, 0.0, data);
         world.playSound(block.getLocation(),
                 data.getSoundGroup().getHitSound(), 0.6f, 0.8f);
+    }
+
+    /** 破坏方块但不掉落物品（环境破坏不该刷物品）。 */
+    private static void breakWithoutDrop(Block block) {
+        BlockData data = block.getBlockData();
+        World world = block.getWorld();
+        world.spawnParticle(Particle.BLOCK,
+                block.getLocation().add(0.5, 0.5, 0.5), 12, 0.3, 0.3, 0.3, 0.0, data);
+        world.playSound(block.getLocation(),
+                data.getSoundGroup().getBreakSound(), 0.8f, 0.9f);
+        block.setType(Material.AIR, false);
     }
 
     private void refreshCracks(DisasterContext ctx) {
@@ -211,14 +224,14 @@ public class DisappearingBlocksDisaster implements Disaster {
         for (Player player : arena.onlinePlayers()) {
             if (player.getWorld() == loc.getWorld()
                     && player.getLocation().distanceSquared(loc) <= 64.0 * 64.0) {
-                player.sendBlockDamage(loc.clone(), progress);
+                player.sendBlockDamage(loc.clone(), progress, CRACK_SOURCE);
             }
         }
     }
 
     private void clearCracks(DisasterArena arena, Location loc) {
         for (Player player : arena.onlinePlayers()) {
-            player.sendBlockDamage(loc.clone(), 0.0f);
+            player.sendBlockDamage(loc.clone(), 0.0f, CRACK_SOURCE);
         }
     }
 

@@ -23,6 +23,8 @@ public class SinkholeDisaster implements Disaster {
             "disappearing-blocks", "earthquake", "rising-flood", "rising-lava");
 
     private static final int MAX_STAGE = 4;
+    /** 固定的虚拟挖掘者 id：裂痕不会被玩家自身挖掘状态清掉。 */
+    private static final int CRACK_SOURCE = 2_000_001;
 
     private static final class Crack {
         int stage = 1;
@@ -243,14 +245,14 @@ public class SinkholeDisaster implements Disaster {
         for (Player player : ctx.arena().onlinePlayers()) {
             if (player.getWorld() == loc.getWorld()
                     && player.getLocation().distanceSquared(loc) <= 48.0 * 48.0) {
-                player.sendBlockDamage(loc.clone(), progress);
+                player.sendBlockDamage(loc.clone(), progress, CRACK_SOURCE);
             }
         }
     }
 
     private void clearCracks(DisasterContext ctx, Location loc) {
         for (Player player : ctx.arena().onlinePlayers()) {
-            player.sendBlockDamage(loc.clone(), 0.0f);
+            player.sendBlockDamage(loc.clone(), 0.0f, CRACK_SOURCE);
         }
     }
 

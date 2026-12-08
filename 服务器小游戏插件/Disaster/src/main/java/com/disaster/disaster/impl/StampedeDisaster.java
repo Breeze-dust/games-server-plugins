@@ -123,6 +123,9 @@ public class StampedeDisaster implements Disaster {
                 : low + ctx.random().nextInt(high - low + 1);
         warning = true;
         warningEnd = timer + Math.max(1, ctx.extraInt("warning-seconds", 4));
+        ctx.plugin().getLogger().info("[stampede] 预警带 宽=" + bandWidth
+                + " Y=" + bandBaseY + "~" + (bandBaseY + bandRange - 1)
+                + " 方向=" + (bandXAxis ? "X" : "Z") + bandDir);
         ctx.broadcast("&c&l兽群警告 &7——红色标记区域内即将有兽群冲过！");
     }
 
