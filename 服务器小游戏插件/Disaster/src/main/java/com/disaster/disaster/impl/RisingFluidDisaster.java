@@ -5,6 +5,7 @@ import com.disaster.disaster.DisasterContext;
 import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.block.Block;
+import org.bukkit.entity.Player;
 
 /** 水位/岩浆位逐层上涨的共用实现：按预算逐列填空气，填完一层等几秒再升。 */
 abstract class RisingFluidDisaster implements Disaster {
@@ -47,6 +48,22 @@ abstract class RisingFluidDisaster implements Disaster {
         int maxY = ctx.arena().getMaxY();
         if (currentY > maxY) {
             return;
+        }
+        // 泡在流体里的玩家持续掉血（洪水默认开启，岩浆可自行配）
+        double fluidDamage = ctx.extraDouble("damage-per-second", 0.0);
+        if (fluidDamage > 0) {
+            for (Player player : ctx.alive()) {
+                if (player.getWorld() != world) {
+                    continue;
+                }
+                boolean inside = fluid == Material.WATER
+                        ? player.isInWater()
+                        : player.isInLava();
+                if (inside) {
+                    player.damage(ctx.damage(fluidDamage));
+                    ctx.tag(player, 4000L);
+                }
+            }
         }
         int budget = Math.max(1, ctx.extraInt("blocks-per-pulse", ctx.blocksPerPulse()));
         int maxInspect = (ctx.arena().getMaxX() - ctx.arena().getMinX() + 1)

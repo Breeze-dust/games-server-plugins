@@ -78,6 +78,7 @@ disasters:
     persistent: true          # 持续到对局结束
     rise-interval-seconds: 2   # 每层上涨间隔（秒）
     blocks-per-pulse: 128      # 每 tick 最多写多少方块
+    damage-per-second: 1.0    # 泡在水里每秒受到的伤害
   # 岩浆上涨
   rising-lava:
     enabled: true
