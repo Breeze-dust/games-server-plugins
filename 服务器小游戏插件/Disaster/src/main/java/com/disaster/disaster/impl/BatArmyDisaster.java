@@ -14,15 +14,18 @@ import org.bukkit.util.Vector;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * 蝙蝠大军：刷一批蝙蝠，飞到玩家头顶贴着，接触时拉扯玩家并扣血；
- * 玩家攻击蝙蝠会把它赶走一段时间。
+ * 蝙蝠大军：刷一批蝙蝠，各自锁定一个玩家（每个玩家最多 max-per-player 只），
+ * 飞到头顶贴着并拉扯、扣血；玩家攻击蝙蝠会把它赶走一段时间。
  */
 public class BatArmyDisaster implements Disaster {
 
@@ -44,7 +47,10 @@ public class BatArmyDisaster implements Disaster {
 
     private BukkitTask task;
     private final List<UUID> bats = new ArrayList<>();
+    /** 每只蝙蝠锁定的玩家（分散分配，不会全挤一个人）。 */
+    private final Map<UUID, UUID> assignment = new HashMap<>();
     private final Map<UUID, Long> lastDamageMs = new HashMap<>();
+    private final Map<UUID, Long> lastPullMs = new HashMap<>();
     private final Map<UUID, Vector> grabDir = new HashMap<>();
     private final Map<UUID, Float> grabbedWalkSpeed = new HashMap<>();
     private int damageCooldownMs = 1000;
@@ -74,7 +80,9 @@ public class BatArmyDisaster implements Disaster {
         }
         bats.clear();
         FLEE.clear();
+        assignment.clear();
         lastDamageMs.clear();
+        lastPullMs.clear();
         grabDir.clear();
         damageCooldownMs = Math.max(200, (int) (ctx.extraDouble("damage-cooldown-seconds", 1.0) * 1000));
         speed = Math.max(0.05, ctx.extraDouble("speed", 0.25));
@@ -91,7 +99,6 @@ public class BatArmyDisaster implements Disaster {
             Bat bat = world.spawn(spawn, Bat.class, entity -> {
                 entity.setAwake(true);
                 entity.setPersistent(true);
-                entity.setSilent(false);
             });
             ctx.track(bat);
             bats.add(bat.getUniqueId());
@@ -120,7 +127,9 @@ public class BatArmyDisaster implements Disaster {
             FLEE.remove(id);
         }
         bats.clear();
+        assignment.clear();
         lastDamageMs.clear();
+        lastPullMs.clear();
         grabDir.clear();
         for (Map.Entry<UUID, Float> entry : grabbedWalkSpeed.entrySet()) {
             Player player = Bukkit.getPlayer(entry.getKey());
@@ -145,8 +154,25 @@ public class BatArmyDisaster implements Disaster {
         }
         long now = System.currentTimeMillis();
         double damage = ctx.extraDouble("damage", 1.0);
-        java.util.Set<UUID> grabbedNow = new java.util.HashSet<>();
-        java.util.Map<UUID, Integer> cling = new java.util.HashMap<>();
+        List<Player> alive = new ArrayList<>(ctx.alive());
+
+        // 先统计每个玩家身上已经分配了几只蝙蝠
+        Map<UUID, Integer> load = new LinkedHashMap<>();
+        for (UUID batId : bats) {
+            UUID targetId = assignment.get(batId);
+            if (targetId == null) {
+                continue;
+            }
+            Player target = Bukkit.getPlayer(targetId);
+            if (target == null || !alive.contains(target)) {
+                assignment.remove(batId);
+                continue;
+            }
+            load.merge(targetId, 1, Integer::sum);
+        }
+
+        Set<UUID> grabbedNow = new HashSet<>();
+        Set<UUID> pulledNow = new HashSet<>();
         Iterator<UUID> iterator = bats.iterator();
         while (iterator.hasNext()) {
             UUID id = iterator.next();
@@ -155,13 +181,13 @@ public class BatArmyDisaster implements Disaster {
                 iterator.remove();
                 ctx.untrack(id);
                 FLEE.remove(id);
+                assignment.remove(id);
                 continue;
             }
             Flee flee = FLEE.get(id);
             if (flee != null && now < flee.until) {
                 Player scared = Bukkit.getPlayer(flee.player);
                 if (scared != null && scared.getWorld() == world) {
-                    // 远离打它的玩家
                     Vector away = bat.getLocation().toVector()
                             .subtract(scared.getLocation().toVector());
                     if (away.lengthSquared() < 0.01) {
@@ -177,31 +203,26 @@ public class BatArmyDisaster implements Disaster {
                 FLEE.remove(id);
             }
 
-            Player target = nearestPlayer(ctx, bat.getLocation());
-            if (target == null) {
-                continue;
-            }
-            int clinging = cling.getOrDefault(target.getUniqueId(), 0);
-            if (clinging >= maxPerPlayer) {
-                // 已经有足够多的蝙蝠锁着这个人了，其它蝙蝠自动远离
-                Vector away = bat.getLocation().toVector()
-                        .subtract(target.getLocation().toVector());
-                if (away.lengthSquared() < 0.01) {
-                    away = new Vector(1.0, 0.2, 0.0);
+            UUID targetId = assignment.get(id);
+            Player target = targetId == null ? null : Bukkit.getPlayer(targetId);
+            if (target == null || !alive.contains(target)) {
+                target = pickTarget(ctx, alive, load);
+                if (target == null) {
+                    wander(bat, world);
+                    continue;
                 }
-                Location avoid = bat.getLocation().add(away.normalize().multiply(speed));
-                bat.teleport(avoid);
-                continue;
+                assignment.put(id, target.getUniqueId());
+                load.merge(target.getUniqueId(), 1, Integer::sum);
+                targetId = target.getUniqueId();
             }
+
             Location head = target.getLocation().clone().add(0.0, 1.8, 0.0);
             Vector direction = head.toVector().subtract(bat.getLocation().toVector());
             double distance = direction.length();
             if (distance <= 1.6) {
-                cling.put(target.getUniqueId(), clinging + 1);
-                // 贴紧：沿固定方向拉扯玩家 + 扣血，同时锁住玩家自己的水平移动
-                grabbedNow.add(target.getUniqueId());
+                grabbedNow.add(targetId);
                 freezeWalk(target);
-                playerGrab(target, bat, ctx, now, damage);
+                playerGrab(target, bat, ctx, now, damage, pulledNow);
                 continue;
             }
             grabDir.remove(id);
@@ -209,6 +230,7 @@ public class BatArmyDisaster implements Disaster {
             next.setYaw(bat.getLocation().getYaw());
             bat.teleport(next);
         }
+
         // 不再被抓住的人恢复移动
         for (UUID id : new ArrayList<>(grabbedWalkSpeed.keySet())) {
             if (grabbedNow.contains(id)) {
@@ -222,6 +244,32 @@ public class BatArmyDisaster implements Disaster {
         }
     }
 
+    /** 选一个身上蝙蝠最少的玩家，最多每玩家 max-per-player 只。 */
+    private Player pickTarget(DisasterContext ctx, List<Player> alive, Map<UUID, Integer> load) {
+        Player best = null;
+        int bestLoad = Integer.MAX_VALUE;
+        for (Player player : alive) {
+            int current = load.getOrDefault(player.getUniqueId(), 0);
+            if (current >= maxPerPlayer) {
+                continue;
+            }
+            if (current < bestLoad) {
+                bestLoad = current;
+                best = player;
+            }
+        }
+        return best;
+    }
+
+    private void wander(Bat bat, World world) {
+        Location next = bat.getLocation().add(new Vector(
+                (Math.random() - 0.5) * speed, (Math.random() - 0.3) * speed * 0.5,
+                (Math.random() - 0.5) * speed));
+        if (world.getHighestBlockYAt(next) < next.getBlockY()) {
+            bat.teleport(next);
+        }
+    }
+
     private void freezeWalk(Player player) {
         if (grabbedWalkSpeed.containsKey(player.getUniqueId())) {
             return;
@@ -230,16 +278,25 @@ public class BatArmyDisaster implements Disaster {
         player.setWalkSpeed(0.0f);
     }
 
-    private void playerGrab(Player player, Bat bat, DisasterContext ctx, long now, double damage) {
-        Vector fixed = grabDir.get(bat.getUniqueId());
-        if (fixed == null) {
-            double angle = ctx.random().nextDouble(Math.PI * 2.0);
-            fixed = new Vector(Math.cos(angle), 0.0, Math.sin(angle));
-            grabDir.put(bat.getUniqueId(), fixed);
+    private void playerGrab(Player player, Bat bat, DisasterContext ctx, long now,
+                            double damage, Set<UUID> pulledNow) {
+        // 每个玩家每 tick 只被一只蝙蝠拉动，避免两股力互相拽来拽去
+        if (pulledNow.add(player.getUniqueId())) {
+            Long lastPull = lastPullMs.get(player.getUniqueId());
+            if (lastPull == null || now - lastPull >= 300L) {
+                lastPullMs.put(player.getUniqueId(), now);
+                Vector fixed = grabDir.get(bat.getUniqueId());
+                if (fixed == null) {
+                    double angle = ctx.random().nextDouble(Math.PI * 2.0);
+                    fixed = new Vector(Math.cos(angle), 0.0, Math.sin(angle));
+                    grabDir.put(bat.getUniqueId(), fixed);
+                }
+                // 直接设置速度（而不是叠加），缓慢拖动
+                player.setVelocity(new Vector(
+                        fixed.getX() * pullStrength * 3.0, 0.0,
+                        fixed.getZ() * pullStrength * 3.0));
+            }
         }
-        // 抓住期间始终朝同一个方向拉扯
-        Vector pull = new Vector(fixed.getX() * pullStrength, 0.08, fixed.getZ() * pullStrength);
-        player.setVelocity(player.getVelocity().add(pull));
         Long last = lastDamageMs.get(player.getUniqueId());
         if (last != null && now - last < damageCooldownMs) {
             return;
@@ -247,21 +304,5 @@ public class BatArmyDisaster implements Disaster {
         lastDamageMs.put(player.getUniqueId(), now);
         player.damage(ctx.damage(damage), bat);
         ctx.tag(player, 4000L);
-    }
-
-    private Player nearestPlayer(DisasterContext ctx, Location loc) {
-        Player nearest = null;
-        double best = Double.MAX_VALUE;
-        for (Player player : ctx.alive()) {
-            if (player.getWorld() != loc.getWorld()) {
-                continue;
-            }
-            double dist = player.getLocation().distanceSquared(loc);
-            if (dist < best) {
-                best = dist;
-                nearest = player;
-            }
-        }
-        return nearest;
     }
 }

@@ -95,11 +95,23 @@ public final class DisasterCommand implements TabExecutor {
                     if (templates.isEmpty()) {
                         Chat.send(player, "&7还没有模板地图，先让 OP 用 /disaster new <名字> 配一张。");
                     } else {
-                        Chat.send(player, "&e用法：/disaster create <模板> &7可选：" + String.join(", ", templates));
+                        Chat.send(player, "&e用法：/disaster create <模板|random> &7可选："
+                                + String.join(", ", templates));
                     }
                     return true;
                 }
-                manager().createRoom(player, args[1]);
+                String templateName = args[1];
+                if ("random".equalsIgnoreCase(templateName)) {
+                    List<String> templates = templateNames();
+                    if (templates.isEmpty()) {
+                        Chat.send(player, "&c当前没有任何模板地图，无法随机创建。");
+                        return true;
+                    }
+                    templateName = templates.get(java.util.concurrent.ThreadLocalRandom.current()
+                            .nextInt(templates.size()));
+                    Chat.send(player, "&7随机到模板：&e" + templateName);
+                }
+                manager().createRoom(player, templateName);
             }
             case "new" -> {
                 if (!admin(sender) || args.length < 2) {
@@ -427,7 +439,9 @@ public final class DisasterCommand implements TabExecutor {
                 return filter(List.of("create", "join", "list", "stop", "leave"), args[1]);
             }
             if ("create".equals(sub)) {
-                return filter(templateNames(), args[1]);
+                List<String> options = templateNames();
+                options.add("random");
+                return filter(options, args[1]);
             }
             if (List.of("join", "start", "stop", "remove", "display", "pos1", "pos2",
                     "lobby", "spectator", "save", "spawn", "template").contains(sub)) {

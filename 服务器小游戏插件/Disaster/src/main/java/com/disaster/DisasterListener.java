@@ -378,7 +378,7 @@ public final class DisasterListener implements Listener {
             if (damager instanceof Player attacker) {
                 DisasterArena attackerArena = manager.arenaOf(attacker);
                 if (attackerArena == arena && arena.isAlive(attacker.getUniqueId())) {
-                    if (!arena.isPvpEnabled()) {
+                    if (!arena.isPvpEnabled() && !isWerewolfFight(arena, attacker, victim)) {
                         event.setCancelled(true);
                         return;
                     }
@@ -391,7 +391,7 @@ public final class DisasterListener implements Listener {
                     && projectile.getShooter() instanceof Player attacker) {
                 DisasterArena attackerArena = manager.arenaOf(attacker);
                 if (attackerArena == arena && arena.isAlive(attacker.getUniqueId())) {
-                    if (!arena.isPvpEnabled()) {
+                    if (!arena.isPvpEnabled() && !isWerewolfFight(arena, attacker, victim)) {
                         event.setCancelled(true);
                         return;
                     }
@@ -447,6 +447,13 @@ public final class DisasterListener implements Listener {
             default -> {
             }
         }
+    }
+
+    /** 狼人参与的战斗始终允许（PVP 没投票开启时也一样），否则狼人拿剑也打不出伤害。 */
+    private static boolean isWerewolfFight(DisasterArena arena, Player attacker, Player victim) {
+        java.util.UUID wolf = arena.getWerewolf();
+        return wolf != null
+                && (wolf.equals(attacker.getUniqueId()) || wolf.equals(victim.getUniqueId()));
     }
 
     private static boolean isExplosion(EntityDamageEvent.DamageCause cause) {
