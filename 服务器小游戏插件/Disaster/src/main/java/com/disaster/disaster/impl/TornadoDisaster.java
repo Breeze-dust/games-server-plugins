@@ -61,6 +61,7 @@ public class TornadoDisaster implements Disaster {
     private Location center;
     private double dirX;
     private double dirZ;
+    private int turnIn;
     private int tick;
     private BukkitTask task;
     private final List<Orbiter> orbiters = new ArrayList<>();
@@ -74,10 +75,11 @@ public class TornadoDisaster implements Disaster {
 
     @Override
     public void start(DisasterContext ctx) {
-        Player player = ctx.randomAlive();
-        center = player != null ? groundAt(ctx, player.getLocation()) : ctx.randomGround(3.0);
+        // 场上随机地面点落地，不在玩家脚底生成
+        center = ctx.randomGround(4.0);
         dirX = ctx.random().nextDouble(-1.0, 1.0);
         dirZ = ctx.random().nextDouble(-1.0, 1.0);
+        turnIn = 3 + ctx.random().nextInt(3);
         tick = 0;
         lifted.clear();
         thrownUntil.clear();
@@ -91,6 +93,13 @@ public class TornadoDisaster implements Disaster {
     public void pulse(DisasterContext ctx) {
         if (center == null) {
             return;
+        }
+        // 时不时换个方向，走出不规则的随机路线
+        if (--turnIn <= 0) {
+            double angle = ctx.random().nextDouble(Math.PI * 2.0);
+            dirX = Math.cos(angle);
+            dirZ = Math.sin(angle);
+            turnIn = 3 + ctx.random().nextInt(3);
         }
         center = center.clone().add(dirX * 1.5, 0.0, dirZ * 1.5);
         if (!ctx.inside(center)) {
@@ -116,23 +125,6 @@ public class TornadoDisaster implements Disaster {
         }
         orbiters.clear();
         lifted.clear();
-    }
-
-    /** 落在玩家脚下的地面上；找不到地面时退回随机地面点。 */
-    private Location groundAt(DisasterContext ctx, Location loc) {
-        World world = loc.getWorld();
-        if (world == null) {
-            return ctx.randomGround(3.0);
-        }
-        int x = loc.getBlockX();
-        int z = loc.getBlockZ();
-        int start = Math.min(loc.getBlockY(), ctx.arena().getMaxY());
-        for (int y = start; y >= ctx.arena().getMinY(); y--) {
-            if (!world.getBlockAt(x, y, z).getType().isAir()) {
-                return new Location(world, x + 0.5, y + 1.0, z + 0.5);
-            }
-        }
-        return ctx.randomGround(3.0);
     }
 
     // ---------- 风柱外观 ----------

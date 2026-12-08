@@ -120,13 +120,17 @@ public class StampedeDisaster implements Disaster {
         int maxX = ctx.arena().getMaxX() - 1;
         int minZ = ctx.arena().getMinZ() + 1;
         int maxZ = ctx.arena().getMaxZ() - 1;
-        Particle.DustOptions dust = new Particle.DustOptions(org.bukkit.Color.RED, 1.2f);
+        Particle.DustOptions dust = new Particle.DustOptions(org.bukkit.Color.RED, 2.0f);
         for (int i = 0; i < 40; i++) {
             int x = minX + ctx.random().nextInt(Math.max(1, maxX - minX + 1));
             int z = minZ + ctx.random().nextInt(Math.max(1, maxZ - minZ + 1));
-            int y = bandBaseY + ctx.random().nextInt(bandRange);
+            int y = airY(world, x, z, bandBaseY, bandBaseY + bandRange - 1);
+            if (y < 0) {
+                continue;
+            }
             Location loc = new Location(world, x + 0.5, y + 0.5, z + 0.5);
-            world.spawnParticle(Particle.DUST, loc, 1, 0.0, 0.0, 0.0, 0.0, dust);
+            world.spawnParticle(Particle.DUST, loc, 2, 0.25, 0.25, 0.25, 0.0, dust);
+            world.spawnParticle(Particle.LAVA, loc, 1, 0.0, 0.0, 0.0, 0.0);
             // BLOCK_MARKER 必须带方块数据，用屏障显示禁止号
             world.spawnParticle(Particle.BLOCK_MARKER, loc, 1,
                     Material.BARRIER.createBlockData());
@@ -147,6 +151,7 @@ public class StampedeDisaster implements Disaster {
     private void spawnWave(DisasterContext ctx) {
         World world = ctx.arena().getWorld();
         if (world == null) {
+            ctx.plugin().getLogger().warning("[stampede] 场地世界为空，兽群取消");
             return;
         }
         int count = Math.max(4, ctx.scaled(ctx.extraInt("animal-count", 30)));
@@ -155,8 +160,12 @@ public class StampedeDisaster implements Disaster {
         int maxX = ctx.arena().getMaxX() - 1;
         int minZ = ctx.arena().getMinZ() + 1;
         int maxZ = ctx.arena().getMaxZ() - 1;
+        int topY = bandBaseY + bandRange - 1;
+        int spawned = 0;
         for (int i = 0; i < count; i++) {
             if (ctx.spawnedCount() >= ctx.entityCap()) {
+                ctx.plugin().getLogger().warning("[stampede] 实体达到上限 " + ctx.entityCap()
+                        + "，本波只生成 " + spawned + " 只");
                 break;
             }
             double t = (i + 0.5) / count;
@@ -169,22 +178,45 @@ public class StampedeDisaster implements Disaster {
                 z = bandDir > 0 ? minZ : maxZ;
                 x = minX + (int) Math.round(t * Math.max(0, maxX - minX));
             }
-            int y = bandBaseY + ctx.random().nextInt(bandRange);
-            Location spawn = new Location(world, x + 0.5, y, z + 0.5);
-            Entity entity = world.spawnEntity(spawn, types[ctx.random().nextInt(types.length)]);
-            if (!(entity instanceof LivingEntity animal)) {
-                entity.remove();
+            int y = airY(world, x, z, bandBaseY, topY);
+            if (y < 0) {
                 continue;
             }
-            animal.setGravity(false);
-            if (animal instanceof org.bukkit.entity.Mob mob) {
-                mob.setAI(false);
+            Location spawn = new Location(world, x + 0.5, y, z + 0.5);
+            try {
+                Entity entity = world.spawnEntity(spawn,
+                        types[ctx.random().nextInt(types.length)]);
+                if (!(entity instanceof LivingEntity animal)) {
+                    entity.remove();
+                    continue;
+                }
+                animal.setGravity(false);
+                if (animal instanceof org.bukkit.entity.Mob mob) {
+                    mob.setAI(false);
+                }
+                animal.setPersistent(false);
+                ctx.track(animal);
+                animals.add(animal.getUniqueId());
+                spawned++;
+            } catch (Throwable throwable) {
+                ctx.plugin().getLogger().warning("[stampede] 生成动物失败 ("
+                        + spawn.getBlockX() + "," + spawn.getBlockY() + "," + spawn.getBlockZ()
+                        + "): " + throwable);
             }
-            animal.setPersistent(false);
-            ctx.track(animal);
-            animals.add(animal.getUniqueId());
         }
+        ctx.plugin().getLogger().info("[stampede] 兽群生成 " + spawned + "/" + count
+                + " 只，区域 Y=" + bandBaseY + "~" + topY);
         ctx.broadcast("&6&l兽群冲过来了！");
+    }
+
+    /** 在区域内找一个空气格，避免动物生成在实心方块里看不见。 */
+    private static int airY(World world, int x, int z, int from, int to) {
+        for (int y = from; y <= to; y++) {
+            if (world.getBlockAt(x, y, z).getType().isAir()) {
+                return y;
+            }
+        }
+        return -1;
     }
 
     private void tick(DisasterContext ctx) {
