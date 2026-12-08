@@ -47,10 +47,11 @@ public class MeteorShowerDisaster implements Disaster {
                         Material.MAGMA_BLOCK.createBlockData());
                 meteor.setDropItem(false);
                 meteor.setHurtEntities(true);
+                // 斜向下：水平方向统一，垂直速度明显更快，落地时沿场地边方向滑出
                 meteor.setVelocity(new Vector(
-                        dirX * 0.3,
-                        -0.4 - ctx.random().nextDouble(0.5),
-                        dirZ * 0.3));
+                        dirX * 0.35,
+                        -1.4 - ctx.random().nextDouble(0.8),
+                        dirZ * 0.35));
                 ctx.track(meteor);
             }
         });
