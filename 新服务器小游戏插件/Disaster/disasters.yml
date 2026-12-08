@@ -16,8 +16,8 @@ disasters:
     enabled: true
     weight: 10
     count: 8              # 每秒生成数量
-    damage-multiplier: 1.0
-    power-multiplier: 4.0
+    damage-multiplier: 0.5
+    power-multiplier: 2.0
     duration-seconds: 12
     max-triggers: 3
     persistent: true          # 持续到对局结束
@@ -36,7 +36,7 @@ disasters:
   arrow-rain:
     enabled: true
     weight: 8
-    count: 10             # 每秒生成数量
+    count: 100             # 每秒生成数量
     damage-multiplier: 1.0
     power-multiplier: 1.0
     duration-seconds: 10
@@ -46,8 +46,8 @@ disasters:
   meteor-shower:
     enabled: true
     weight: 6
-    count: 45              # 每秒生成数量
-    damage-multiplier: 1.0
+    count: 8              # 每秒生成数量
+    damage-multiplier: 0.5
     power-multiplier: 1.0
     duration-seconds: 14
     max-triggers: 2
@@ -62,8 +62,9 @@ disasters:
     damage-multiplier: 1.0
     power-multiplier: 1.0
     duration-seconds: 10
-    max-triggers: 3
+    max-triggers: 1
     marker-seconds: 4      # 黄色预警出现后多久落雷
+    persistent: true
   # 酸雨
   acid-rain:
     enabled: true
@@ -71,7 +72,7 @@ disasters:
     damage-multiplier: 1.0
     power-multiplier: 1.0
     duration-seconds: 15
-    max-triggers: 2
+    max-triggers: 1
   # 洪水上涨
   rising-flood:
     enabled: true
@@ -79,10 +80,10 @@ disasters:
     damage-multiplier: 1.0
     power-multiplier: 1.0
     duration-seconds: 20
-    max-triggers: 2
+    max-triggers: 1
     persistent: true          # 持续到对局结束
-    rise-interval-seconds: 1   # 每层上涨间隔（秒）
-    blocks-per-pulse: 256      # 每 tick 最多写多少方块
+    rise-interval-seconds: 2   # 每层上涨间隔（秒）
+    blocks-per-pulse: 2048      # 每 tick 最多写多少方块
     damage-per-second: 1.0    # 泡在水里每秒受到的伤害
   # 岩浆上涨
   rising-lava:
@@ -91,10 +92,10 @@ disasters:
     damage-multiplier: 1.0
     power-multiplier: 1.0
     duration-seconds: 20
-    max-triggers: 2
+    max-triggers: 1
     persistent: true          # 持续到对局结束
-    rise-interval-seconds: 1   # 每层上涨间隔（秒）
-    blocks-per-pulse: 256      # 每 tick 最多写多少方块
+    rise-interval-seconds: 2   # 每层上涨间隔（秒）
+    blocks-per-pulse: 2048      # 每 tick 最多写多少方块
   # 地板变岩浆
   floor-is-lava:
     enabled: true
@@ -102,16 +103,16 @@ disasters:
     damage-multiplier: 1.0
     power-multiplier: 1.0
     duration-seconds: 12
-    max-triggers: 2
-    stage-seconds: 2          # 每一阶段（黄→橙→红→岩浆）的间隔秒数
+    max-triggers: 1
+    stage-seconds: 1          # 每一阶段（黄→橙→红→岩浆）的间隔秒数
   # 易碎地面
   disappearing-blocks:
     enabled: true
     weight: 8
     damage-multiplier: 1.0
     power-multiplier: 1.0
-    duration-seconds: 15
-    max-triggers: 2
+    duration-seconds: 20
+    max-triggers: 1
   # 塌陷
   sinkhole:
     enabled: true
@@ -119,7 +120,7 @@ disasters:
     damage-multiplier: 1.0
     power-multiplier: 1.0
     duration-seconds: 12
-    max-triggers: 2
+    max-triggers: 1
     persistent: true          # 持续到对局结束（坑扩到上限会换位置继续塌）
     radius-per-second: 0.35   # 每秒扩散的球体半径（越小越慢）
     max-radius: 128.0          # 最大半径
@@ -133,7 +134,7 @@ disasters:
     damage-multiplier: 1.0
     power-multiplier: 1.0
     duration-seconds: 15
-    max-triggers: 2
+    max-triggers: 1
     blocks-per-pulse: 24     # 每秒卷碎的方块数
     break-radius: 3          # 卷碎方块的半径
     break-height: 12         # 从底部往上卷碎的高度
@@ -148,15 +149,15 @@ disasters:
     damage-multiplier: 1.0
     power-multiplier: 1.0
     duration-seconds: 15
-    max-triggers: 2
+    max-triggers: 1
   # SCP-001 破晓之时
   heatwave:
     enabled: true
     weight: 6
     damage-multiplier: 1.0
     power-multiplier: 1.0
-    duration-seconds: 15
-    max-triggers: 2
+    duration-seconds: 5
+    max-triggers: 1
   # 缩圈
   shrinking-border:
     enabled: true
@@ -164,7 +165,7 @@ disasters:
     damage-multiplier: 1.0
     power-multiplier: 1.0
     duration-seconds: 20
-    max-triggers: 2
+    max-triggers: 1
     persistent: true          # 持续到对局结束
     shrink-per-second: 0.2     # 每秒收缩的半边长（边长每秒减少两倍）
   # 地雷
@@ -175,7 +176,7 @@ disasters:
     damage-multiplier: 1.0
     power-multiplier: 5.0
     duration-seconds: 15
-    max-triggers: 2
+    max-triggers: 1
   # 蜘蛛网
   cobwebs:
     enabled: true
@@ -192,7 +193,7 @@ disasters:
     damage-multiplier: 1.0
     power-multiplier: 1.0
     duration-seconds: 12
-    max-triggers: 2
+    max-triggers: 1
   # 僵尸潮
   zombie-horde:
     enabled: true
@@ -201,7 +202,7 @@ disasters:
     damage-multiplier: 1.0
     power-multiplier: 1.0
     duration-seconds: 18
-    max-triggers: 2
+    max-triggers: 1
   # 凋灵
   wither:
     enabled: true
@@ -218,7 +219,7 @@ disasters:
     damage-multiplier: 1.0
     power-multiplier: 1.0
     duration-seconds: 18
-    max-triggers: 2
+    max-triggers: 1
   # 爆炸羊
   explosive-sheep:
     enabled: true
@@ -227,7 +228,7 @@ disasters:
     damage-multiplier: 1.0
     power-multiplier: 4.0
     duration-seconds: 15
-    max-triggers: 2
+    max-triggers: 1
   # 零重力
   zero-gravity:
     enabled: true
@@ -235,7 +236,7 @@ disasters:
     damage-multiplier: 1.0
     power-multiplier: 1.0
     duration-seconds: 15
-    max-triggers: 2
+    max-triggers: 1
   # 镜像操作
   mirror-controls:
     enabled: true
@@ -287,7 +288,7 @@ disasters:
     damage-multiplier: 1.0
     power-multiplier: 1.0
     duration-seconds: 15
-    max-triggers: 2
+    max-triggers: 1
     move-threshold: 1.0        # 每秒移动不足这么多格就扣血
   # 狂奔兽群
   stampede:
@@ -296,8 +297,9 @@ disasters:
     damage-multiplier: 1.0
     power-multiplier: 1.0
     duration-seconds: 25
-    max-triggers: 2
+    max-triggers: 1
     vertical-range: 5           # 竖直范围（格）
+    band-width: 12              # 预警带宽度（垂直于冲锋方向）
     warning-seconds: 4          # 出现前的预警秒数
     spawn-interval-seconds: 12  # 两波兽群之间的间隔
     animal-count: 30            # 每波动物数量
@@ -327,7 +329,7 @@ broadcasts:
   sinkhole: '&8&l塌陷 &7——地面正在向下陷落，快离开！'
   tornado: '&7&l龙卷风 &7登陆了！'
   blizzard: '&b&l暴风雪 &7来袭，注意保暖！'
-  heatwave: '&6&lSCP-001 破晓之时 &7席卷全场，快找地方躲！'
+  heatwave: '&6&lSCP-001 破晓之时 &7烈日席卷全场，你无处可躲！'
   shrinking-border: '&e&l安全区正在收缩！'
   landmines: '&4&l地雷 &7被埋进了场地，小心脚下！'
   cobwebs: '&f&l蜘蛛网 &7铺满了地面！'
@@ -376,7 +378,7 @@ descriptions:
   size-change: 所有人体型随机变化
   nuke: 四分之一场地会先变黄再变橙，倒计时后整片消失
   disco: 迪斯科舞池：必须持续移动，停下每秒掉 0.5 心
-  stampede: 预报区域会出现兽群横穿场地，撞飞玩家并撞碎沿途方块
+  stampede: 预警带（一条穿越场地的长方体区域）内会出现兽群，撞飞玩家并撞碎带内方块
   no-jump: 所有人无法起跳，跳跃键完全失效
 
 # ---- 死亡播报 ----

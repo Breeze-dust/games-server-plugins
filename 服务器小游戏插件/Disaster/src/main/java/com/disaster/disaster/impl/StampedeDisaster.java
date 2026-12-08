@@ -25,7 +25,10 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.UUID;
 
-/** 狂奔兽群：预警后一群动物从地图一边跑到另一边，撞飞玩家并破坏沿途方块。 */
+/**
+ * 狂奔兽群：预警后一群动物从地图一侧冲向另一侧。
+ * 兽群只在一条「长方体」预警带里活动/破坏方块，不会推平整层高度。
+ */
 public class StampedeDisaster implements Disaster {
 
     public static final DisasterDef DEF = DisasterDef.of("stampede", "狂奔兽群", 25, 6);
@@ -38,6 +41,8 @@ public class StampedeDisaster implements Disaster {
     private int warningEnd;
     private int bandBaseY;
     private int bandRange;
+    private int bandCenter;
+    private int bandWidth;
     private boolean bandXAxis;
     private int bandDir;
     private int breakBudget;
@@ -76,10 +81,7 @@ public class StampedeDisaster implements Disaster {
 
     @Override
     public void stop(DisasterContext ctx) {
-        if (task != null) {
-            task.cancel();
-            task = null;
-        }
+        cancelTask();
         for (UUID id : new ArrayList<>(animals)) {
             Entity entity = Bukkit.getEntity(id);
             if (entity != null) {
@@ -109,11 +111,22 @@ public class StampedeDisaster implements Disaster {
                 Math.min(base, Math.max(ctx.arena().getMinY(), maxBase)));
         bandXAxis = ctx.random().nextBoolean();
         bandDir = ctx.random().nextBoolean() ? 1 : -1;
+        // 垂直于运动方向的一条带子，兽群只在这条带子里冲
+        int perpMin = bandXAxis ? ctx.arena().getMinZ() + 1 : ctx.arena().getMinX() + 1;
+        int perpMax = bandXAxis ? ctx.arena().getMaxZ() - 1 : ctx.arena().getMaxX() - 1;
+        int wanted = Math.max(2, ctx.extraInt("band-width", 12));
+        bandWidth = Math.max(2, Math.min(wanted, perpMax - perpMin + 1));
+        int low = perpMin + bandWidth / 2;
+        int high = perpMax - bandWidth / 2;
+        bandCenter = low >= high
+                ? (perpMin + perpMax) / 2
+                : low + ctx.random().nextInt(high - low + 1);
         warning = true;
         warningEnd = timer + Math.max(1, ctx.extraInt("warning-seconds", 4));
         ctx.broadcast("&c&l兽群警告 &7——红色标记区域内即将有兽群冲过！");
     }
 
+    /** 预警粒子铺满整个长方体预警带。 */
     private void showWarning(DisasterContext ctx) {
         World world = ctx.arena().getWorld();
         if (world == null) {
@@ -121,40 +134,50 @@ public class StampedeDisaster implements Disaster {
         }
         int left = Math.max(0, warningEnd - timer);
         for (Player player : ctx.alive()) {
-            if (inBand(ctx, player.getLocation())) {
+            if (inStrip(ctx, player.getLocation())) {
                 Chat.actionBar(player, "&c兽群 &7将在 &e" + left + "s &7后冲过这里");
             }
         }
-        int minX = ctx.arena().getMinX() + 1;
-        int maxX = ctx.arena().getMaxX() - 1;
-        int minZ = ctx.arena().getMinZ() + 1;
-        int maxZ = ctx.arena().getMaxZ() - 1;
         Particle.DustOptions dust = new Particle.DustOptions(org.bukkit.Color.RED, 2.0f);
-        for (int i = 0; i < 40; i++) {
-            int x = minX + ctx.random().nextInt(Math.max(1, maxX - minX + 1));
-            int z = minZ + ctx.random().nextInt(Math.max(1, maxZ - minZ + 1));
-            int y = airY(world, x, z, bandBaseY, bandBaseY + bandRange + 8);
-            if (y < 0) {
+        int alongMin = bandXAxis ? ctx.arena().getMinX() + 1 : ctx.arena().getMinZ() + 1;
+        int alongMax = bandXAxis ? ctx.arena().getMaxX() - 1 : ctx.arena().getMaxZ() - 1;
+        int perpMin = bandCenter - bandWidth / 2;
+        int perpMax = bandCenter + bandWidth / 2;
+        for (int i = 0; i < 120; i++) {
+            int along = alongMin + ctx.random().nextInt(Math.max(1, alongMax - alongMin + 1));
+            int perp = perpMin + ctx.random().nextInt(Math.max(1, perpMax - perpMin + 1));
+            int x = bandXAxis ? along : perp;
+            int z = bandXAxis ? perp : along;
+            int y = bandBaseY + ctx.random().nextInt(bandRange);
+            Block block = world.getBlockAt(x, y, z);
+            if (!block.getType().isAir()) {
+                continue;
+            }
+            if (!ctx.inside(block.getLocation())) {
                 continue;
             }
             Location loc = new Location(world, x + 0.5, y + 0.5, z + 0.5);
             world.spawnParticle(Particle.DUST, loc, 2, 0.25, 0.25, 0.25, 0.0, dust);
             world.spawnParticle(Particle.LAVA, loc, 1, 0.0, 0.0, 0.0, 0.0);
-            // BLOCK_MARKER 必须带方块数据，用屏障显示禁止号
             world.spawnParticle(Particle.BLOCK_MARKER, loc, 1,
                     Material.BARRIER.createBlockData());
         }
     }
 
-    private boolean inBand(DisasterContext ctx, Location loc) {
+    /** 位置是否落在预警带的长方体空间里。 */
+    private boolean inStrip(DisasterContext ctx, Location loc) {
         if (loc.getWorld() != ctx.arena().getWorld()) {
             return false;
         }
-        if (loc.getY() < bandBaseY || loc.getY() > bandBaseY + bandRange - 1) {
+        return inStrip(ctx, loc.getBlockX(), loc.getBlockY(), loc.getBlockZ());
+    }
+
+    private boolean inStrip(DisasterContext ctx, int x, int y, int z) {
+        if (y < bandBaseY || y >= bandBaseY + bandRange) {
             return false;
         }
-        return loc.getX() >= ctx.arena().getMinX() && loc.getX() <= ctx.arena().getMaxX() + 1
-                && loc.getZ() >= ctx.arena().getMinZ() && loc.getZ() <= ctx.arena().getMaxZ() + 1;
+        int perp = bandXAxis ? z : x;
+        return Math.abs(perp - bandCenter) <= bandWidth / 2;
     }
 
     private void spawnWave(DisasterContext ctx) {
@@ -165,10 +188,11 @@ public class StampedeDisaster implements Disaster {
         }
         int count = Math.max(4, ctx.extraInt("animal-count", 30));
         EntityType[] types = {EntityType.COW, EntityType.PIG, EntityType.SHEEP, EntityType.CHICKEN};
-        int minX = ctx.arena().getMinX() + 1;
-        int maxX = ctx.arena().getMaxX() - 1;
-        int minZ = ctx.arena().getMinZ() + 1;
-        int maxZ = ctx.arena().getMaxZ() - 1;
+        int axisMin = bandXAxis ? ctx.arena().getMinX() + 1 : ctx.arena().getMinZ() + 1;
+        int axisMax = bandXAxis ? ctx.arena().getMaxX() - 1 : ctx.arena().getMaxZ() - 1;
+        int start = bandDir > 0 ? axisMin : axisMax;
+        int perpMin = bandCenter - bandWidth / 2;
+        int perpMax = bandCenter + bandWidth / 2;
         int topY = bandBaseY + bandRange - 1;
         int spawned = 0;
         for (int i = 0; i < count; i++) {
@@ -177,21 +201,20 @@ public class StampedeDisaster implements Disaster {
                         + "，本波只生成 " + spawned + " 只");
                 break;
             }
-            double t = (i + 0.5) / count;
-            int x;
-            int z;
-            if (bandXAxis) {
-                x = bandDir > 0 ? minX : maxX;
-                z = minZ + (int) Math.round(t * Math.max(0, maxZ - minZ));
-            } else {
-                z = bandDir > 0 ? minZ : maxZ;
-                x = minX + (int) Math.round(t * Math.max(0, maxX - minX));
-            }
-            int y = airY(world, x, z, bandBaseY, topY + 8);
-            if (y < 0) {
-                continue;
+            // 只往小范围内随机，形成有疏密的兽群
+            int along = Math.max(axisMin, Math.min(axisMax, start + ctx.random().nextInt(-2, 3)));
+            int perp = perpMin + ctx.random().nextInt(Math.max(1, perpMax - perpMin + 1));
+            int x = bandXAxis ? along : perp;
+            int z = bandXAxis ? perp : along;
+            int y = bandBaseY + ctx.random().nextInt(bandRange);
+            if (!world.getBlockAt(x, y, z).getType().isAir()) {
+                y = airY(world, x, z, y, topY + 8);
+                if (y < 0) {
+                    continue;
+                }
             }
             Location spawn = new Location(world, x + 0.5, y, z + 0.5);
+            spawn.setYaw(yaw());
             try {
                 Entity entity = world.spawnEntity(spawn,
                         types[ctx.random().nextInt(types.length)]);
@@ -228,12 +251,16 @@ public class StampedeDisaster implements Disaster {
         return -1;
     }
 
+    private float yaw() {
+        if (bandXAxis) {
+            return bandDir > 0 ? -90.0f : 90.0f;
+        }
+        return bandDir > 0 ? 0.0f : 180.0f;
+    }
+
     private void tick(DisasterContext ctx) {
         if (!ctx.arena().isLive()) {
-            if (task != null) {
-                task.cancel();
-                task = null;
-            }
+            cancelTask();
             return;
         }
         World world = ctx.arena().getWorld();
@@ -257,20 +284,24 @@ public class StampedeDisaster implements Disaster {
                 continue;
             }
             animal.setGravity(false);
-            animal.setVelocity(direction);
+            // 直接推进位置：比 setVelocity 更可靠，同时朝运动方向转身
             Location loc = animal.getLocation();
-            if (outOfMap(ctx, loc)) {
+            Location next = loc.clone().add(direction);
+            next.setYaw(yaw());
+            next.setPitch(0.0f);
+            animal.teleport(next);
+            if (outOfMap(ctx, next)) {
                 animal.remove();
                 iterator.remove();
                 ctx.arena().untrackEntity(id);
                 continue;
             }
             for (int i = 0; i < breakPerAnimal && breakBudget > 0; i++) {
-                breakBlock(ctx, world, loc, direction);
+                breakBlock(ctx, world, next, direction);
             }
             for (Player player : ctx.alive()) {
                 if (player.getWorld() != world
-                        || player.getLocation().distanceSquared(loc) > 9.0) {
+                        || player.getLocation().distanceSquared(next) > 9.0) {
                     continue;
                 }
                 Vector push = new Vector(direction.getX(), 0.0, direction.getZ());
@@ -303,6 +334,9 @@ public class StampedeDisaster implements Disaster {
         int x = loc.getBlockX() + dx;
         int y = loc.getBlockY() + ctx.random().nextInt(-1, 2);
         int z = loc.getBlockZ() + dz;
+        if (!inStrip(ctx, x, y, z)) {
+            return;
+        }
         Block block = world.getBlockAt(x, y, z);
         if (!ctx.inside(block.getLocation())) {
             return;
@@ -323,5 +357,12 @@ public class StampedeDisaster implements Disaster {
         EntityTag.tag(debris, EntityTag.ARENA, ctx.arena().getName());
         EntityTag.tag(debris, EntityTag.DISASTER, "debris");
         breakBudget--;
+    }
+
+    private void cancelTask() {
+        if (task != null) {
+            task.cancel();
+            task = null;
+        }
     }
 }

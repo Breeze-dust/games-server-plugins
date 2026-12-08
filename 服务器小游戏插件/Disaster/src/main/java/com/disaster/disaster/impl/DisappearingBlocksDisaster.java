@@ -58,9 +58,9 @@ public class DisappearingBlocksDisaster implements Disaster {
                 crack(ctx, block);
             }
         });
-        // 裂痕每 5 tick 重发一次，避免被客户端刷掉
+        // 裂痕每 2 tick 重发一次，避免被客户端刷掉
         refreshTask = Bukkit.getScheduler().runTaskTimer(ctx.plugin(),
-                () -> refreshCracks(ctx), 5L, 5L);
+                () -> refreshCracks(ctx), 2L, 2L);
     }
 
     @Override
@@ -210,7 +210,7 @@ public class DisappearingBlocksDisaster implements Disaster {
     private void showCracksNear(DisasterArena arena, Location loc, float progress) {
         for (Player player : arena.onlinePlayers()) {
             if (player.getWorld() == loc.getWorld()
-                    && player.getLocation().distanceSquared(loc) <= 48.0 * 48.0) {
+                    && player.getLocation().distanceSquared(loc) <= 64.0 * 64.0) {
                 player.sendBlockDamage(loc.clone(), progress);
             }
         }
