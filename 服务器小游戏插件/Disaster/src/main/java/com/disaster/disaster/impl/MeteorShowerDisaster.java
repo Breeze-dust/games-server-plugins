@@ -14,6 +14,9 @@ public class MeteorShowerDisaster implements Disaster {
     public static final DisasterDef DEF = DisasterDef.of("meteor-shower", "流星雨", 14, 6,
             "rising-lava", "zero-gravity");
 
+    private double dirX;
+    private double dirZ;
+
     @Override
     public DisasterDef def() {
         return DEF;
@@ -21,6 +24,10 @@ public class MeteorShowerDisaster implements Disaster {
 
     @Override
     public void start(DisasterContext ctx) {
+        // 本局的流星统一朝一个随机水平方向飞
+        double angle = ctx.random().nextDouble() * Math.PI * 2.0;
+        dirX = Math.cos(angle);
+        dirZ = Math.sin(angle);
         ctx.broadcast("&c&l流星雨 &7正在坠落！");
     }
 
@@ -41,9 +48,9 @@ public class MeteorShowerDisaster implements Disaster {
                 meteor.setDropItem(false);
                 meteor.setHurtEntities(true);
                 meteor.setVelocity(new Vector(
-                        ctx.random().nextDouble(-0.25, 0.25),
+                        dirX * 0.3,
                         -0.4 - ctx.random().nextDouble(0.5),
-                        ctx.random().nextDouble(-0.25, 0.25)));
+                        dirZ * 0.3));
                 ctx.track(meteor);
             }
         });
