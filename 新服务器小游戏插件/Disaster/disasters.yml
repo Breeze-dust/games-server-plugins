@@ -101,7 +101,7 @@ disasters:
     duration-seconds: 12
     max-triggers: 2
     stage-seconds: 2          # 每一阶段（黄→橙→红→岩浆）的间隔秒数
-  # 消失方块
+  # 易碎地面
   disappearing-blocks:
     enabled: true
     weight: 8
@@ -321,7 +321,7 @@ death-messages:
   rising-flood: '&c{player} 被洪水淹没了。'
   rising-lava: '&c{player} 被上涨的岩浆吞没了。'
   floor-is-lava: '&c{player} 才发现地板是岩浆。'
-  disappearing-blocks: '&c{player} 脚下的方块消失了。'
+  disappearing-blocks: '&c{player} 脚下的地面碎裂了。'
   sinkhole: '&c{player} 掉进了塌陷的深坑。'
   tornado: '&c{player} 被龙卷风卷走了。'
   blizzard: '&c{player} 在暴风雪中冻僵了。'
