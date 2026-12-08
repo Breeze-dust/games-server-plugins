@@ -39,22 +39,13 @@ disasters:
     power-multiplier: 1.0
     duration-seconds: 10
     max-triggers: 3
-  # 火球雨
-  fireball-shower:
-    enabled: true
-    weight: 8
-    multiplier: 30.0
-    damage-multiplier: 1.0
-    power-multiplier: 5.333
-    duration-seconds: 12
-    max-triggers: 3
   # 流星雨
   meteor-shower:
     enabled: true
     weight: 6
     multiplier: 30.0
     damage-multiplier: 1.0
-    power-multiplier: 5.333
+    power-multiplier: 1.0
     duration-seconds: 14
     max-triggers: 2
   # 雷暴
@@ -323,7 +314,6 @@ death-messages:
   tnt-rain: '&c{player} 被 TNT 雨炸飞了。'
   anvil-rain: '&c{player} 被铁砧砸扁了。'
   arrow-rain: '&c{player} 被箭雨射穿了。'
-  fireball-shower: '&c{player} 被火球轰成了灰。'
   meteor-shower: '&c{player} 被流星砸中了。'
   lightning-storm: '&c{player} 被雷劈了。'
   acid-rain: '&c{player} 在酸雨中溶化了。'
