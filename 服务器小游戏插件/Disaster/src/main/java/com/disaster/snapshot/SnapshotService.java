@@ -29,6 +29,7 @@ public final class SnapshotService {
     private final DisasterPlugin plugin;
     private final DisasterArena arena;
     private ArenaSnapshot snapshot = new ArenaSnapshot();
+    private final java.util.Map<Long, org.bukkit.block.BlockState> tileEntities = new java.util.HashMap<>();
     private boolean initialized;
 
     public SnapshotService(DisasterPlugin plugin, DisasterArena arena) {
@@ -79,6 +80,20 @@ public final class SnapshotService {
             }
         }
         snapshot = fresh;
+        tileEntities.clear();
+        for (int cx = arena.getMinX() >> 4; cx <= arena.getMaxX() >> 4; cx++) {
+            for (int cz = arena.getMinZ() >> 4; cz <= arena.getMaxZ() >> 4; cz++) {
+                for (org.bukkit.block.BlockState state : world.getChunkAt(cx, cz).getTileEntities()) {
+                    if (state.getX() < arena.getMinX() || state.getX() > arena.getMaxX()
+                            || state.getY() < arena.getMinY() || state.getY() > arena.getMaxY()
+                            || state.getZ() < arena.getMinZ() || state.getZ() > arena.getMaxZ()) {
+                        continue;
+                    }
+                    tileEntities.put(ArenaSnapshot.pack(state.getX(), state.getY(), state.getZ()),
+                            state.copy());
+                }
+            }
+        }
         initialized = true;
         return snapshot.size();
     }
@@ -143,6 +158,7 @@ public final class SnapshotService {
                             x++;
                             if (x > maxX) {
                                 cancel();
+                                applyTileEntities(world);
                                 refreshChunks(world);
                                 if (onDone != null) {
                                     onDone.run();
@@ -154,6 +170,22 @@ public final class SnapshotService {
                 }
             }
         }.runTaskTimer(plugin, 1L, 1L);
+    }
+
+    /** 方块数据里不含方块实体 NBT（头颅皮肤、告示牌文字、箱子内容），还原后要按原位置补回去。 */
+    private void applyTileEntities(World world) {
+        for (java.util.Map.Entry<Long, org.bukkit.block.BlockState> entry : tileEntities.entrySet()) {
+            long key = entry.getKey();
+            int x = (int) (key >> 38);
+            int y = (int) ((key >> 26) & 0xFFF);
+            int z = (int) (key & 0x3FFFFFF);
+            try {
+                entry.getValue().copy(new Location(world, x, y, z)).update(true, false);
+            } catch (RuntimeException ex) {
+                plugin.getLogger().warning("还原方块实体失败 (" + x + "," + y + "," + z + "): "
+                        + ex.getMessage());
+            }
+        }
     }
 
     private void refreshChunks(World world) {
