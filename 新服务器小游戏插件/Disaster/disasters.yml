@@ -127,8 +127,10 @@ disasters:
     power-multiplier: 1.0
     duration-seconds: 12
     max-triggers: 2
-    depth: 2                  # 向下塌陷的格数
-    radius: 2                 # 塌陷半径
+    radius-per-second: 1.5    # 每秒扩散的球体半径
+    max-radius: 12.0          # 最大半径
+    damage-per-second: 1.0    # 球体内每秒伤害
+    blocks-per-pulse: 512     # 每秒最多破坏方块数
   # 龙卷风
   tornado:
     enabled: true
@@ -295,8 +297,25 @@ disasters:
     duration-seconds: 15
     max-triggers: 2
     move-threshold: 1.0        # 每秒移动不足这么多格就扣血
+  # 狂奔兽群
+  stampede:
+    enabled: true
+    weight: 6
+    multiplier: 1.0
+    damage-multiplier: 1.0
+    power-multiplier: 1.0
+    duration-seconds: 25
+    max-triggers: 2
+    vertical-range: 5           # 竖直范围（格）
+    warning-seconds: 4          # 出现前的预警秒数
+    spawn-interval-seconds: 12  # 两波兽群之间的间隔
+    animal-count: 30            # 每波动物数量
+    speed: 0.45                 # 每 tick 移动速度
+    block-break-per-tick: 2     # 每只动物每 tick 破坏方块数
+    player-damage: 2.0          # 被撞伤害
 # ---- 死亡播报 ----
 death-messages:
+  stampede: '&c{player} 被狂奔的兽群撞飞了。'
   disco: '&7{player} 在迪斯科里停下了舞步。'
   generic: '&7{player} 倒下了。'
   pvp: '&7{player} 被 {killer} 击杀了。'

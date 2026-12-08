@@ -6,11 +6,17 @@ import com.disaster.disaster.DisasterDef;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
+import org.bukkit.block.Block;
+import org.bukkit.entity.Player;
 
+/** 塌陷：选中一个点，球体范围随时间向外扩散破坏，圈内持续掉血。 */
 public class SinkholeDisaster implements Disaster {
 
-    public static final DisasterDef DEF = DisasterDef.of("sinkhole", "塌陷", 12, 6,
+    public static final DisasterDef DEF = DisasterDef.of("sinkhole", "塌陷", 20, 6,
             "disappearing-blocks", "earthquake");
+
+    private Location center;
+    private double radius;
 
     @Override
     public DisasterDef def() {
@@ -19,37 +25,63 @@ public class SinkholeDisaster implements Disaster {
 
     @Override
     public void start(DisasterContext ctx) {
-        ctx.broadcast("&8&l地面开始随机塌陷！");
+        center = ctx.randomGround(4.0);
+        radius = 0.0;
+        if (center == null) {
+            return;
+        }
+        ctx.broadcast("&8&l塌陷 &7——地面正在向下陷落，快离开！");
     }
 
     @Override
     public void pulse(DisasterContext ctx) {
-        // 随机挑场地里的地面，不追人；每秒 30 个坑
-        int count = ctx.scaled(1);
-        for (int i = 0; i < count; i++) {
-            carve(ctx);
-        }
-    }
-
-    private void carve(DisasterContext ctx) {
-        Location center = ctx.randomGround(3.0);
         if (center == null) {
             return;
         }
-        World world = center.getWorld();
-        int radius = Math.max(1, ctx.extraInt("radius", 2));
-        int depth = Math.max(1, ctx.extraInt("depth", 2));
-        for (int dx = -radius; dx <= radius; dx++) {
-            for (int dz = -radius; dz <= radius; dz++) {
-                if (dx * dx + dz * dz > radius * radius) {
-                    continue;
-                }
-                for (int dy = 1; dy <= depth; dy++) {
-                    Location loc = center.clone().add(dx, -dy, dz);
+        World world = ctx.arena().getWorld();
+        if (world == null) {
+            return;
+        }
+        double grow = Math.max(0.2, ctx.extraDouble("radius-per-second", 1.5));
+        double maxRadius = Math.max(2.0, ctx.extraDouble("max-radius", 12.0));
+        radius = Math.min(maxRadius, radius + grow);
+        int budget = Math.max(16, ctx.extraInt("blocks-per-pulse", 512));
+
+        int r = (int) Math.ceil(radius);
+        int bx = center.getBlockX();
+        int by = center.getBlockY();
+        int bz = center.getBlockZ();
+        double radiusSq = radius * radius;
+        for (int dx = -r; dx <= r && budget > 0; dx++) {
+            for (int dy = -r; dy <= r && budget > 0; dy++) {
+                for (int dz = -r; dz <= r && budget > 0; dz++) {
+                    if (dx * dx + dy * dy + dz * dz > radiusSq) {
+                        continue;
+                    }
+                    Location loc = new Location(world, bx + dx, by + dy, bz + dz);
                     if (!ctx.inside(loc)) {
                         continue;
                     }
-                    world.getBlockAt(loc).setType(Material.AIR, false);
+                    Block block = loc.getBlock();
+                    Material type = block.getType();
+                    if (type.isAir() || type == Material.BEDROCK) {
+                        continue;
+                    }
+                    block.setType(Material.AIR, false);
+                    budget--;
+                }
+            }
+        }
+
+        double damage = ctx.extraDouble("damage-per-second", 1.0);
+        if (damage > 0) {
+            for (Player player : ctx.alive()) {
+                if (player.getWorld() != world) {
+                    continue;
+                }
+                if (player.getLocation().distanceSquared(center) <= radiusSq) {
+                    player.damage(ctx.damage(damage));
+                    ctx.tag(player, 4000L);
                 }
             }
         }

@@ -47,6 +47,7 @@ public final class DisasterRegistry {
         register(SizeChangeDisaster.DEF, SizeChangeDisaster::new);
         register(NukeDisaster.DEF, NukeDisaster::new);
         register(DiscoDisaster.DEF, DiscoDisaster::new);
+        register(StampedeDisaster.DEF, StampedeDisaster::new);
     }
 
     private DisasterRegistry() {
@@ -83,6 +84,7 @@ public final class DisasterRegistry {
         DESCRIPTIONS.put("size-change", "所有人体型随机变化");
         DESCRIPTIONS.put("nuke", "倒计时后在场地中心核爆");
         DESCRIPTIONS.put("disco", "迪斯科舞池：必须持续移动，停下每秒掉 0.5 心");
+        DESCRIPTIONS.put("stampede", "预报区域会出现兽群横穿场地，撞飞玩家并撞碎沿途方块");
     }
 
     public static String description(String id) {
