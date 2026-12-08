@@ -191,7 +191,8 @@ public final class DisasterListener implements Listener {
         // 地震的飞溅碎片落地后直接消失，不铺方块
         String debrisTag = EntityTag.get(entity, EntityTag.DISASTER);
         if (entity instanceof FallingBlock
-                && ("earthquake".equals(debrisTag) || "debris".equals(debrisTag))) {
+                && ("earthquake".equals(debrisTag) || "tornado".equals(debrisTag)
+                || "debris".equals(debrisTag))) {
             // 碎片在场地内落地正常堆方块；落到场外则取消，避免污染地图外面
             if (manager.arenaAt(event.getBlock().getLocation()) == null) {
                 event.setCancelled(true);

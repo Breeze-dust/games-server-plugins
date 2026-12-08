@@ -64,7 +64,7 @@ public final class DisasterRegistry {
         DESCRIPTIONS.put("floor-is-lava", "走过的地面会依次变黄、橙、红羊毛，最后变成岩浆");
         DESCRIPTIONS.put("disappearing-blocks", "走过的方块会逐渐裂开，踩四次后碎裂");
         DESCRIPTIONS.put("sinkhole", "场地随机出现塌陷深坑");
-        DESCRIPTIONS.put("tornado", "龙卷风会移动并把人卷飞");
+        DESCRIPTIONS.put("tornado", "龙卷风会卷碎沿途方块，靠近的人被竖直吸上天");
         DESCRIPTIONS.put("blizzard", "持续暴风雪：减速并周期掉血");
         DESCRIPTIONS.put("heatwave", "持续热浪：着火、饥饿并周期掉血");
         DESCRIPTIONS.put("shrinking-border", "安全区与世界边界持续收缩，圈外掉血");
