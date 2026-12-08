@@ -321,6 +321,7 @@ disasters:
     player-damage: 2.0          # 被撞伤害
 # ---- 死亡播报 ----
 death-messages:
+  fire: '&c{player} 被火焰烧死了。'
   stampede: '&c{player} 被狂奔的兽群撞飞了。'
   disco: '&7{player} 在迪斯科里停下了舞步。'
   generic: '&7{player} 倒下了。'

@@ -399,14 +399,14 @@ public final class DisasterListener implements Listener {
                     arena.tagPlayer(victim.getUniqueId(), "floor-is-lava", 4000L);
                 }
             }
-            case LAVA, FIRE, FIRE_TICK -> {
+            case LAVA -> {
                 if (arena.hasActive("rising-lava")) {
                     arena.tagPlayer(victim.getUniqueId(), "rising-lava", 4000L);
-                } else if (arena.hasActive("heatwave")) {
-                    arena.tagPlayer(victim.getUniqueId(), "heatwave", 4000L);
-                } else if (arena.hasActive("meteor-shower")) {
-                    arena.tagPlayer(victim.getUniqueId(), "meteor-shower", 4000L);
                 }
+            }
+            case FIRE, FIRE_TICK -> {
+                // 烧死的统一播报为火焰，不再算在具体灾难头上
+                arena.tagPlayer(victim.getUniqueId(), "fire", 4000L);
             }
             case DROWNING -> {
                 if (arena.hasActive("rising-flood")) {
