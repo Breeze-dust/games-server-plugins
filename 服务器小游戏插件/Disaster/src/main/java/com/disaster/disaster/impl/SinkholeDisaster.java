@@ -20,13 +20,18 @@ import java.util.Map;
 public class SinkholeDisaster implements Disaster {
 
     public static final DisasterDef DEF = DisasterDef.of("sinkhole", "塌陷", 20, 6,
-            "disappearing-blocks", "earthquake");
+            "disappearing-blocks", "earthquake", "rising-flood", "rising-lava");
 
     private static final int MAX_STAGE = 4;
 
+    private static final class Crack {
+        int stage = 1;
+        int seconds;
+    }
+
     private Location center;
     private double radius;
-    private final Map<String, Integer> cracks = new LinkedHashMap<>();
+    private final Map<String, Crack> cracks = new LinkedHashMap<>();
 
     @Override
     public DisasterDef def() {
@@ -98,25 +103,31 @@ public class SinkholeDisaster implements Disaster {
         cracks.clear();
     }
 
-    /** 把已经开裂的方块推进一级，裂满三级的直接碎掉。 */
+    /** 把已经开裂的方块推进一级，裂满三级的直接碎掉；stage-seconds 控制每级间隔。 */
     private void advanceCracks(DisasterContext ctx, World world) {
-        Iterator<Map.Entry<String, Integer>> iterator = cracks.entrySet().iterator();
+        int stageSeconds = Math.max(1, ctx.extraInt("stage-seconds", 1));
+        Iterator<Map.Entry<String, Crack>> iterator = cracks.entrySet().iterator();
         while (iterator.hasNext()) {
-            Map.Entry<String, Integer> entry = iterator.next();
+            Map.Entry<String, Crack> entry = iterator.next();
             Block block = blockOf(world, entry.getKey());
             if (block == null || block.getType().isAir()) {
                 iterator.remove();
                 continue;
             }
-            int stage = entry.getValue() + 1;
-            if (stage >= MAX_STAGE) {
+            Crack crack = entry.getValue();
+            crack.seconds++;
+            if (crack.seconds < stageSeconds) {
+                continue;
+            }
+            crack.seconds = 0;
+            crack.stage++;
+            if (crack.stage >= MAX_STAGE) {
                 clearCracks(ctx, block.getLocation());
                 block.setType(Material.AIR, false);
                 iterator.remove();
                 continue;
             }
-            entry.setValue(stage);
-            showCracks(ctx, block.getLocation(), stage / (float) MAX_STAGE);
+            showCracks(ctx, block.getLocation(), crack.stage / (float) MAX_STAGE);
         }
     }
 
@@ -147,7 +158,7 @@ public class SinkholeDisaster implements Disaster {
                     if (cracks.containsKey(key)) {
                         continue;
                     }
-                    cracks.put(key, 1);
+                    cracks.put(key, new Crack());
                     showCracks(ctx, block.getLocation(), 1 / (float) MAX_STAGE);
                     budget--;
                 }
@@ -163,7 +174,7 @@ public class SinkholeDisaster implements Disaster {
 
     private void clearCracks(DisasterContext ctx, Location loc) {
         for (Player player : ctx.arena().onlinePlayers()) {
-            player.sendBlockDamage(loc.clone(), -1.0f);
+            player.sendBlockDamage(loc.clone(), 0.0f);
         }
     }
 

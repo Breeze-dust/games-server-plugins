@@ -17,7 +17,6 @@ import com.hub.api.HubAPI;
 import com.hub.data.PlayerStats;
 import com.hub.util.Chat;
 import com.hub.util.LiveSidebar;
-import com.hub.util.StartCountdown;
 import com.hub.util.WaitCountdown;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
@@ -54,8 +53,8 @@ public final class DisasterManager {
     private final Map<String, WaitCountdown> waits = new LinkedHashMap<>();
     private final Map<String, BukkitTask> liveTasks = new LinkedHashMap<>();
     private final Map<String, LootService> loots = new LinkedHashMap<>();
+    private final Map<String, BukkitTask> startTasks = new LinkedHashMap<>();
 
-    private final StartCountdown startCountdown;
     private final LiveSidebar sidebar;
     private final RoomManager rooms;
     private final ArenaStore arenaStore;
@@ -67,7 +66,6 @@ public final class DisasterManager {
 
     public DisasterManager(DisasterPlugin plugin) {
         this.plugin = plugin;
-        this.startCountdown = new StartCountdown(plugin);
         this.sidebar = new LiveSidebar(plugin);
         this.rooms = new RoomManager(plugin, this);
         this.arenaStore = new ArenaStore(plugin);
@@ -117,6 +115,10 @@ public final class DisasterManager {
             task.cancel();
         }
         liveTasks.clear();
+        for (BukkitTask task : startTasks.values()) {
+            task.cancel();
+        }
+        startTasks.clear();
         arenas.clear();
         disastersConfig = disasterStore.load();
         messages = new DisasterMessages(disastersConfig);
@@ -515,7 +517,7 @@ public final class DisasterManager {
 
         if (arena.getState() == DisasterArena.State.COUNTDOWN) {
             if (arena.getPlayers().size() < 2) {
-                startCountdown.cancel("disaster:" + arena.getName());
+                cancelStartTask("disaster:" + arena.getName());
                 arena.setState(DisasterArena.State.WAITING);
                 arena.broadcast("&c人数不足，开局取消。");
             }
@@ -667,14 +669,41 @@ public final class DisasterManager {
             arena.setState(DisasterArena.State.COUNTDOWN);
         }
         String key = "disaster:" + arena.getName();
-        if (startCountdown.begin(key, new ArrayList<>(arena.getPlayers()),
-                () -> start(opener, arenaName))) {
-            wait(arena).cancel();
-            arena.broadcast("&e对局即将开始…");
+        if (startTasks.containsKey(key)) {
             return true;
         }
-        beginLive(arena);
+        // 自己起倒计时：不锁移动，准备阶段玩家可以自由走动
+        wait(arena).cancel();
+        arena.broadcast("&e对局即将开始…");
+        final int[] left = {3};
+        BukkitTask task = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            if (arena.getState() != DisasterArena.State.COUNTDOWN
+                    || !startTasks.containsKey(key)) {
+                cancelStartTask(key);
+                return;
+            }
+            if (left[0] <= 0) {
+                cancelStartTask(key);
+                beginLive(arena);
+                return;
+            }
+            for (UUID id : arena.getPlayers()) {
+                Player player = Bukkit.getPlayer(id);
+                if (player != null) {
+                    Chat.title(player, "&e&l" + left[0], "&7游戏即将开始", 1);
+                }
+            }
+            left[0]--;
+        }, 0L, 20L);
+        startTasks.put(key, task);
         return true;
+    }
+
+    private void cancelStartTask(String key) {
+        BukkitTask task = startTasks.remove(key);
+        if (task != null) {
+            task.cancel();
+        }
     }
 
     private void beginLive(DisasterArena arena) {
@@ -694,7 +723,7 @@ public final class DisasterManager {
             }
         }
         wait(arena).cancel();
-        startCountdown.cancel("disaster:" + arena.getName());
+        cancelStartTask("disaster:" + arena.getName());
 
         List<String> selected = List.of();
         String voteText = null;
@@ -1069,7 +1098,7 @@ public final class DisasterManager {
                 names.append(player != null ? player.getName() : "?").append(" ");
                 addStat("wins", id);
             }
-            frameLines.add("&6&l获胜：&f" + names.toString().trim());
+            frameLines.add("&6&l幸存者：&f" + names.toString().trim());
             ArcadeBridge.report("disaster", firsts, seconds, thirds);
         } else {
             frameLines.add("&7本局没有产生获胜者。");
@@ -1080,7 +1109,7 @@ public final class DisasterManager {
         saveData();
 
         // 结算框固定 10 行：1 行顶边 + 8 行内容/空行 + 1 行底边，把之前的内容顶上去
-        arena.broadcast(ChatFrame.title("&b&l末日降临"));
+        arena.broadcast(ChatFrame.title("&b&l", "末日降临"));
         int slots = 8;
         int offset = Math.max(0, (slots - frameLines.size()) / 2);
         for (int i = 0; i < slots; i++) {

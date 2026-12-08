@@ -73,7 +73,7 @@ public class TntRainDisaster implements Disaster {
             if (!landed(tnt)) {
                 continue;
             }
-            tnt.setFuseTicks(Math.max(1, ctx.extraInt("fuse-ticks", 10)));
+            tnt.setFuseTicks(Math.max(1, ctx.extraInt("fuse-ticks", 40)));
             it.remove();
         }
     }

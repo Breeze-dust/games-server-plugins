@@ -32,7 +32,7 @@ public class MeteorShowerDisaster implements Disaster {
     private int tick;
     private final Set<UUID> meteors = new LinkedHashSet<>();
     private final Set<String> fires = new LinkedHashSet<>();
-    private static final int MAX_FIRES = 300;
+    private static final int MAX_FIRES = 400;
 
     @Override
     public DisasterDef def() {
@@ -68,11 +68,13 @@ public class MeteorShowerDisaster implements Disaster {
                         Material.MAGMA_BLOCK.createBlockData());
                 meteor.setDropItem(false);
                 meteor.setHurtEntities(true);
-                // 斜向下，速度放慢让轨迹看得清
+                // 斜向下：水平漂移与下落速度都可配，默认能看出明显倾角
+                double drift = Math.max(0.0, ctx.extraDouble("drift-speed", 0.6));
+                double fall = Math.max(0.2, ctx.extraDouble("fall-speed", 0.8));
                 meteor.setVelocity(new Vector(
-                        dirX * 0.2,
-                        -0.8 - ctx.random().nextDouble(0.4),
-                        dirZ * 0.2));
+                        dirX * drift,
+                        -(fall + ctx.random().nextDouble(0.3)),
+                        dirZ * drift));
                 ctx.track(meteor);
                 meteors.add(meteor.getUniqueId());
             }
@@ -129,7 +131,7 @@ public class MeteorShowerDisaster implements Disaster {
             if (!ctx.inside(loc)) {
                 continue;
             }
-            world.createExplosion(loc, ctx.power(2.0f), true, true);
+            world.createExplosion(loc, ctx.power(4.0f), true, true);
             ignite(ctx, world, loc);
             for (Player player : ctx.alive()) {
                 if (player.getWorld() == world
@@ -145,9 +147,9 @@ public class MeteorShowerDisaster implements Disaster {
 
     /** 冲击点周围点几把火，火不会自己灭（每 5 tick 补回被烧掉的）。 */
     private void ignite(DisasterContext ctx, World world, Location center) {
-        for (int i = 0; i < 8 && fires.size() < MAX_FIRES; i++) {
-            int x = center.getBlockX() + ctx.random().nextInt(-3, 4);
-            int z = center.getBlockZ() + ctx.random().nextInt(-3, 4);
+        for (int i = 0; i < 16 && fires.size() < MAX_FIRES; i++) {
+            int x = center.getBlockX() + ctx.random().nextInt(-4, 5);
+            int z = center.getBlockZ() + ctx.random().nextInt(-4, 5);
             int top = world.getHighestBlockYAt(x, z);
             if (top < ctx.arena().getMinY() || top >= ctx.arena().getMaxY()) {
                 continue;

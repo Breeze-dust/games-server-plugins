@@ -160,7 +160,7 @@ public class DisappearingBlocksDisaster implements Disaster {
 
     private void clearCracks(DisasterContext ctx, Location loc) {
         for (Player player : ctx.arena().onlinePlayers()) {
-            player.sendBlockDamage(loc.clone(), -1.0f);
+            player.sendBlockDamage(loc.clone(), 0.0f);
         }
     }
 
