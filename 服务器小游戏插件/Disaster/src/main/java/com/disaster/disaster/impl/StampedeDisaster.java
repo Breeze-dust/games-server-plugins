@@ -93,11 +93,20 @@ public class StampedeDisaster implements Disaster {
 
     private void startWarning(DisasterContext ctx) {
         bandRange = Math.max(1, Math.min(20, ctx.extraInt("vertical-range", 5)));
-        int lowest = ctx.arena().lowestExposedBlockY();
+        // 以玩家站立的高度为准，避免场地有屋顶时把刷新带算进天花板里
+        int playerY = Integer.MAX_VALUE;
+        World world = ctx.arena().getWorld();
+        for (Player player : ctx.alive()) {
+            if (world != null && player.getWorld() == world) {
+                playerY = Math.min(playerY, player.getLocation().getBlockY() - 1);
+            }
+        }
+        int base = playerY == Integer.MAX_VALUE
+                ? ctx.arena().lowestExposedBlockY()
+                : playerY;
         int maxBase = ctx.arena().getMaxY() - bandRange + 1;
-        int minBase = Math.min(lowest, maxBase);
-        int span = Math.max(1, Math.min(10, maxBase - minBase + 1));
-        bandBaseY = minBase + ctx.random().nextInt(span);
+        bandBaseY = Math.max(ctx.arena().getMinY(),
+                Math.min(base, Math.max(ctx.arena().getMinY(), maxBase)));
         bandXAxis = ctx.random().nextBoolean();
         bandDir = ctx.random().nextBoolean() ? 1 : -1;
         warning = true;
@@ -124,7 +133,7 @@ public class StampedeDisaster implements Disaster {
         for (int i = 0; i < 40; i++) {
             int x = minX + ctx.random().nextInt(Math.max(1, maxX - minX + 1));
             int z = minZ + ctx.random().nextInt(Math.max(1, maxZ - minZ + 1));
-            int y = airY(world, x, z, bandBaseY, bandBaseY + bandRange - 1);
+            int y = airY(world, x, z, bandBaseY, bandBaseY + bandRange + 8);
             if (y < 0) {
                 continue;
             }
@@ -178,7 +187,7 @@ public class StampedeDisaster implements Disaster {
                 z = bandDir > 0 ? minZ : maxZ;
                 x = minX + (int) Math.round(t * Math.max(0, maxX - minX));
             }
-            int y = airY(world, x, z, bandBaseY, topY);
+            int y = airY(world, x, z, bandBaseY, topY + 8);
             if (y < 0) {
                 continue;
             }
@@ -194,7 +203,7 @@ public class StampedeDisaster implements Disaster {
                 if (animal instanceof org.bukkit.entity.Mob mob) {
                     mob.setAI(false);
                 }
-                animal.setPersistent(false);
+                animal.setPersistent(true);
                 ctx.track(animal);
                 animals.add(animal.getUniqueId());
                 spawned++;
