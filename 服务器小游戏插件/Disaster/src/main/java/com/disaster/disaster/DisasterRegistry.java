@@ -63,7 +63,7 @@ public final class DisasterRegistry {
         DESCRIPTIONS.put("rising-lava", "岩浆持续上涨，接触即重伤");
         DESCRIPTIONS.put("floor-is-lava", "走过的地面会依次变黄、橙、红羊毛，最后变成岩浆");
         DESCRIPTIONS.put("disappearing-blocks", "踩过的方块会持续裂开，站着不动也会加深，裂四次后碎裂");
-        DESCRIPTIONS.put("sinkhole", "场地随机出现塌陷深坑");
+        DESCRIPTIONS.put("sinkhole", "深坑不断向外扩散，扩满后换个位置继续塌陷");
         DESCRIPTIONS.put("tornado", "龙卷风会卷碎沿途方块，靠近的人被竖直吸上天");
         DESCRIPTIONS.put("blizzard", "持续暴风雪：减速并周期掉血");
         DESCRIPTIONS.put("heatwave", "SCP-001 破晓之时：骄阳升起，持续着火、饥饿并周期掉血");

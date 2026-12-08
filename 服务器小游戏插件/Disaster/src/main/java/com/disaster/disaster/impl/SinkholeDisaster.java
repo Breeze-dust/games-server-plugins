@@ -45,6 +45,14 @@ public class SinkholeDisaster implements Disaster {
         double grow = Math.max(0.2, ctx.extraDouble("radius-per-second", 1.5));
         double maxRadius = Math.max(2.0, ctx.extraDouble("max-radius", 12.0));
         radius = Math.min(maxRadius, radius + grow);
+        // 扩到上限就换一个新位置接着塌，常驻时不至于只剩一个死坑
+        if (radius >= maxRadius) {
+            Location next = ctx.randomGround(4.0);
+            if (next != null) {
+                center = next;
+                radius = 0.0;
+            }
+        }
         int budget = Math.max(16, ctx.extraInt("blocks-per-pulse", 512));
 
         int r = (int) Math.ceil(radius);

@@ -123,6 +123,7 @@ disasters:
     power-multiplier: 1.0
     duration-seconds: 12
     max-triggers: 2
+    persistent: true          # 持续到对局结束（坑扩到上限会换位置继续塌）
     radius-per-second: 1.5    # 每秒扩散的球体半径
     max-radius: 12.0          # 最大半径
     damage-per-second: 1.0    # 球体内每秒伤害
@@ -331,7 +332,7 @@ descriptions:
   rising-lava: 岩浆持续上涨，接触即重伤
   floor-is-lava: 走过的地面会依次变黄、橙、红羊毛，最后变成岩浆
   disappearing-blocks: 踩过的方块会持续裂开，站着不动也会加深，裂四次后碎裂
-  sinkhole: 场地随机出现塌陷深坑
+  sinkhole: 深坑不断向外扩散，扩满后换个位置继续塌陷
   tornado: 龙卷风会卷碎沿途方块，靠近的人被竖直吸上天
   blizzard: 持续暴风雪：减速并周期掉血
   heatwave: SCP-001 破晓之时：骄阳升起，持续着火、饥饿并周期掉血
