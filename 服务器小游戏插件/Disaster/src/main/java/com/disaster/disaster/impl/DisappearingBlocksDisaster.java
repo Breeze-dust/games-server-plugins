@@ -43,7 +43,7 @@ public class DisappearingBlocksDisaster implements Disaster {
         stages.clear();
         advancedAt.clear();
         lastBlock.clear();
-        ctx.broadcast("&7&l易碎地面 &7——踩过的方块会持续裂开，裂四次就碎！");
+        ctx.announce("&7&l易碎地面 &7——踩过的方块会持续裂开，裂四次就碎！");
         ctx.setMoveHook(event -> onMove(ctx, event));
     }
 

@@ -19,7 +19,7 @@ public class ArrowRainDisaster implements Disaster {
 
     @Override
     public void start(DisasterContext ctx) {
-        ctx.broadcast("&f&l箭雨 &7覆盖了场地！");
+        ctx.announce("&f&l箭雨 &7覆盖了场地！");
     }
 
     @Override

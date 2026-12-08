@@ -47,7 +47,7 @@ public class WitherDisaster implements Disaster {
             }
             ctx.track(wither);
         }
-        ctx.broadcast("&8&l凋灵 &7降临了！");
+        ctx.announce("&8&l凋灵 &7降临了！");
     }
 
     @Override

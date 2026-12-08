@@ -21,7 +21,7 @@ public class HeatwaveDisaster implements Disaster {
     @Override
     public void start(DisasterContext ctx) {
         timer = 0;
-        ctx.broadcast("&6&lSCP-001 破晓之时 &7席卷全场，快找地方躲！");
+        ctx.announce("&6&lSCP-001 破晓之时 &7席卷全场，快找地方躲！");
     }
 
     @Override

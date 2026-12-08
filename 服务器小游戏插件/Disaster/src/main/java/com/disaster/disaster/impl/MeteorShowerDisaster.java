@@ -48,7 +48,7 @@ public class MeteorShowerDisaster implements Disaster {
         meteors.clear();
         fires.clear();
         tick = 0;
-        ctx.broadcast("&c&l流星雨 &7正在坠落！");
+        ctx.announce("&c&l流星雨 &7正在坠落！");
         task = Bukkit.getScheduler().runTaskTimer(ctx.plugin(), () -> tick(ctx), 1L, 1L);
     }
 

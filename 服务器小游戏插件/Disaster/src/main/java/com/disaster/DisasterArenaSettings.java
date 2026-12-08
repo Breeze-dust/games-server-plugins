@@ -37,6 +37,7 @@ public final class DisasterArenaSettings {
     private final Map<String, Boolean> persistent = new HashMap<>();
     private final Map<String, Map<String, Object>> extras = new HashMap<>();
     private final Map<String, String> descriptions = new HashMap<>();
+    private final Map<String, String> broadcasts = new HashMap<>();
     private final Set<String> onlyEnabled = new LinkedHashSet<>();
 
     public DisasterArenaSettings(FileConfiguration root, FileConfiguration disasters,
@@ -75,6 +76,22 @@ public final class DisasterArenaSettings {
                 }
             }
         }
+        ConfigurationSection broadcastSection =
+                disasters.getConfigurationSection("broadcasts");
+        if (broadcastSection != null) {
+            for (String id : broadcastSection.getKeys(false)) {
+                String text = broadcastSection.getString(id);
+                if (text != null && !text.isBlank()) {
+                    broadcasts.put(id, text);
+                }
+            }
+        }
+    }
+
+    /** 灾难降临时的开场聊天播报：disasters.yml 的 broadcasts.<id> 可覆盖，缺省用代码里的原文。 */
+    public String getBroadcast(String id, String fallback) {
+        String text = broadcasts.get(id);
+        return text != null ? text : fallback;
     }
 
     /** 灾难降临时的效果说明：优先读 disasters.yml 的 descriptions，没有就用代码里的默认文案。 */

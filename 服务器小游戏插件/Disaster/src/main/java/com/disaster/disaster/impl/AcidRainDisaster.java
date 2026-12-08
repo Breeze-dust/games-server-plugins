@@ -29,7 +29,7 @@ public class AcidRainDisaster implements Disaster {
         for (Player player : ctx.alive()) {
             ctx.weather(player, WeatherType.DOWNFALL);
         }
-        ctx.broadcast("&a&l酸雨 &7正在腐蚀一切！");
+        ctx.announce("&a&l酸雨 &7正在腐蚀一切！");
     }
 
     @Override

@@ -21,7 +21,7 @@ public class ZeroGravityDisaster implements Disaster {
             ctx.noGravity(player, true);
             ctx.allowFlight(player, true);
         }
-        ctx.broadcast("&d&l零重力 &7——你飘起来了！");
+        ctx.announce("&d&l零重力 &7——你飘起来了！");
     }
 
     @Override

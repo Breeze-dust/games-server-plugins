@@ -22,7 +22,7 @@ public class ZombieHordeDisaster implements Disaster {
     @Override
     public void start(DisasterContext ctx) {
         timer = 0;
-        ctx.broadcast("&2&l僵尸潮 &7从四面涌来！");
+        ctx.announce("&2&l僵尸潮 &7从四面涌来！");
         spawnWave(ctx);
     }
 

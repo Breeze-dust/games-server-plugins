@@ -21,6 +21,6 @@ public class RisingFloodDisaster extends RisingFluidDisaster {
     @Override
     public void start(DisasterContext ctx) {
         super.start(ctx);
-        ctx.broadcast("&9&l洪水 &7开始上涨！");
+        ctx.announce("&9&l洪水 &7开始上涨！");
     }
 }

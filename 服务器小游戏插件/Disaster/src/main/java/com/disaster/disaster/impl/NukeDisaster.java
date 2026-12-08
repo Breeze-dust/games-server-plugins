@@ -53,7 +53,7 @@ public class NukeDisaster implements Disaster {
         phaseTicks = 0;
         lastCountdown = -1;
         chooseQuadrant(ctx);
-        ctx.broadcast("&6&l核弹 &7锁定了一块区域，正在灼烧……");
+        ctx.announce("&6&l核弹 &7锁定了一块区域，正在灼烧……");
         task = Bukkit.getScheduler().runTaskTimer(ctx.plugin(), () -> tick(ctx), 1L, 1L);
     }
 

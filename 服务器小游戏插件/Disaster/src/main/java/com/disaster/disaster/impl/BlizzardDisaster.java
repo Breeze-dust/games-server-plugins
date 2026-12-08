@@ -22,7 +22,7 @@ public class BlizzardDisaster implements Disaster {
     @Override
     public void start(DisasterContext ctx) {
         timer = 0;
-        ctx.broadcast("&b&l暴风雪 &7来袭，注意保暖！");
+        ctx.announce("&b&l暴风雪 &7来袭，注意保暖！");
     }
 
     @Override

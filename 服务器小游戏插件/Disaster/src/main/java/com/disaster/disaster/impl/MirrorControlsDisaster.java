@@ -18,7 +18,7 @@ public class MirrorControlsDisaster implements Disaster {
 
     @Override
     public void start(DisasterContext ctx) {
-        ctx.broadcast("&5&l镜像操作 &7——前后左右全部反转！");
+        ctx.announce("&5&l镜像操作 &7——前后左右全部反转！");
         ctx.setMoveHook(event -> {
             Player player = event.getPlayer();
             if (!ctx.arena().isAlive(player.getUniqueId())) {

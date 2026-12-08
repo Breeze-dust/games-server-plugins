@@ -29,7 +29,7 @@ public class ExplosiveSheepDisaster implements Disaster {
     @Override
     public void start(DisasterContext ctx) {
         timer = 0;
-        ctx.broadcast("&f&l爆炸羊 &7混进了场地，别靠太近！");
+        ctx.announce("&f&l爆炸羊 &7混进了场地，别靠太近！");
         spawnSheep(ctx, MAX_SHEEP);
     }
 

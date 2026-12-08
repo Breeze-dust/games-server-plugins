@@ -30,7 +30,7 @@ public class TntRainDisaster implements Disaster {
     @Override
     public void start(DisasterContext ctx) {
         falling.clear();
-        ctx.broadcast("&c&lTNT 雨 &7从天而降！");
+        ctx.announce("&c&lTNT 雨 &7从天而降！");
     }
 
     @Override

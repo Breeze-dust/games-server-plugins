@@ -53,7 +53,7 @@ public class StampedeDisaster implements Disaster {
         nextWaveAt = 0;
         warning = false;
         animals.clear();
-        ctx.broadcast("&6&l狂奔兽群 &7正在靠近，注意红色预警区域！");
+        ctx.announce("&6&l狂奔兽群 &7正在靠近，注意红色预警区域！");
         task = Bukkit.getScheduler().runTaskTimer(ctx.plugin(), () -> tick(ctx), 1L, 1L);
     }
 

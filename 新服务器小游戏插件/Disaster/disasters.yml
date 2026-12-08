@@ -329,6 +329,39 @@ disasters:
     power-multiplier: 1.0
     duration-seconds: 15
     max-triggers: 2
+# ---- 灾难降临时的开场聊天播报（改完 /disaster reload；必须加引号） ----
+broadcasts:
+  tnt-rain: '&c&lTNT 雨 &7从天而降！'
+  anvil-rain: '&7&l铁砧雨 &7开始了！'
+  arrow-rain: '&f&l箭雨 &7覆盖了场地！'
+  meteor-shower: '&c&l流星雨 &7正在坠落！'
+  lightning-storm: '&e&l雷暴 &7正在酝酿！注意脚下的落雷。'
+  acid-rain: '&a&l酸雨 &7正在腐蚀一切！'
+  rising-flood: '&9&l洪水 &7开始上涨！'
+  rising-lava: '&c&l岩浆 &7开始上涨！'
+  floor-is-lava: '&c&l地板变岩浆 &7——走过的路会变成岩浆，别停下！'
+  disappearing-blocks: '&7&l易碎地面 &7——踩过的方块会持续裂开，裂四次就碎！'
+  sinkhole: '&8&l塌陷 &7——地面正在向下陷落，快离开！'
+  tornado: '&7&l龙卷风 &7登陆了！'
+  blizzard: '&b&l暴风雪 &7来袭，注意保暖！'
+  heatwave: '&6&lSCP-001 破晓之时 &7席卷全场，快找地方躲！'
+  shrinking-border: '&e&l安全区正在收缩！'
+  landmines: '&4&l地雷 &7被埋进了场地，小心脚下！'
+  cobwebs: '&f&l蜘蛛网 &7铺满了地面！'
+  earthquake: '&8&l地震 &7！地表碎石被震飞了！'
+  zombie-horde: '&2&l僵尸潮 &7从四面涌来！'
+  wither: '&8&l凋灵 &7降临了！'
+  pillager-invasion: '&4&l掠夺者 &7入侵了场地！'
+  explosive-sheep: '&f&l爆炸羊 &7混进了场地，别靠太近！'
+  zero-gravity: '&d&l零重力 &7——你飘起来了！'
+  mirror-controls: '&5&l镜像操作 &7——前后左右全部反转！'
+  simon-says: '&e&l西蒙说 &7——听指令做动作！'
+  red-light-green-light: '&a&l绿灯 &7——可以移动！'
+  size-change: '&d&l大小变化 &7——每个人都变了个尺寸！'
+  nuke: '&6&l核弹 &7锁定了一块区域，正在灼烧……'
+  disco: '&d&l迪斯科 &7——必须一直移动，停下来就会掉血！'
+  stampede: '&6&l狂奔兽群 &7正在靠近，注意红色预警区域！'
+
 # ---- 灾难降临时的效果说明（改完 /disaster reload；留空则不播报） ----
 descriptions:
   tnt-rain: 全场随机下 TNT，落地后才点燃爆炸

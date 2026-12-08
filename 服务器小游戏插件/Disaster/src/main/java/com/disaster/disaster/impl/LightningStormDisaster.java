@@ -22,7 +22,7 @@ public class LightningStormDisaster implements Disaster {
 
     @Override
     public void start(DisasterContext ctx) {
-        ctx.broadcast("&e&l雷暴 &7正在酝酿！注意脚下的落雷。");
+        ctx.announce("&e&l雷暴 &7正在酝酿！注意脚下的落雷。");
     }
 
     @Override

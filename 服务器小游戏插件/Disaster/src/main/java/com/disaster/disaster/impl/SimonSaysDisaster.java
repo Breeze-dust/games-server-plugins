@@ -38,7 +38,7 @@ public class SimonSaysDisaster implements Disaster {
                 done.add(player.getUniqueId());
             }
         });
-        ctx.broadcast("&e&l西蒙说 &7——听指令做动作！");
+        ctx.announce("&e&l西蒙说 &7——听指令做动作！");
         announce(ctx);
     }
 

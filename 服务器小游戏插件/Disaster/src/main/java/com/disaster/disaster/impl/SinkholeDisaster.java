@@ -41,7 +41,7 @@ public class SinkholeDisaster implements Disaster {
         if (center == null) {
             return;
         }
-        ctx.broadcast("&8&l塌陷 &7——地面正在向下陷落，快离开！");
+        ctx.announce("&8&l塌陷 &7——地面正在向下陷落，快离开！");
     }
 
     @Override

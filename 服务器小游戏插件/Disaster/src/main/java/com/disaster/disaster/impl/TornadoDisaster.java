@@ -86,7 +86,7 @@ public class TornadoDisaster implements Disaster {
         orbiters.clear();
         spawnFunnel(ctx);
         task = Bukkit.getScheduler().runTaskTimer(ctx.plugin(), () -> tickOrbiters(ctx), 1L, 1L);
-        ctx.broadcast("&7&l龙卷风 &7登陆了！");
+        ctx.announce("&7&l龙卷风 &7登陆了！");
     }
 
     @Override

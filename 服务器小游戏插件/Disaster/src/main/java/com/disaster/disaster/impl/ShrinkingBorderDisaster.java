@@ -36,7 +36,7 @@ public class ShrinkingBorderDisaster implements Disaster {
                 ctx.arena().getMaxZ() - ctx.arena().getMinZ() + 1));
         borders.clear();
         applyBorder(ctx);
-        ctx.broadcast("&e&l安全区正在收缩！");
+        ctx.announce("&e&l安全区正在收缩！");
     }
 
     @Override

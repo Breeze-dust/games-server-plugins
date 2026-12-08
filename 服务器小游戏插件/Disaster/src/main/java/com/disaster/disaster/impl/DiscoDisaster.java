@@ -28,7 +28,7 @@ public class DiscoDisaster implements Disaster {
     @Override
     public void start(DisasterContext ctx) {
         lastPositions.clear();
-        ctx.broadcast("&d&l迪斯科 &7——必须一直移动，停下来就会掉血！");
+        ctx.announce("&d&l迪斯科 &7——必须一直移动，停下来就会掉血！");
     }
 
     @Override

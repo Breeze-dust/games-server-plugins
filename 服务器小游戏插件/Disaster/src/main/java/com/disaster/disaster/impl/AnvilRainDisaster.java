@@ -23,7 +23,7 @@ public class AnvilRainDisaster implements Disaster {
     public void start(DisasterContext ctx) {
         // 场地最高方块再高 10 格开始下落
         spawnY = ctx.skyY(10);
-        ctx.broadcast("&7&l铁砧雨 &7开始了！");
+        ctx.announce("&7&l铁砧雨 &7开始了！");
     }
 
     @Override

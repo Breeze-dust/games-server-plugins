@@ -28,7 +28,7 @@ public class EarthquakeDisaster implements Disaster {
     @Override
     public void start(DisasterContext ctx) {
         timer = 0;
-        ctx.broadcast("&8&l地震 &7！地表碎石被震飞了！");
+        ctx.announce("&8&l地震 &7！地表碎石被震飞了！");
     }
 
     @Override

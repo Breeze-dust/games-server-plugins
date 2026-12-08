@@ -387,6 +387,11 @@ public final class DisasterContext {
         arena.broadcast(message);
     }
 
+    /** 降临时的开场播报：disasters.yml 的 broadcasts.<id> 可覆盖，缺省用传入的原文。 */
+    public void announce(String fallback) {
+        arena.broadcast(arena.getSettings().getBroadcast(disasterId, fallback));
+    }
+
     public void actionBarAll(String message) {
         for (Player p : alive()) {
             Chat.actionBar(p, message);

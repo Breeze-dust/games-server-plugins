@@ -43,7 +43,7 @@ public class FloorIsLavaDisaster implements Disaster {
     public void start(DisasterContext ctx) {
         trail.clear();
         cancelFinishTask();
-        ctx.broadcast("&c&l地板变岩浆 &7——走过的路会变成岩浆，别停下！");
+        ctx.announce("&c&l地板变岩浆 &7——走过的路会变成岩浆，别停下！");
         // 每一步都立即在脚底生成，跑动也不会留空档
         ctx.setMoveHook(event -> {
             Player player = event.getPlayer();

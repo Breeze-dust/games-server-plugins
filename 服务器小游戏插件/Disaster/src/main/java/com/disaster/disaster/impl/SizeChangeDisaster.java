@@ -21,7 +21,7 @@ public class SizeChangeDisaster implements Disaster {
         for (Player player : ctx.alive()) {
             setScale(player, 0.6 + ctx.random().nextDouble(1.0));
         }
-        ctx.broadcast("&d&l大小变化 &7——每个人都变了个尺寸！");
+        ctx.announce("&d&l大小变化 &7——每个人都变了个尺寸！");
     }
 
     @Override

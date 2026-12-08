@@ -19,7 +19,7 @@ public class CobwebsDisaster implements Disaster {
 
     @Override
     public void start(DisasterContext ctx) {
-        ctx.broadcast("&f&l蜘蛛网 &7铺满了地面！");
+        ctx.announce("&f&l蜘蛛网 &7铺满了地面！");
     }
 
     @Override

@@ -28,7 +28,7 @@ public class LandminesDisaster implements Disaster {
 
     @Override
     public void start(DisasterContext ctx) {
-        ctx.broadcast("&4&l地雷 &7被埋进了场地，小心脚下！");
+        ctx.announce("&4&l地雷 &7被埋进了场地，小心脚下！");
         ctx.setMoveHook(event -> checkStep(ctx, event));
     }
 

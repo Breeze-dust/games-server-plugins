@@ -24,7 +24,7 @@ public class RedLightGreenLightDisaster implements Disaster {
     public void start(DisasterContext ctx) {
         red = false;
         timer = 0;
-        ctx.broadcast("&a&l绿灯 &7——可以移动！");
+        ctx.announce("&a&l绿灯 &7——可以移动！");
         ctx.setMoveHook(event -> {
             if (!red) {
                 return;

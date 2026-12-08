@@ -25,7 +25,7 @@ public class PillagerInvasionDisaster implements Disaster {
     @Override
     public void start(DisasterContext ctx) {
         timer = 0;
-        ctx.broadcast("&4&l掠夺者 &7入侵了场地！");
+        ctx.announce("&4&l掠夺者 &7入侵了场地！");
         spawnWave(ctx);
     }
 
