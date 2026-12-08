@@ -57,6 +57,7 @@ public final class DisasterArena {
     private final Map<UUID, Integer> kills = new LinkedHashMap<>();
     private final Map<UUID, Long> joinedAt = new LinkedHashMap<>();
     private final Map<UUID, Long> diedAt = new LinkedHashMap<>();
+    private final Map<String, Long> endedDisasters = new LinkedHashMap<>();
     private final List<GameModifier> modifiers = new ArrayList<>();
 
     private SnapshotService snapshot;
@@ -463,6 +464,21 @@ public final class DisasterArena {
         return random;
     }
 
+    /** 记录刚结束的灾难（侧边栏用灰色划掉显示）。 */
+    public void addEndedDisaster(String display) {
+        endedDisasters.put(display, System.currentTimeMillis());
+        while (endedDisasters.size() > 6) {
+            String eldest = endedDisasters.keySet().iterator().next();
+            endedDisasters.remove(eldest);
+        }
+    }
+
+    public Map<String, Long> getEndedDisasters(int ttlSeconds) {
+        long cutoff = System.currentTimeMillis() - ttlSeconds * 1000L;
+        endedDisasters.entrySet().removeIf(entry -> entry.getValue() < cutoff);
+        return endedDisasters;
+    }
+
     // ---------- 计时 ----------
 
     public long getStartMillis() {
@@ -561,6 +577,7 @@ public final class DisasterArena {
         joinedAt.clear();
         diedAt.clear();
         modifiers.clear();
+        endedDisasters.clear();
         vote = null;
         pvpEnabled = false;
         startPlayers = 0;

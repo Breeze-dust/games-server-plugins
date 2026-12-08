@@ -224,6 +224,10 @@ public final class DisasterContext {
         return arena.getSettings().getExtraInt(disasterId, key, fallback);
     }
 
+    public double extraDouble(String key, double fallback) {
+        return arena.getSettings().getExtraDouble(disasterId, key, fallback);
+    }
+
     /** 按 config 的 disasters.<id>.multiplier 缩放数量（默认 1.0）。 */
     public int scaled(int base) {
         return Math.max(0, (int) Math.round(base * arena.getSettings().getMultiplier(disasterId)));

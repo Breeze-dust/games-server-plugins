@@ -220,6 +220,11 @@ public final class DisasterArenaSettings {
         return value instanceof Number number ? number.intValue() : fallback;
     }
 
+    public double getExtraDouble(String id, String key, double fallback) {
+        Object value = extras.getOrDefault(id, Map.of()).get(key);
+        return value instanceof Number number ? number.doubleValue() : fallback;
+    }
+
     public List<String> describeEnabled() {
         List<String> out = new ArrayList<>();
         for (String id : onlyEnabled) {

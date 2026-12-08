@@ -14,6 +14,7 @@ public final class DisasterRegistry {
 
     private static final Map<String, DisasterDef> DEFS = new LinkedHashMap<>();
     private static final Map<String, Supplier<Disaster>> FACTORIES = new LinkedHashMap<>();
+    private static final Map<String, String> DESCRIPTIONS = new LinkedHashMap<>();
 
     static {
         register(TntRainDisaster.DEF, TntRainDisaster::new);
@@ -45,9 +46,47 @@ public final class DisasterRegistry {
         register(RedLightGreenLightDisaster.DEF, RedLightGreenLightDisaster::new);
         register(SizeChangeDisaster.DEF, SizeChangeDisaster::new);
         register(NukeDisaster.DEF, NukeDisaster::new);
+        register(DiscoDisaster.DEF, DiscoDisaster::new);
     }
 
     private DisasterRegistry() {
+    }
+
+    static {
+        DESCRIPTIONS.put("tnt-rain", "全场随机下 TNT，落地后才点燃爆炸");
+        DESCRIPTIONS.put("anvil-rain", "场地随机掉落铁砧，落地会砸飞周围方块");
+        DESCRIPTIONS.put("arrow-rain", "箭矢从天而降，注意找掩体");
+        DESCRIPTIONS.put("fireball-shower", "大火球朝玩家轰炸，落地爆炸");
+        DESCRIPTIONS.put("meteor-shower", "流星垂直砸下，爆炸范围很大");
+        DESCRIPTIONS.put("lightning-storm", "全场随机落雷，顶棚下安全");
+        DESCRIPTIONS.put("acid-rain", "露天玩家持续中毒掉血，躲进遮蔽处可免疫");
+        DESCRIPTIONS.put("rising-flood", "洪水持续上涨，直到淹没场地");
+        DESCRIPTIONS.put("rising-lava", "岩浆持续上涨，接触即重伤");
+        DESCRIPTIONS.put("floor-is-lava", "走过的地面会依次变黄、橙、红羊毛，最后变成岩浆");
+        DESCRIPTIONS.put("disappearing-blocks", "脚下的地面方块会不断消失");
+        DESCRIPTIONS.put("sinkhole", "场地随机出现塌陷深坑");
+        DESCRIPTIONS.put("tornado", "龙卷风会移动并把人卷飞");
+        DESCRIPTIONS.put("blizzard", "持续暴风雪：减速并周期掉血");
+        DESCRIPTIONS.put("heatwave", "持续热浪：着火、饥饿并周期掉血");
+        DESCRIPTIONS.put("shrinking-border", "安全区与世界边界持续收缩，圈外掉血");
+        DESCRIPTIONS.put("landmines", "地面埋有压力板地雷，踩到才爆炸");
+        DESCRIPTIONS.put("cobwebs", "地面不断生成蜘蛛网，限制移动");
+        DESCRIPTIONS.put("earthquake", "持续震动，地表方块被震飞");
+        DESCRIPTIONS.put("zombie-horde", "僵尸从视野盲区不断涌出");
+        DESCRIPTIONS.put("wither", "凋灵出现并追杀玩家");
+        DESCRIPTIONS.put("pillager-invasion", "掠夺者小队从盲区刷出");
+        DESCRIPTIONS.put("explosive-sheep", "会爆炸的羊靠近玩家后引爆");
+        DESCRIPTIONS.put("zero-gravity", "所有人失去重力，飘在空中");
+        DESCRIPTIONS.put("mirror-controls", "移动方向完全反转");
+        DESCRIPTIONS.put("simon-says", "听指令做动作，做错掉血");
+        DESCRIPTIONS.put("red-light-green-light", "红灯时必须停下，否则掉血");
+        DESCRIPTIONS.put("size-change", "所有人体型随机变化");
+        DESCRIPTIONS.put("nuke", "倒计时后在场地中心核爆");
+        DESCRIPTIONS.put("disco", "迪斯科舞池：必须持续移动，停下每秒掉 0.5 心");
+    }
+
+    public static String description(String id) {
+        return DESCRIPTIONS.get(id);
     }
 
     private static void register(DisasterDef def, Supplier<Disaster> factory) {

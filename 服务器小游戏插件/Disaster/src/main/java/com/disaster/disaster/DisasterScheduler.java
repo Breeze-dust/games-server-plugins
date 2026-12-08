@@ -37,6 +37,7 @@ public final class DisasterScheduler {
                 }
                 active.context().cleanup();
                 arena.getActiveDisasters().remove(active);
+                arena.addEndedDisaster(active.def().display());
             }
         }
 
@@ -166,5 +167,9 @@ public final class DisasterScheduler {
         arena.getActiveDisasters().add(active);
         arena.addTrigger(def.id());
         arena.broadcast("&c&l⚠ &f" + def.display() + " &7降临！");
+        String description = DisasterRegistry.description(def.id());
+        if (description != null && !description.isBlank()) {
+            arena.broadcast("&7效果：&f" + description);
+        }
     }
 }

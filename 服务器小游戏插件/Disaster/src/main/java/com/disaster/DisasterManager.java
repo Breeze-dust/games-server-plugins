@@ -865,22 +865,47 @@ public final class DisasterManager {
 
     private void updateSidebar(DisasterArena arena) {
         List<LiveSidebar.Line> lines = new ArrayList<>();
+        int score = 100;
         lines.add(new LiveSidebar.Line(side("&7剩余时间 &f"
-                + com.disaster.util.RoundUtil.clock(arena.getRemainingSeconds())), 100));
+                + com.disaster.util.RoundUtil.clock(arena.getRemainingSeconds())), score--));
         lines.add(new LiveSidebar.Line(side("&7存活 &f" + arena.getAlive().size()
-                + "&7/&f" + arena.getPlayers().size()), 90));
-        int index = 0;
+                + "&7/&f" + arena.getPlayers().size()), score--));
+        // 灾难优先展示（侧边栏最多约 15 行）
+        for (com.disaster.disaster.ActiveDisaster active : arena.getActiveDisasters()) {
+            if (lines.size() >= 12) {
+                break;
+            }
+            lines.add(new LiveSidebar.Line(side("&" + disasterColor(active.def().id())
+                    + "● " + active.def().display()), score--));
+        }
+        for (String ended : arena.getEndedDisasters(15).keySet()) {
+            if (lines.size() >= 13) {
+                break;
+            }
+            lines.add(new LiveSidebar.Line(side("&7&m" + ended + "&r"), score--));
+        }
         for (UUID id : arena.getAlive()) {
+            if (lines.size() >= 14) {
+                break;
+            }
             Player player = Bukkit.getPlayer(id);
             if (player == null) {
                 continue;
             }
-            index++;
+            // 显示 0–20 的原始血量，不再除以 2
             lines.add(new LiveSidebar.Line(side("&f" + player.getName() + " &c"
-                    + (int) Math.ceil(player.getHealth()) / 2), 80 - index));
+                    + (int) Math.ceil(player.getHealth())), score--));
         }
         sidebar.update("disaster:" + arena.getName(), "&c&l末日降临",
                 new ArrayList<>(arena.getPlayers()), lines);
+    }
+
+    private static final String[] DISASTER_COLORS = {
+            "c", "6", "e", "a", "b", "d", "9", "f", "3", "5"
+    };
+
+    private static String disasterColor(String id) {
+        return DISASTER_COLORS[Math.floorMod(id.hashCode(), DISASTER_COLORS.length)];
     }
 
     /** LiveSidebar 的条目不会自动转换 & 颜色码，必须传 § 文本。 */
