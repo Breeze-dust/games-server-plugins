@@ -1088,6 +1088,7 @@ public final class DisasterManager {
         }
 
         List<String> frameLines = new ArrayList<>();
+        frameLines.add("&b&l末日降临");
         if (timeUp) {
             frameLines.add("&7时间到！按存活状态与血量排名。");
         }
@@ -1108,8 +1109,8 @@ public final class DisasterManager {
         }
         saveData();
 
-        // 结算框固定 10 行：1 行顶边 + 8 行内容/空行 + 1 行底边，把之前的内容顶上去
-        arena.broadcast(ChatFrame.title("&b&l", "末日降临"));
+        // 结算框固定 10 行：1 行顶边 + 8 行内容/空行 + 1 行底边，标题也放在中间
+        arena.broadcast(ChatFrame.border("&b"));
         int slots = 8;
         int offset = Math.max(0, (slots - frameLines.size()) / 2);
         for (int i = 0; i < slots; i++) {

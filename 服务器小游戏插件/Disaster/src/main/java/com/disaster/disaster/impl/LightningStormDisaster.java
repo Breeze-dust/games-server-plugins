@@ -3,17 +3,44 @@ package com.disaster.disaster.impl;
 import com.disaster.disaster.Disaster;
 import com.disaster.disaster.DisasterContext;
 import com.disaster.disaster.DisasterDef;
+import com.hub.util.Chat;
+import org.bukkit.Bukkit;
 import org.bukkit.Location;
+import org.bukkit.Particle;
+import org.bukkit.Sound;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
+import org.bukkit.scheduler.BukkitTask;
 
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.Iterator;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
+/**
+ * 雷暴：先在露天玩家脚下、场地最高处和随机位置出现黄色预警粒子，
+ * 靠近能听到急促的小声滴答，预警时间到了才落雷。
+ */
 public class LightningStormDisaster implements Disaster {
 
     public static final DisasterDef DEF = DisasterDef.of("lightning-storm", "雷暴", 10, 7);
+
+    private static final class Strike {
+        final Location loc;
+        final int strikeAt;
+
+        Strike(Location loc, int strikeAt) {
+            this.loc = loc;
+            this.strikeAt = strikeAt;
+        }
+    }
+
+    private BukkitTask task;
+    private final List<Strike> strikes = new ArrayList<>();
+    private final Set<UUID> hitRecently = new HashSet<>();
+    private int tick;
 
     @Override
     public DisasterDef def() {
@@ -22,57 +49,118 @@ public class LightningStormDisaster implements Disaster {
 
     @Override
     public void start(DisasterContext ctx) {
+        strikes.clear();
+        hitRecently.clear();
+        tick = 0;
         ctx.announce("&e&l雷暴 &7正在酝酿！注意脚下的落雷。");
+        task = Bukkit.getScheduler().runTaskTimer(ctx.plugin(), () -> tick(ctx), 1L, 1L);
     }
 
+    @Override
+    public void stop(DisasterContext ctx) {
+        if (task != null) {
+            task.cancel();
+            task = null;
+        }
+        strikes.clear();
+        hitRecently.clear();
+    }
+
+    /** 每秒生成一批预警点。 */
     @Override
     public void pulse(DisasterContext ctx) {
         World world = ctx.arena().getWorld();
         if (world == null) {
             return;
         }
-        int minX = ctx.arena().getMinX() + 2;
-        int maxX = ctx.arena().getMaxX() - 2;
-        int minZ = ctx.arena().getMinZ() + 2;
-        int maxZ = ctx.arena().getMaxZ() - 2;
-        if (minX > maxX || minZ > maxZ) {
-            minX = ctx.arena().getMinX();
-            maxX = ctx.arena().getMaxX();
-            minZ = ctx.arena().getMinZ();
-            maxZ = ctx.arena().getMaxZ();
+        int delay = Math.max(1, ctx.extraInt("marker-seconds", 4)) * 20;
+        hitRecently.clear();
+
+        // 露天玩家脚底下
+        for (Player player : ctx.alive()) {
+            if (player.getWorld() == world && exposed(player.getLocation())) {
+                Location under = player.getLocation().clone().subtract(0.0, 1.0, 0.0);
+                addStrike(world, under.getBlockX(), under.getBlockZ(), delay);
+            }
         }
-        final int fminX = minX;
-        final int fmaxX = maxX;
-        final int fminZ = minZ;
-        final int fmaxZ = maxZ;
-        final Set<UUID> hit = new HashSet<>();
-        int strikes = Math.max(1, ctx.extraInt("count", 90));
-        ctx.stagger(strikes, 20, amount -> {
-            for (int i = 0; i < amount; i++) {
-                int x = fminX + ctx.random().nextInt(fmaxX - fminX + 1);
-                int z = fminZ + ctx.random().nextInt(fmaxZ - fminZ + 1);
-                int topY = world.getHighestBlockYAt(x, z);
-                Location strike = new Location(world, x + 0.5, topY + 1.0, z + 0.5);
-                world.strikeLightningEffect(strike);
+        // 场地最高处与随机位置
+        int count = Math.max(1, ctx.extraInt("count", 10));
+        for (int i = 0; i < count; i++) {
+            int x = ctx.arena().getMinX() + ctx.random().nextInt(
+                    Math.max(1, ctx.arena().getMaxX() - ctx.arena().getMinX() + 1));
+            int z = ctx.arena().getMinZ() + ctx.random().nextInt(
+                    Math.max(1, ctx.arena().getMaxZ() - ctx.arena().getMinZ() + 1));
+            addStrike(world, x, z, delay);
+        }
+    }
+
+    private void addStrike(World world, int x, int z, int delay) {
+        int top = world.getHighestBlockYAt(x, z);
+        Location loc = new Location(world, x + 0.5, top + 1.0, z + 0.5);
+        strikes.add(new Strike(loc, tick + delay));
+    }
+
+    /** 每 tick：画黄色预警粒子、给附近玩家放滴答声，到点落雷。 */
+    private void tick(DisasterContext ctx) {
+        if (!ctx.arena().isLive()) {
+            if (task != null) {
+                task.cancel();
+                task = null;
+            }
+            return;
+        }
+        tick++;
+        Iterator<Strike> iterator = strikes.iterator();
+        Particle.DustOptions yellow = new Particle.DustOptions(org.bukkit.Color.YELLOW, 1.6f);
+        while (iterator.hasNext()) {
+            Strike strike = iterator.next();
+            World world = strike.loc.getWorld();
+            if (world == null) {
+                iterator.remove();
+                continue;
+            }
+            if (tick >= strike.strikeAt) {
+                iterator.remove();
+                strike(ctx, strike.loc);
+                continue;
+            }
+            world.spawnParticle(Particle.DUST, strike.loc, 2,
+                    0.25, 0.25, 0.25, 0.0, yellow);
+            if (tick % 4 == 0) {
                 for (Player player : ctx.alive()) {
-                    if (hit.contains(player.getUniqueId())) {
-                        continue;
+                    if (player.getWorld() == world
+                            && player.getLocation().distanceSquared(strike.loc) <= 64.0) {
+                        player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT,
+                                0.3f, 2.0f);
                     }
-                    if (player.getWorld() != world) {
-                        continue;
-                    }
-                    if (!exposed(player.getLocation())) {
-                        continue;
-                    }
-                    if (player.getLocation().distanceSquared(strike) > 9.0) {
-                        continue;
-                    }
-                    player.damage(ctx.damage(3.0));
-                    ctx.tag(player, 5000L);
-                    hit.add(player.getUniqueId());
                 }
             }
-        });
+        }
+    }
+
+    private void strike(DisasterContext ctx, Location loc) {
+        World world = loc.getWorld();
+        if (world == null) {
+            return;
+        }
+        world.strikeLightningEffect(loc);
+        for (Player player : ctx.alive()) {
+            if (player.getWorld() != world) {
+                continue;
+            }
+            if (player.getLocation().distanceSquared(loc) > 9.0) {
+                continue;
+            }
+            if (!exposed(player.getLocation())) {
+                continue;
+            }
+            if (!hitRecently.add(player.getUniqueId())) {
+                continue;
+            }
+            player.damage(ctx.damage(3.0));
+            ctx.tag(player, 5000L);
+            Chat.actionBar(player, "&e被雷劈了！");
+        }
     }
 
     /** 该位置上方没有遮挡（露天）。 */

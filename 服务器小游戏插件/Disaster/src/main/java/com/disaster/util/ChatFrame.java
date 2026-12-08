@@ -18,14 +18,6 @@ public final class ChatFrame {
         return color + "=".repeat(WIDTH_PX / CHAR_PX);
     }
 
-    /** 带标题的分隔线：两侧 '=' 数量一致，整行同色。 */
-    public static String title(String color, String legacyText) {
-        int textPx = width(legacyText);
-        int side = Math.max(0, (WIDTH_PX - textPx) / 2 - SPACE_PX) / CHAR_PX;
-        String bar = "=".repeat(side);
-        return color + bar + " " + color + legacyText + " " + color + bar;
-    }
-
     /** 把一行内容用前置空格居中到框宽。 */
     public static String line(String legacyText) {
         int textPx = width(legacyText);

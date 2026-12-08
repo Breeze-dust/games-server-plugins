@@ -15,7 +15,7 @@ disasters:
   tnt-rain:
     enabled: true
     weight: 10
-    count: 30              # 每秒生成数量
+    count: 8              # 每秒生成数量
     damage-multiplier: 1.0
     power-multiplier: 4.0
     duration-seconds: 12
@@ -26,7 +26,7 @@ disasters:
   anvil-rain:
     enabled: true
     weight: 8
-    count: 195             # 每秒生成数量
+    count: 20             # 每秒生成数量
     damage-multiplier: 1.0
     power-multiplier: 1.0
     duration-seconds: 10
@@ -36,7 +36,7 @@ disasters:
   arrow-rain:
     enabled: true
     weight: 8
-    count: 315             # 每秒生成数量
+    count: 10             # 每秒生成数量
     damage-multiplier: 1.0
     power-multiplier: 1.0
     duration-seconds: 10
@@ -58,11 +58,12 @@ disasters:
   lightning-storm:
     enabled: true
     weight: 7
-    count: 90              # 每秒生成数量
+    count: 10              # 每秒新增的随机预警点
     damage-multiplier: 1.0
     power-multiplier: 1.0
     duration-seconds: 10
     max-triggers: 3
+    marker-seconds: 4      # 黄色预警出现后多久落雷
   # 酸雨
   acid-rain:
     enabled: true
@@ -80,8 +81,8 @@ disasters:
     duration-seconds: 20
     max-triggers: 2
     persistent: true          # 持续到对局结束
-    rise-interval-seconds: 2   # 每层上涨间隔（秒）
-    blocks-per-pulse: 128      # 每 tick 最多写多少方块
+    rise-interval-seconds: 1   # 每层上涨间隔（秒）
+    blocks-per-pulse: 256      # 每 tick 最多写多少方块
     damage-per-second: 1.0    # 泡在水里每秒受到的伤害
   # 岩浆上涨
   rising-lava:
@@ -92,8 +93,8 @@ disasters:
     duration-seconds: 20
     max-triggers: 2
     persistent: true          # 持续到对局结束
-    rise-interval-seconds: 2   # 每层上涨间隔（秒）
-    blocks-per-pulse: 128      # 每 tick 最多写多少方块
+    rise-interval-seconds: 1   # 每层上涨间隔（秒）
+    blocks-per-pulse: 256      # 每 tick 最多写多少方块
   # 地板变岩浆
   floor-is-lava:
     enabled: true
@@ -121,10 +122,10 @@ disasters:
     max-triggers: 2
     persistent: true          # 持续到对局结束（坑扩到上限会换位置继续塌）
     radius-per-second: 0.35   # 每秒扩散的球体半径（越小越慢）
-    max-radius: 12.0          # 最大半径
+    max-radius: 128.0          # 最大半径
     damage-per-second: 1.0    # 球体内每秒伤害
-    blocks-per-pulse: 512     # 每秒最多多少方块开始开裂
-    stage-seconds: 1          # 每级裂痕停留多少秒（越大越慢）
+    blocks-per-pulse: 4096     # 每秒最多多少方块开始开裂
+    stage-seconds: 0.5          # 每级裂痕停留多少秒（越大越慢）
   # 龙卷风
   tornado:
     enabled: true
@@ -165,7 +166,7 @@ disasters:
     duration-seconds: 20
     max-triggers: 2
     persistent: true          # 持续到对局结束
-    shrink-per-second: 0.4     # 每秒收缩的半边长（边长每秒减少两倍）
+    shrink-per-second: 0.2     # 每秒收缩的半边长（边长每秒减少两倍）
   # 地雷
   landmines:
     enabled: true
@@ -178,11 +179,11 @@ disasters:
   # 蜘蛛网
   cobwebs:
     enabled: true
-    weight: 6
+    weight: 3
     damage-multiplier: 1.0
     power-multiplier: 1.0
     duration-seconds: 12
-    max-triggers: 2
+    max-triggers: 1
   # 地震
   earthquake:
     enabled: true
@@ -350,7 +351,7 @@ descriptions:
   anvil-rain: 场地随机掉落铁砧，落地会砸飞周围方块
   arrow-rain: 箭矢从天而降，注意找掩体
   meteor-shower: 岩浆块从天砸下，落地爆炸起火并炸飞方块
-  lightning-storm: 全场随机落雷，顶棚下安全
+  lightning-storm: 黄色预警出现 4 秒后落雷，顶棚下安全
   acid-rain: 露天玩家持续中毒掉血，躲进遮蔽处可免疫
   rising-flood: 洪水持续上涨，直到淹没场地
   rising-lava: 岩浆持续上涨，接触即重伤

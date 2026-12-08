@@ -58,7 +58,7 @@ public final class DisasterRegistry {
         DESCRIPTIONS.put("anvil-rain", "场地随机掉落铁砧，落地会砸飞周围方块");
         DESCRIPTIONS.put("arrow-rain", "箭矢从天而降，注意找掩体");
         DESCRIPTIONS.put("meteor-shower", "岩浆块从天砸下，落地爆炸起火并炸飞方块");
-        DESCRIPTIONS.put("lightning-storm", "全场随机落雷，顶棚下安全");
+        DESCRIPTIONS.put("lightning-storm", "黄色预警出现 4 秒后落雷，顶棚下安全");
         DESCRIPTIONS.put("acid-rain", "露天玩家持续中毒掉血，躲进遮蔽处可免疫");
         DESCRIPTIONS.put("rising-flood", "洪水持续上涨，直到淹没场地");
         DESCRIPTIONS.put("rising-lava", "岩浆持续上涨，接触即重伤");

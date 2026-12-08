@@ -26,11 +26,13 @@ public class SinkholeDisaster implements Disaster {
 
     private static final class Crack {
         int stage = 1;
-        int seconds;
+        double seconds;
     }
 
     private Location center;
     private double radius;
+    private double markedRadius;
+    private int markBudget;
     private final Map<String, Crack> cracks = new LinkedHashMap<>();
 
     @Override
@@ -42,6 +44,7 @@ public class SinkholeDisaster implements Disaster {
     public void start(DisasterContext ctx) {
         center = ctx.randomGround(4.0);
         radius = 0.0;
+        markedRadius = 0.0;
         cracks.clear();
         if (center == null) {
             return;
@@ -67,11 +70,14 @@ public class SinkholeDisaster implements Disaster {
             if (next != null) {
                 center = next;
                 radius = 0.0;
+                markedRadius = 0.0;
             }
         }
 
         advanceCracks(ctx, world);
-        markNewBlocks(ctx, world);
+        if (markNewBlocks(ctx, world)) {
+            markedRadius = radius;
+        }
 
         double radiusSq = radius * radius;
         double damage = ctx.extraDouble("damage-per-second", 1.0);
@@ -105,7 +111,7 @@ public class SinkholeDisaster implements Disaster {
 
     /** 把已经开裂的方块推进一级，裂满三级的直接碎掉；stage-seconds 控制每级间隔。 */
     private void advanceCracks(DisasterContext ctx, World world) {
-        int stageSeconds = Math.max(1, ctx.extraInt("stage-seconds", 1));
+        double stageSeconds = Math.max(0.1, ctx.extraDouble("stage-seconds", 1.0));
         Iterator<Map.Entry<String, Crack>> iterator = cracks.entrySet().iterator();
         while (iterator.hasNext()) {
             Map.Entry<String, Crack> entry = iterator.next();
@@ -115,8 +121,10 @@ public class SinkholeDisaster implements Disaster {
                 continue;
             }
             Crack crack = entry.getValue();
-            crack.seconds++;
+            crack.seconds += 1.0;
             if (crack.seconds < stageSeconds) {
+                // 每秒重发一次，避免客户端把裂痕进度刷掉
+                showCracksNear(ctx, block.getLocation(), crack.stage / (float) MAX_STAGE);
                 continue;
             }
             crack.seconds = 0;
@@ -127,48 +135,81 @@ public class SinkholeDisaster implements Disaster {
                 iterator.remove();
                 continue;
             }
-            showCracks(ctx, block.getLocation(), crack.stage / (float) MAX_STAGE);
+            showCracksNear(ctx, block.getLocation(), crack.stage / (float) MAX_STAGE);
+            world.spawnParticle(org.bukkit.Particle.BLOCK,
+                    block.getLocation().add(0.5, 0.5, 0.5), 8, 0.3, 0.3, 0.3, 0.0,
+                    block.getBlockData());
+            world.playSound(block.getLocation(),
+                    block.getBlockData().getSoundGroup().getHitSound(), 0.4f, 0.7f);
         }
     }
 
-    /** 球体内新进入的方块开始出现裂痕。 */
-    private void markNewBlocks(DisasterContext ctx, World world) {
-        int budget = Math.max(16, ctx.extraInt("blocks-per-pulse", 512));
+    /** 只处理这一秒新扩出来的球壳，返回 true = 整个壳都处理完了。 */
+    private boolean markNewBlocks(DisasterContext ctx, World world) {
+        markBudget = Math.max(16, ctx.extraInt("blocks-per-pulse", 512));
         int r = (int) Math.ceil(radius);
         int bx = center.getBlockX();
         int by = center.getBlockY();
         int bz = center.getBlockZ();
-        double radiusSq = radius * radius;
-        for (int dx = -r; dx <= r && budget > 0; dx++) {
-            for (int dy = -r; dy <= r && budget > 0; dy++) {
-                for (int dz = -r; dz <= r && budget > 0; dz++) {
-                    if (dx * dx + dy * dy + dz * dz > radiusSq) {
-                        continue;
-                    }
-                    Location loc = new Location(world, bx + dx, by + dy, bz + dz);
-                    if (!ctx.inside(loc)) {
-                        continue;
-                    }
-                    Block block = loc.getBlock();
-                    Material type = block.getType();
-                    if (type.isAir() || type == Material.BEDROCK) {
-                        continue;
-                    }
-                    String key = key(loc);
-                    if (cracks.containsKey(key)) {
-                        continue;
-                    }
-                    cracks.put(key, new Crack());
-                    showCracks(ctx, block.getLocation(), 1 / (float) MAX_STAGE);
-                    budget--;
+        double outerSq = radius * radius;
+        double inner = Math.max(0.0, markedRadius);
+        double innerSq = inner * inner;
+        for (int dx = -r; dx <= r; dx++) {
+            for (int dz = -r; dz <= r; dz++) {
+                double horiz = (double) dx * dx + (double) dz * dz;
+                if (horiz > outerSq) {
+                    continue;
+                }
+                double outerY = Math.sqrt(outerSq - horiz);
+                double innerY = innerSq > horiz ? Math.sqrt(innerSq - horiz) : -1.0;
+                int low = (int) Math.ceil(-outerY);
+                int high = (int) Math.floor(outerY);
+                if (innerY < 0) {
+                    markColumn(ctx, world, bx, by, bz, dx, dz, low, high);
+                } else {
+                    markColumn(ctx, world, bx, by, bz, dx, dz, low,
+                            (int) Math.ceil(-innerY) - 1);
+                    markColumn(ctx, world, bx, by, bz, dx, dz,
+                            (int) Math.floor(innerY) + 1, high);
+                }
+                if (markBudget <= 0) {
+                    return false;
                 }
             }
         }
+        return true;
     }
 
-    private void showCracks(DisasterContext ctx, Location loc, float progress) {
+    /** 标记一列里 dy 范围内的方块。 */
+    private void markColumn(DisasterContext ctx, World world,
+                            int bx, int by, int bz, int dx, int dz, int dyLow, int dyHigh) {
+        for (int dy = dyLow; dy <= dyHigh && markBudget > 0; dy++) {
+            Location loc = new Location(world, bx + dx, by + dy, bz + dz);
+            if (!ctx.inside(loc)) {
+                continue;
+            }
+            Block block = loc.getBlock();
+            Material type = block.getType();
+            if (type.isAir() || type == Material.BEDROCK) {
+                continue;
+            }
+            String key = key(loc);
+            if (cracks.containsKey(key)) {
+                continue;
+            }
+            cracks.put(key, new Crack());
+            showCracksNear(ctx, block.getLocation(), 1 / (float) MAX_STAGE);
+            markBudget--;
+        }
+    }
+
+    /** 只发给附近的玩家，几千个开裂方块时不至于给全场刷包。 */
+    private void showCracksNear(DisasterContext ctx, Location loc, float progress) {
         for (Player player : ctx.arena().onlinePlayers()) {
-            player.sendBlockDamage(loc.clone(), progress);
+            if (player.getWorld() == loc.getWorld()
+                    && player.getLocation().distanceSquared(loc) <= 48.0 * 48.0) {
+                player.sendBlockDamage(loc.clone(), progress);
+            }
         }
     }
 

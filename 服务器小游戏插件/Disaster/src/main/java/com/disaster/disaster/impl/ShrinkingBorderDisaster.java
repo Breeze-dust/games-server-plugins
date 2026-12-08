@@ -16,7 +16,8 @@ import java.util.UUID;
 /** 缩圈：方形安全区与世界边界一起向内收缩，边界每秒平滑过渡。 */
 public class ShrinkingBorderDisaster implements Disaster {
 
-    public static final DisasterDef DEF = DisasterDef.of("shrinking-border", "缩圈", 20, 7);
+    public static final DisasterDef DEF = DisasterDef.of("shrinking-border", "缩圈", 20, 7,
+            "rising-flood", "rising-lava", "sinkhole");
 
     private double centerX;
     private double centerZ;
