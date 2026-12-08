@@ -624,10 +624,12 @@ public final class DisasterManager {
             player.setGameMode(GameMode.SURVIVAL);
         }
         if (!silent) {
-            player.setGameMode(GameMode.SURVIVAL);
-            player.setHealth(20.0);
-            player.setFoodLevel(20);
-            HubAPI.teleportToLobby(player);
+            afterRespawnIfDead(player, () -> {
+                player.setGameMode(GameMode.SURVIVAL);
+                player.setHealth(20.0);
+                player.setFoodLevel(20);
+                HubAPI.teleportToLobby(player);
+            });
         }
         if (!arena.isEphemeral() || rooms.byArena(arena.getName()) != null) {
             updateWaitCountdown(arena);
@@ -992,6 +994,17 @@ public final class DisasterManager {
             }
         }
 
+        // 兜底：卡在死亡界面的玩家强制重生，避免"灵魂出窍"卡住道具
+        for (UUID id : new ArrayList<>(arena.getPlayers())) {
+            Player dead = Bukkit.getPlayer(id);
+            if (dead != null && dead.isDead()) {
+                Bukkit.getScheduler().runTask(plugin, () -> {
+                    if (dead.isOnline() && dead.isDead()) {
+                        dead.spigot().respawn();
+                    }
+                });
+            }
+        }
         // 自愈：存活玩家若被错误留在旁观模式，立即恢复生存
         for (Player player : new ArrayList<>(arena.alivePlayers())) {
             if (player.getGameMode() == GameMode.SPECTATOR) {
@@ -1157,6 +1170,30 @@ public final class DisasterManager {
      * endGame 的传送会因为玩家还在死亡界面而失效；等他重生的落点是场地世界默认出生点、
      * 对局状态已清空，就会出现“物品点不动但还能和场景交互”。这里把人收回大厅。
      */
+    /** 死人改状态/传送会卡在死亡界面（别人看到"灵魂出窍"），先强制重生再执行操作。 */
+    private void afterRespawnIfDead(Player player, Runnable action) {
+        if (player == null || !player.isOnline()) {
+            return;
+        }
+        if (!player.isDead()) {
+            action.run();
+            return;
+        }
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            if (!player.isOnline()) {
+                return;
+            }
+            if (player.isDead()) {
+                player.spigot().respawn();
+            }
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (player.isOnline()) {
+                    action.run();
+                }
+            }, 2L);
+        });
+    }
+
     public void normalizeRespawn(Player player) {
         if (player == null || !player.isOnline()) {
             return;
@@ -1287,29 +1324,31 @@ public final class DisasterManager {
             HubAPI.clearGame(id);
             removeNoCollision(player);
             if (player != null && player.isOnline()) {
-                player.setGameMode(GameMode.SURVIVAL);
-                player.setHealth(20.0);
-                player.getInventory().clear();
-                player.setFireTicks(0);
-                player.getActivePotionEffects().forEach(effect ->
-                        player.removePotionEffect(effect.getType()));
-                org.bukkit.attribute.AttributeInstance scale =
-                        player.getAttribute(org.bukkit.attribute.Attribute.SCALE);
-                if (scale != null) {
-                    scale.setBaseValue(1.0);
-                }
-                player.setGravity(true);
-                player.setAllowFlight(false);
-                player.setFlying(false);
-                ArenaBorder.clear(player);
-                HubAPI.teleportToLobby(player);
-                // 结算后下一 tick 再兜底一次，清掉任何延迟任务残留的旁观/飞行状态
-                Bukkit.getScheduler().runTask(plugin, () -> {
-                    if (player.isOnline() && arenaOf(player) == null) {
-                        player.setGameMode(GameMode.SURVIVAL);
-                        player.setAllowFlight(false);
-                        player.setFlying(false);
+                afterRespawnIfDead(player, () -> {
+                    player.setGameMode(GameMode.SURVIVAL);
+                    player.setHealth(20.0);
+                    player.getInventory().clear();
+                    player.setFireTicks(0);
+                    player.getActivePotionEffects().forEach(effect ->
+                            player.removePotionEffect(effect.getType()));
+                    org.bukkit.attribute.AttributeInstance scale =
+                            player.getAttribute(org.bukkit.attribute.Attribute.SCALE);
+                    if (scale != null) {
+                        scale.setBaseValue(1.0);
                     }
+                    player.setGravity(true);
+                    player.setAllowFlight(false);
+                    player.setFlying(false);
+                    ArenaBorder.clear(player);
+                    HubAPI.teleportToLobby(player);
+                    // 结算后下一 tick 再兜底一次，清掉任何延迟任务残留的旁观/飞行状态
+                    Bukkit.getScheduler().runTask(plugin, () -> {
+                        if (player.isOnline() && arenaOf(player) == null) {
+                            player.setGameMode(GameMode.SURVIVAL);
+                            player.setAllowFlight(false);
+                            player.setFlying(false);
+                        }
+                    });
                 });
             }
         }

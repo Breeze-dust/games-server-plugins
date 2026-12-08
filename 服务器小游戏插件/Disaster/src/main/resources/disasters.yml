@@ -127,6 +127,7 @@ disasters:
     power-multiplier: 1.0
     duration-seconds: 20
     max-triggers: 1
+    delay-seconds: 3.0       # 踩过之后多少秒方块消失
   # 塌陷
   sinkhole:
     enabled: true

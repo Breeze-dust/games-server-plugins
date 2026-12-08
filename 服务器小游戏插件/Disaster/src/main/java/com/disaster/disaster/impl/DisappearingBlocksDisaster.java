@@ -12,28 +12,28 @@ import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.entity.Player;
+import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.scheduler.BukkitTask;
 
-import java.util.HashMap;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * 易碎地面：玩家踩过的方块会被标记开裂，每秒加深一级，裂到第 4 级碎裂。
- * 裂痕每 5 tick 重发一次保证不消失；灾难结束后没裂完的方块会继续裂完，破坏永久保留。
+ * 易碎地面：玩家踩过/站着的地板会被标记，过 delay-seconds 秒后整块消失（没有分阶段）。
+ * 期间持续显示裂痕作为倒计时提示，破坏永久保留。
  */
 public class DisappearingBlocksDisaster implements Disaster {
 
     public static final DisasterDef DEF = DisasterDef.of("disappearing-blocks", "易碎地面", 15, 8,
             "sinkhole");
 
-    private static final int MAX_STAGE = 4;
-    /** 固定的虚拟挖掘者 id：让裂痕挂在"别的实体"名下，不会被玩家自身的挖掘状态清掉。 */
+    /** 固定的虚拟挖掘者 id：裂痕不会被玩家自身的挖掘状态清掉。 */
     private static final int CRACK_SOURCE = 2_000_000;
 
-    private final Map<String, Integer> stages = new HashMap<>();
-    private BukkitTask refreshTask;
-    private BukkitTask finishTask;
+    private final Map<String, Long> disappearAt = new LinkedHashMap<>();
+    private BukkitTask task;
+    private long delayMs = 3000L;
 
     @Override
     public DisasterDef def() {
@@ -42,129 +42,84 @@ public class DisappearingBlocksDisaster implements Disaster {
 
     @Override
     public void start(DisasterContext ctx) {
-        stages.clear();
-        cancelTasks();
-        ctx.announce("&7&l易碎地面 &7——踩过的方块会持续裂开，裂四次就碎！");
-        // 踩到新方块立刻出现第一级裂痕
+        disappearAt.clear();
+        cancelTask();
+        delayMs = (long) (Math.max(0.5, ctx.extraDouble("delay-seconds", 3.0)) * 1000.0);
+        ctx.announce("&7&l易碎地面 &7——走过的地板过一会儿就会塌掉！");
         ctx.setMoveHook(event -> {
             Player player = event.getPlayer();
             if (!ctx.arena().isAlive(player.getUniqueId())) {
                 return;
             }
             Location to = event.getTo();
-            if (to == null) {
-                return;
-            }
-            Block block = blockUnder(ctx, to.clone().subtract(0.0, 1.0, 0.0));
-            if (block != null) {
-                crack(ctx, block);
+            if (to != null) {
+                mark(ctx, blockUnder(ctx, to.clone().subtract(0.0, 1.0, 0.0)));
             }
         });
-        // 裂痕每 2 tick 重发一次，避免被客户端刷掉
-        refreshTask = Bukkit.getScheduler().runTaskTimer(ctx.plugin(),
-                () -> refreshCracks(ctx), 2L, 2L);
+        task = Bukkit.getScheduler().runTaskTimer(ctx.plugin(), () -> tick(ctx), 2L, 2L);
     }
 
     @Override
     public void pulse(DisasterContext ctx) {
-        // 每秒把玩家脚下的方块推进一级（站着不动也会继续裂）
+        // 站着不动也会开始倒计时
         for (Player player : ctx.alive()) {
-            Block block = blockUnder(ctx,
-                    player.getLocation().clone().subtract(0.0, 1.0, 0.0));
-            if (block != null) {
-                advance(ctx, block);
-            }
+            mark(ctx, blockUnder(ctx, player.getLocation().clone().subtract(0.0, 1.0, 0.0)));
         }
     }
 
     @Override
     public void stop(DisasterContext ctx) {
-        if (refreshTask != null) {
-            refreshTask.cancel();
-            refreshTask = null;
+        // 不还原：已经开始的倒计时继续走完，破坏永久保留
+    }
+
+    private void mark(DisasterContext ctx, Block block) {
+        if (block == null) {
+            return;
         }
+        String key = key(block.getLocation());
+        if (disappearAt.containsKey(key)) {
+            return;
+        }
+        disappearAt.put(key, System.currentTimeMillis() + delayMs);
+    }
+
+    private void tick(DisasterContext ctx) {
         World world = ctx.arena().getWorld();
-        if (world == null || stages.isEmpty()) {
-            stages.clear();
+        if (world == null) {
+            cancelTask();
             return;
         }
-        // 不还原：没裂完的方块继续按每秒一级裂到底
-        DisasterArena arena = ctx.arena();
-        int round = arena.getRound();
-        finishTask = Bukkit.getScheduler().runTaskTimer(ctx.plugin(), () -> {
-            if (!arena.isLive() || arena.getRound() != round) {
-                clearAllCracks(arena);
-                stages.clear();
-                cancelTasks();
-                return;
+        if (!ctx.arena().isLive()) {
+            cancelTask();
+            clearAllCracks(ctx.arena(), world);
+            disappearAt.clear();
+            return;
+        }
+        long now = System.currentTimeMillis();
+        Iterator<Map.Entry<String, Long>> iterator = disappearAt.entrySet().iterator();
+        while (iterator.hasNext()) {
+            Map.Entry<String, Long> entry = iterator.next();
+            Block block = blockOf(world, entry.getKey());
+            if (block == null || block.getType().isAir()) {
+                iterator.remove();
+                continue;
             }
-            World finishWorld = arena.getWorld();
-            if (finishWorld == null) {
-                stages.clear();
-                cancelTasks();
-                return;
+            long due = entry.getValue();
+            if (now >= due) {
+                clearCracks(ctx.arena(), block.getLocation());
+                breakWithoutDrop(block);
+                iterator.remove();
+                continue;
             }
-            Iterator<Map.Entry<String, Integer>> iterator = stages.entrySet().iterator();
-            while (iterator.hasNext()) {
-                Map.Entry<String, Integer> entry = iterator.next();
-                Block block = blockOf(finishWorld, entry.getKey());
-                if (block == null || block.getType().isAir()) {
-                    iterator.remove();
-                    continue;
-                }
-                int next = entry.getValue() + 1;
-                if (next >= MAX_STAGE) {
-                    clearCracks(arena, block.getLocation());
-                    breakWithoutDrop(block);
-                    iterator.remove();
-                    continue;
-                }
-                entry.setValue(next);
-                showCracksNear(arena, block.getLocation(), next / (float) MAX_STAGE);
-            }
-            refreshCracksIn(arena, finishWorld);
-            if (stages.isEmpty()) {
-                cancelTasks();
-            }
-        }, 20L, 20L);
+            float progress = 1.0f - (float) (due - now) / (float) delayMs;
+            showCracksNear(ctx.arena(), block.getLocation(), Math.min(0.95f, Math.max(0.05f, progress)));
+        }
+        if (disappearAt.isEmpty()) {
+            cancelTask();
+        }
     }
 
-    /** 首次标记：从第 1 级裂痕开始。 */
-    private void crack(DisasterContext ctx, Block block) {
-        String key = key(block.getLocation());
-        if (stages.containsKey(key)) {
-            return;
-        }
-        stages.put(key, 1);
-        showCracksNear(ctx.arena(), block.getLocation(), 1 / (float) MAX_STAGE);
-    }
-
-    /** 推进一级；裂到第 4 级直接碎裂。 */
-    private void advance(DisasterContext ctx, Block block) {
-        String key = key(block.getLocation());
-        Integer stage = stages.get(key);
-        if (stage == null) {
-            crack(ctx, block);
-            return;
-        }
-        int next = stage + 1;
-        if (next >= MAX_STAGE) {
-            clearCracks(ctx.arena(), block.getLocation());
-            breakWithoutDrop(block);
-            stages.remove(key);
-            return;
-        }
-        stages.put(key, next);
-        showCracksNear(ctx.arena(), block.getLocation(), next / (float) MAX_STAGE);
-        World world = block.getWorld();
-        BlockData data = block.getBlockData();
-        world.spawnParticle(Particle.BLOCK,
-                block.getLocation().add(0.5, 0.5, 0.5), 8, 0.3, 0.3, 0.3, 0.0, data);
-        world.playSound(block.getLocation(),
-                data.getSoundGroup().getHitSound(), 0.6f, 0.8f);
-    }
-
-    /** 破坏方块但不掉落物品（环境破坏不该刷物品）。 */
+    /** 破坏方块但不掉落物品。 */
     private static void breakWithoutDrop(Block block) {
         BlockData data = block.getBlockData();
         World world = block.getWorld();
@@ -175,32 +130,8 @@ public class DisappearingBlocksDisaster implements Disaster {
         block.setType(Material.AIR, false);
     }
 
-    private void refreshCracks(DisasterContext ctx) {
-        World world = ctx.arena().getWorld();
-        if (world != null) {
-            refreshCracksIn(ctx.arena(), world);
-        }
-    }
-
-    private void refreshCracksIn(DisasterArena arena, World world) {
-        Iterator<Map.Entry<String, Integer>> iterator = stages.entrySet().iterator();
-        while (iterator.hasNext()) {
-            Map.Entry<String, Integer> entry = iterator.next();
-            Block block = blockOf(world, entry.getKey());
-            if (block == null || block.getType().isAir()) {
-                iterator.remove();
-                continue;
-            }
-            showCracksNear(arena, block.getLocation(), entry.getValue() / (float) MAX_STAGE);
-        }
-    }
-
-    private void clearAllCracks(DisasterArena arena) {
-        World world = arena.getWorld();
-        if (world == null) {
-            return;
-        }
-        for (String key : stages.keySet()) {
+    private void clearAllCracks(DisasterArena arena, World world) {
+        for (String key : disappearAt.keySet()) {
             Block block = blockOf(world, key);
             if (block != null) {
                 clearCracks(arena, block.getLocation());
@@ -235,14 +166,10 @@ public class DisappearingBlocksDisaster implements Disaster {
         }
     }
 
-    private void cancelTasks() {
-        if (refreshTask != null) {
-            refreshTask.cancel();
-            refreshTask = null;
-        }
-        if (finishTask != null) {
-            finishTask.cancel();
-            finishTask = null;
+    private void cancelTask() {
+        if (task != null) {
+            task.cancel();
+            task = null;
         }
     }
 
