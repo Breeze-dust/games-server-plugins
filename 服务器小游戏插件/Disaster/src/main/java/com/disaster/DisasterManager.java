@@ -276,6 +276,19 @@ public final class DisasterManager {
         return null;
     }
 
+    /** 玩家是否站在某个灾难场地世界里（含房间世界）。 */
+    public boolean isDisasterWorld(Player player) {
+        if (player == null || player.getWorld() == null) {
+            return false;
+        }
+        for (DisasterArena arena : arenas.values()) {
+            if (player.getWorld().equals(arena.getWorld())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public DisasterMessages messages() {
         return messages;
     }

@@ -43,6 +43,32 @@ public class LandminesDisaster implements Disaster {
         });
     }
 
+    @Override
+    public void stop(DisasterContext ctx) {
+        // 结束时把没踩到的压力板也清掉
+        World world = ctx.arena().getWorld();
+        if (world != null) {
+            for (String key : mines) {
+                String[] parts = key.split(",");
+                if (parts.length != 3) {
+                    continue;
+                }
+                try {
+                    org.bukkit.block.Block block = world.getBlockAt(
+                            Integer.parseInt(parts[0]),
+                            Integer.parseInt(parts[1]),
+                            Integer.parseInt(parts[2]));
+                    if (block.getType() == Material.STONE_PRESSURE_PLATE) {
+                        block.setType(Material.AIR, false);
+                    }
+                } catch (NumberFormatException ignored) {
+                    // 键坏了就跳过
+                }
+            }
+        }
+        mines.clear();
+    }
+
     private void place(DisasterContext ctx) {
         Location ground = ctx.randomGround(2.0);
         if (ground == null) {

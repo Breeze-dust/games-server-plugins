@@ -479,6 +479,11 @@ public final class DisasterListener implements Listener {
         Player player = event.getPlayer();
         DisasterArena arena = manager.arenaOf(player);
         if (arena == null || arena.getState() != DisasterArena.State.LIVE) {
+            // 在灾难场地世界里重生、但已经不在进行中的对局（例如被洪水淹死时对局刚结算）：
+            // 立刻收回大厅，否则会以“不在游戏里”的状态留在场地，道具失效、也不受游戏伤害
+            if (manager.isDisasterWorld(player)) {
+                manager.normalizeRespawn(player);
+            }
             return;
         }
         Location spot = arena.getSpectatorSpot();
