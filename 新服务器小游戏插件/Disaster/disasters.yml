@@ -134,7 +134,7 @@ disasters:
     max-triggers: 2
     blocks-per-pulse: 24     # 每秒卷碎的方块数
     break-radius: 3          # 卷碎方块的半径
-    break-height: 5          # 从底部往上卷碎的高度
+    break-height: 12         # 从底部往上卷碎的高度
     pull-radius: 6.0         # 吸入玩家的水平半径
     lift-speed: 0.55         # 每 tick 的上升速度
     max-lift: 12.0           # 被吸起多高之后甩出去

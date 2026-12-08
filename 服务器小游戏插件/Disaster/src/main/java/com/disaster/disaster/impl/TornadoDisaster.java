@@ -75,7 +75,7 @@ public class TornadoDisaster implements Disaster {
     @Override
     public void start(DisasterContext ctx) {
         Player player = ctx.randomAlive();
-        center = player != null ? player.getLocation() : ctx.randomGround(3.0);
+        center = player != null ? groundAt(ctx, player.getLocation()) : ctx.randomGround(3.0);
         dirX = ctx.random().nextDouble(-1.0, 1.0);
         dirZ = ctx.random().nextDouble(-1.0, 1.0);
         tick = 0;
@@ -116,6 +116,23 @@ public class TornadoDisaster implements Disaster {
         }
         orbiters.clear();
         lifted.clear();
+    }
+
+    /** 落在玩家脚下的地面上；找不到地面时退回随机地面点。 */
+    private Location groundAt(DisasterContext ctx, Location loc) {
+        World world = loc.getWorld();
+        if (world == null) {
+            return ctx.randomGround(3.0);
+        }
+        int x = loc.getBlockX();
+        int z = loc.getBlockZ();
+        int start = Math.min(loc.getBlockY(), ctx.arena().getMaxY());
+        for (int y = start; y >= ctx.arena().getMinY(); y--) {
+            if (!world.getBlockAt(x, y, z).getType().isAir()) {
+                return new Location(world, x + 0.5, y + 1.0, z + 0.5);
+            }
+        }
+        return ctx.randomGround(3.0);
     }
 
     // ---------- 风柱外观 ----------
@@ -231,7 +248,7 @@ public class TornadoDisaster implements Disaster {
         }
         int budget = Math.max(1, ctx.extraInt("blocks-per-pulse", 24));
         int radius = Math.max(1, ctx.extraInt("break-radius", 3));
-        int columns = Math.max(1, ctx.extraInt("break-height", 5));
+        int columns = Math.max(1, ctx.extraInt("break-height", 12));
         int baseY = Math.max(ctx.arena().getMinY(), center.getBlockY() - 1);
         int attempts = budget * 6;
         while (budget > 0 && attempts-- > 0) {

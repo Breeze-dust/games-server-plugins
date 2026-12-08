@@ -41,6 +41,13 @@ public class FloorIsLavaDisaster implements Disaster {
     public void start(DisasterContext ctx) {
         trail.clear();
         ctx.broadcast("&c&l地板变岩浆 &7——走过的路会变成岩浆，别停下！");
+        // 每一步都立即在脚底生成，跑动也不会留空档
+        ctx.setMoveHook(event -> {
+            Player player = event.getPlayer();
+            if (ctx.arena().isAlive(player.getUniqueId())) {
+                touch(ctx, player);
+            }
+        });
     }
 
     @Override
@@ -50,23 +57,9 @@ public class FloorIsLavaDisaster implements Disaster {
         if (world == null) {
             return;
         }
-        // 记录玩家脚下走过的方块
+        // 站着不动也在脚底持续生成
         for (Player player : ctx.alive()) {
-            Location below = player.getLocation().clone().subtract(0.0, 1.0, 0.0);
-            if (!ctx.inside(below)) {
-                continue;
-            }
-            Block block = below.getBlock();
-            Material type = block.getType();
-            if (type.isAir() || type == Material.BEDROCK || type == Material.LAVA) {
-                continue;
-            }
-            String key = key(block.getLocation());
-            Trail existing = trail.get(key);
-            if (existing == null) {
-                trail.put(key, new Trail(block.getBlockData()));
-                block.setType(Material.YELLOW_WOOL, false);
-            }
+            touch(ctx, player);
         }
         // 推进颜色：黄 → 橙 → 红 → 岩浆
         Iterator<Map.Entry<String, Trail>> it = trail.entrySet().iterator();
@@ -107,6 +100,25 @@ public class FloorIsLavaDisaster implements Disaster {
             }
         }
         trail.clear();
+    }
+
+    /** 把玩家脚下的方块标记成第一级（黄色羊毛）。 */
+    private void touch(DisasterContext ctx, Player player) {
+        Location below = player.getLocation().clone().subtract(0.0, 1.0, 0.0);
+        if (!ctx.inside(below)) {
+            return;
+        }
+        Block block = below.getBlock();
+        Material type = block.getType();
+        if (type.isAir() || type == Material.BEDROCK || type == Material.LAVA) {
+            return;
+        }
+        String key = key(block.getLocation());
+        if (trail.containsKey(key)) {
+            return;
+        }
+        trail.put(key, new Trail(block.getBlockData()));
+        block.setType(Material.YELLOW_WOOL, false);
     }
 
     private static String key(Location loc) {
