@@ -124,10 +124,10 @@ disasters:
     duration-seconds: 12
     max-triggers: 2
     persistent: true          # 持续到对局结束（坑扩到上限会换位置继续塌）
-    radius-per-second: 1.5    # 每秒扩散的球体半径
+    radius-per-second: 0.35   # 每秒扩散的球体半径（越小越慢）
     max-radius: 12.0          # 最大半径
     damage-per-second: 1.0    # 球体内每秒伤害
-    blocks-per-pulse: 512     # 每秒最多破坏方块数
+    blocks-per-pulse: 512     # 每秒最多多少方块开始开裂
   # 龙卷风
   tornado:
     enabled: true
@@ -172,7 +172,7 @@ disasters:
     duration-seconds: 20
     max-triggers: 2
     persistent: true          # 持续到对局结束
-    shrink-per-second: 1       # 每秒收缩的半边长（边长每秒减少两倍）
+    shrink-per-second: 0.4     # 每秒收缩的半边长（边长每秒减少两倍）
   # 地雷
   landmines:
     enabled: true

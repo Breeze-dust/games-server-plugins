@@ -28,13 +28,24 @@ public final class ArenaBorder {
         if (player == null) {
             return;
         }
+        player.setWorldBorder(create(centerX, centerZ, size));
+    }
+
+    /** 新建一个独立的世界边界对象；缩圈时保留同一个对象做平滑缩放。 */
+    public static WorldBorder create(double centerX, double centerZ, double size) {
         WorldBorder border = Bukkit.createWorldBorder();
         border.setCenter(centerX, centerZ);
         border.setSize(Math.max(3.0, size));
         border.setWarningDistance(0);
         border.setDamageAmount(0.0);
         border.setDamageBuffer(0.0);
-        player.setWorldBorder(border);
+        return border;
+    }
+
+    public static void apply(Player player, WorldBorder border) {
+        if (player != null) {
+            player.setWorldBorder(border);
+        }
     }
 
     public static void clear(Player player) {
