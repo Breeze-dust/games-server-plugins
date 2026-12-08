@@ -7,6 +7,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
+import org.bukkit.block.Block;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.FallingBlock;
 import org.bukkit.entity.Player;
@@ -28,7 +29,10 @@ public class MeteorShowerDisaster implements Disaster {
     private double dirX;
     private double dirZ;
     private BukkitTask task;
+    private int tick;
     private final Set<UUID> meteors = new LinkedHashSet<>();
+    private final Set<String> fires = new LinkedHashSet<>();
+    private static final int MAX_FIRES = 300;
 
     @Override
     public DisasterDef def() {
@@ -42,6 +46,8 @@ public class MeteorShowerDisaster implements Disaster {
         dirX = Math.cos(angle);
         dirZ = Math.sin(angle);
         meteors.clear();
+        fires.clear();
+        tick = 0;
         ctx.broadcast("&c&l流星雨 &7正在坠落！");
         task = Bukkit.getScheduler().runTaskTimer(ctx.plugin(), () -> tick(ctx), 1L, 1L);
     }
@@ -87,6 +93,7 @@ public class MeteorShowerDisaster implements Disaster {
             ctx.untrack(id);
         }
         meteors.clear();
+        clearFires(ctx);
     }
 
     /** 每 tick 检查流星是否落地：一落地就炸，本身不再变成岩浆块。 */
@@ -102,6 +109,7 @@ public class MeteorShowerDisaster implements Disaster {
         if (world == null) {
             return;
         }
+        tick++;
         Iterator<UUID> iterator = meteors.iterator();
         while (iterator.hasNext()) {
             UUID id = iterator.next();
@@ -122,12 +130,93 @@ public class MeteorShowerDisaster implements Disaster {
                 continue;
             }
             world.createExplosion(loc, ctx.power(2.0f), true, true);
+            ignite(ctx, world, loc);
             for (Player player : ctx.alive()) {
                 if (player.getWorld() == world
                         && player.getLocation().distanceSquared(loc) <= 64.0) {
                     ctx.tag(player, 6000L);
                 }
             }
+        }
+        if (tick % 5 == 0) {
+            maintainFires(world);
+        }
+    }
+
+    /** 冲击点周围点几把火，火不会自己灭（每 5 tick 补回被烧掉的）。 */
+    private void ignite(DisasterContext ctx, World world, Location center) {
+        for (int i = 0; i < 8 && fires.size() < MAX_FIRES; i++) {
+            int x = center.getBlockX() + ctx.random().nextInt(-3, 4);
+            int z = center.getBlockZ() + ctx.random().nextInt(-3, 4);
+            int top = world.getHighestBlockYAt(x, z);
+            if (top < ctx.arena().getMinY() || top >= ctx.arena().getMaxY()) {
+                continue;
+            }
+            Location fireLoc = new Location(world, x, top + 1, z);
+            if (!ctx.inside(fireLoc) || !world.getBlockAt(x, top, z).getType().isSolid()) {
+                continue;
+            }
+            Block fire = fireLoc.getBlock();
+            if (!fire.getType().isAir()) {
+                continue;
+            }
+            fire.setType(Material.FIRE, false);
+            fires.add(key(fireLoc));
+        }
+    }
+
+    private void maintainFires(World world) {
+        Iterator<String> iterator = fires.iterator();
+        while (iterator.hasNext()) {
+            String key = iterator.next();
+            Block fire = blockOf(world, key);
+            if (fire == null) {
+                iterator.remove();
+                continue;
+            }
+            Block below = world.getBlockAt(fire.getX(), fire.getY() - 1, fire.getZ());
+            if (!below.getType().isSolid()) {
+                iterator.remove();
+                continue;
+            }
+            if (fire.getType() == Material.FIRE) {
+                continue;
+            }
+            if (!fire.getType().isAir()) {
+                iterator.remove();
+                continue;
+            }
+            fire.setType(Material.FIRE, false);
+        }
+    }
+
+    private void clearFires(DisasterContext ctx) {
+        World world = ctx.arena().getWorld();
+        if (world != null) {
+            for (String key : fires) {
+                Block fire = blockOf(world, key);
+                if (fire != null && fire.getType() == Material.FIRE) {
+                    fire.setType(Material.AIR, false);
+                }
+            }
+        }
+        fires.clear();
+    }
+
+    private static String key(Location loc) {
+        return loc.getBlockX() + "," + loc.getBlockY() + "," + loc.getBlockZ();
+    }
+
+    private static Block blockOf(World world, String key) {
+        String[] parts = key.split(",");
+        if (parts.length != 3) {
+            return null;
+        }
+        try {
+            return world.getBlockAt(Integer.parseInt(parts[0]),
+                    Integer.parseInt(parts[1]), Integer.parseInt(parts[2]));
+        } catch (NumberFormatException ex) {
+            return null;
         }
     }
 

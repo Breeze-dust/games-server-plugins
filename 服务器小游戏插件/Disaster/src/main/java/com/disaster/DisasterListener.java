@@ -404,6 +404,8 @@ public final class DisasterListener implements Listener {
                     arena.tagPlayer(victim.getUniqueId(), "rising-lava", 4000L);
                 } else if (arena.hasActive("heatwave")) {
                     arena.tagPlayer(victim.getUniqueId(), "heatwave", 4000L);
+                } else if (arena.hasActive("meteor-shower")) {
+                    arena.tagPlayer(victim.getUniqueId(), "meteor-shower", 4000L);
                 }
             }
             case DROWNING -> {
