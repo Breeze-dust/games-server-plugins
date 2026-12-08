@@ -568,7 +568,7 @@ public final class DisasterListener implements Listener {
             return;
         }
         DisasterArena arena = manager.arenaAt(skull.getLocation());
-        if (arena == null || !arena.isLive() || !arena.hasActive("wither")) {
+        if (arena == null || !arena.isLive()) {
             return;
         }
         Location loc = event.getHitBlock().getLocation().add(0.5, 0.5, 0.5);
@@ -576,6 +576,44 @@ public final class DisasterListener implements Listener {
         float power = (float) Math.max(0.5,
                 arena.getSettings().getPowerMultiplier("wither")) * 2.0f;
         loc.getWorld().createExplosion(loc, power, false, true);
+        // 世界的 mob-griefing 是关的，原版爆炸不炸方块，这里手动炸一小圈
+        witherSplash(arena, loc, 3);
+    }
+
+    /** 凋灵射弹的手动破坏：半径内随机炸碎方块并生成飞溅碎片。 */
+    private void witherSplash(DisasterArena arena, Location center, int radius) {
+        org.bukkit.World world = center.getWorld();
+        if (world == null) {
+            return;
+        }
+        int count = radius * radius * 2;
+        int attempts = count * 4;
+        while (count > 0 && attempts-- > 0) {
+            int x = center.getBlockX() + arena.getRandom().nextInt(-radius, radius + 1);
+            int y = center.getBlockY() + arena.getRandom().nextInt(-2, 2);
+            int z = center.getBlockZ() + arena.getRandom().nextInt(-radius, radius + 1);
+            Block block = world.getBlockAt(x, y, z);
+            if (!arena.isInside(block.getLocation())) {
+                continue;
+            }
+            Material type = block.getType();
+            if (type.isAir() || type == Material.BEDROCK) {
+                continue;
+            }
+            BlockData data = block.getBlockData();
+            block.setType(Material.AIR, false);
+            FallingBlock debris = world.spawnFallingBlock(
+                    block.getLocation().add(0.5, 0.2, 0.5), data);
+            debris.setDropItem(false);
+            debris.setHurtEntities(true);
+            debris.setVelocity(new org.bukkit.util.Vector(
+                    arena.getRandom().nextDouble(-0.5, 0.5),
+                    0.5 + arena.getRandom().nextDouble(0.5),
+                    arena.getRandom().nextDouble(-0.5, 0.5)));
+            EntityTag.tag(debris, EntityTag.ARENA, arena.getName());
+            EntityTag.tag(debris, EntityTag.DISASTER, "debris");
+            count--;
+        }
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)

@@ -341,6 +341,7 @@ disasters:
     animal-count: 30            # 每波动物数量
     speed: 0.45                 # 每 tick 移动速度
     block-break-per-tick: 2     # 每只动物每 tick 破坏方块数
+    break-radius: 2             # 破坏范围（运动方向左右各多少格）
     player-damage: 2.0          # 被撞伤害
     persistent: true
   # 禁止跳跃

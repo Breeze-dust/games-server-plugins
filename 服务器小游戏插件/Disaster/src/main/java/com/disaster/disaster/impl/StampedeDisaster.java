@@ -332,8 +332,14 @@ public class StampedeDisaster implements Disaster {
     }
 
     private void breakBlock(DisasterContext ctx, World world, Location loc, Vector direction) {
-        int dx = bandXAxis ? bandDir : 0;
-        int dz = bandXAxis ? 0 : bandDir;
+        int radius = Math.max(0, ctx.extraInt("break-radius", 2));
+        // 不只撞正前方：在运动方向两侧的水平范围里随机挑方块，破坏面更宽
+        int forward = bandXAxis ? bandDir : 0;
+        int sideways = bandXAxis ? 0 : bandDir;
+        int along = ctx.random().nextInt(0, radius + 2);
+        int across = ctx.random().nextInt(-radius, radius + 1);
+        int dx = bandXAxis ? forward * along : across;
+        int dz = bandXAxis ? across : sideways * along;
         int x = loc.getBlockX() + dx;
         int y = loc.getBlockY() + ctx.random().nextInt(-1, 2);
         int z = loc.getBlockZ() + dz;
