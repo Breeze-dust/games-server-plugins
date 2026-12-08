@@ -2,6 +2,7 @@ package com.disaster.disaster;
 
 import com.disaster.DisasterArena;
 import com.disaster.DisasterPlugin;
+import com.disaster.util.ChatFrame;
 import com.disaster.util.RoundUtil;
 import com.hub.util.Chat;
 import org.bukkit.Sound;
@@ -169,10 +170,10 @@ public final class DisasterScheduler {
         arena.addTrigger(def.id());
         // 同一灾难再次降临：侧边栏去掉上次的划掉条目
         arena.removeEndedDisaster(def.display());
-        arena.broadcast("&c&l⚠ &f" + def.display() + " &7降临！");
+        arena.broadcast(ChatFrame.line("&c&l⚠ &f" + def.display() + " &7降临！"));
         String description = arena.getSettings().getDescription(def.id());
         if (description != null && !description.isBlank()) {
-            arena.broadcast("&7效果：&f" + description);
+            arena.broadcast(ChatFrame.line("&7效果：&f" + description));
         }
     }
 }

@@ -8,6 +8,7 @@ import com.disaster.modifier.ModifierRegistry;
 import com.disaster.room.DisasterRoom;
 import com.disaster.room.RoomManager;
 import com.disaster.util.ArenaBorder;
+import com.disaster.util.ChatFrame;
 import com.disaster.vote.VoteOption;
 import com.disaster.vote.VoteSession;
 import com.hub.api.ArcadeBridge;
@@ -1057,9 +1058,9 @@ public final class DisasterManager {
             }
         }
 
-        arena.broadcast("&b&l========== 末日降临 ==========");
+        arena.broadcast(ChatFrame.title("&b&l末日降临"));
         if (timeUp) {
-            arena.broadcast("&7时间到！按存活状态与血量排名。");
+            arena.broadcast(ChatFrame.line("&7时间到！按存活状态与血量排名。"));
         }
         if (!firsts.isEmpty()) {
             StringBuilder names = new StringBuilder();
@@ -1068,16 +1069,16 @@ public final class DisasterManager {
                 names.append(player != null ? player.getName() : "?").append(" ");
                 addStat("wins", id);
             }
-            arena.broadcast("&6&l获胜：&f" + names.toString().trim());
+            arena.broadcast(ChatFrame.line("&6&l获胜：&f" + names.toString().trim()));
             ArcadeBridge.report("disaster", firsts, seconds, thirds);
         } else {
-            arena.broadcast("&7本局没有产生获胜者。");
+            arena.broadcast(ChatFrame.line("&7本局没有产生获胜者。"));
         }
         for (UUID id : arena.getPlayers()) {
             addStat("games", id);
         }
         saveData();
-        arena.broadcast("&b=================================");
+        arena.broadcast(ChatFrame.border("&b"));
 
         sidebar.hide("disaster:" + arena.getName());
 
