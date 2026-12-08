@@ -42,7 +42,7 @@ public class SinkholeDisaster implements Disaster {
 
     @Override
     public void start(DisasterContext ctx) {
-        center = ctx.randomGround(4.0);
+        center = randomFloor(ctx);
         radius = 0.0;
         markedRadius = 0.0;
         cracks.clear();
@@ -50,6 +50,41 @@ public class SinkholeDisaster implements Disaster {
             return;
         }
         ctx.announce("&8&l塌陷 &7——地面正在向下陷落，快离开！");
+    }
+
+    /** 在玩家站位的高度附近找一块地面，避免选到屋顶/天花板。 */
+    private Location randomFloor(DisasterContext ctx) {
+        World world = ctx.arena().getWorld();
+        if (world == null) {
+            return null;
+        }
+        int startY = ctx.arena().getMaxY() - 1;
+        for (Player player : ctx.alive()) {
+            if (player.getWorld() == world) {
+                startY = Math.min(startY, player.getLocation().getBlockY());
+            }
+        }
+        int minX = ctx.arena().getMinX() + 3;
+        int maxX = ctx.arena().getMaxX() - 3;
+        int minZ = ctx.arena().getMinZ() + 3;
+        int maxZ = ctx.arena().getMaxZ() - 3;
+        if (minX > maxX || minZ > maxZ) {
+            return ctx.randomGround(4.0);
+        }
+        for (int attempt = 0; attempt < 24; attempt++) {
+            int x = minX + ctx.random().nextInt(maxX - minX + 1);
+            int z = minZ + ctx.random().nextInt(maxZ - minZ + 1);
+            for (int y = startY; y >= ctx.arena().getMinY(); y--) {
+                if (!world.getBlockAt(x, y, z).getType().isAir()) {
+                    while (y + 1 <= ctx.arena().getMaxY()
+                            && !world.getBlockAt(x, y + 1, z).getType().isAir()) {
+                        y++;
+                    }
+                    return new Location(world, x + 0.5, y + 1.0, z + 0.5);
+                }
+            }
+        }
+        return ctx.randomGround(4.0);
     }
 
     @Override
@@ -66,7 +101,7 @@ public class SinkholeDisaster implements Disaster {
         radius = Math.min(maxRadius, radius + grow);
         // 扩到上限就换一个新位置接着塌，常驻时不至于只剩一个死坑
         if (radius >= maxRadius) {
-            Location next = ctx.randomGround(4.0);
+            Location next = randomFloor(ctx);
             if (next != null) {
                 center = next;
                 radius = 0.0;

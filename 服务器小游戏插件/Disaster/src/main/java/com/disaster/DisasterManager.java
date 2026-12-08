@@ -21,6 +21,7 @@ import com.hub.util.WaitCountdown;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
+import org.bukkit.Sound;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -697,6 +698,14 @@ public final class DisasterManager {
             }
             if (left[0] <= 0) {
                 cancelStartTask(key);
+                for (UUID id : arena.getPlayers()) {
+                    Player player = Bukkit.getPlayer(id);
+                    if (player != null) {
+                        player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING,
+                                1.0f, 2.0f);
+                        Chat.title(player, "&c&l末日降临", "&7活到最后", 1);
+                    }
+                }
                 beginLive(arena);
                 return;
             }
@@ -704,6 +713,9 @@ public final class DisasterManager {
                 Player player = Bukkit.getPlayer(id);
                 if (player != null) {
                     Chat.title(player, "&e&l" + left[0], "&7游戏即将开始", 1);
+                    // 每秒一声"叮"，音高逐秒升高
+                    player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING,
+                            1.0f, 1.0f + (3 - left[0]) * 0.25f);
                 }
             }
             left[0]--;

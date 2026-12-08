@@ -387,6 +387,13 @@ public final class DisasterListener implements Listener {
             }
             String disasterId = arena.disasterOfEntity(damager.getUniqueId());
             if (disasterId != null) {
+                // 爆炸伤害也按该灾难的 damage-multiplier 缩放（TNT 爆炸原始伤害很高）
+                if (isExplosion(event.getCause())) {
+                    double multiplier = arena.getSettings().getDamageMultiplier(disasterId);
+                    if (multiplier != 1.0) {
+                        event.setDamage(event.getDamage() * multiplier);
+                    }
+                }
                 arena.tagPlayer(victim.getUniqueId(), disasterId, 6000L);
                 return;
             }
@@ -425,6 +432,11 @@ public final class DisasterListener implements Listener {
             default -> {
             }
         }
+    }
+
+    private static boolean isExplosion(EntityDamageEvent.DamageCause cause) {
+        return cause == EntityDamageEvent.DamageCause.ENTITY_EXPLOSION
+                || cause == EntityDamageEvent.DamageCause.BLOCK_EXPLOSION;
     }
 
     /** 放开 allowFlight 是为了躲原版反飞行踢人，但不允许玩家真的起飞。 */

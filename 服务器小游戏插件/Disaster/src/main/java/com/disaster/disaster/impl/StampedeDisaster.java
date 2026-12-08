@@ -201,8 +201,10 @@ public class StampedeDisaster implements Disaster {
                         + "，本波只生成 " + spawned + " 只");
                 break;
             }
-            // 只往小范围内随机，形成有疏密的兽群
-            int along = Math.max(axisMin, Math.min(axisMax, start + ctx.random().nextInt(-2, 3)));
+            // 只在出发那一侧稍微错开，形成有疏密的兽群，不会从两边同时冒出来
+            int jitter = ctx.random().nextInt(0, 3);
+            int along = bandDir > 0 ? start + jitter : start - jitter;
+            along = Math.max(axisMin, Math.min(axisMax, along));
             int perp = perpMin + ctx.random().nextInt(Math.max(1, perpMax - perpMin + 1));
             int x = bandXAxis ? along : perp;
             int z = bandXAxis ? perp : along;
