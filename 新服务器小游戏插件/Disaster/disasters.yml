@@ -283,8 +283,11 @@ disasters:
     multiplier: 1.0
     damage-multiplier: 1.0
     power-multiplier: 3.0
-    duration-seconds: 8
+    duration-seconds: 30
     max-triggers: 1
+    yellow-seconds: 5         # 变黄后等待多久变橙
+    countdown-seconds: 5      # 橙色阶段的爆炸倒计时
+    blocks-per-tick: 4096     # 每 tick 处理多少方块
 
   # 迪斯科
   disco:

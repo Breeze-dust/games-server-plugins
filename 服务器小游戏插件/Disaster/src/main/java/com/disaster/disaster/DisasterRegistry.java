@@ -80,7 +80,7 @@ public final class DisasterRegistry {
         DESCRIPTIONS.put("simon-says", "听指令做动作，做错掉血");
         DESCRIPTIONS.put("red-light-green-light", "红灯时必须停下，否则掉血");
         DESCRIPTIONS.put("size-change", "所有人体型随机变化");
-        DESCRIPTIONS.put("nuke", "倒计时后在场地中心核爆");
+        DESCRIPTIONS.put("nuke", "四分之一场地会先变黄再变橙，倒计时后整片消失");
         DESCRIPTIONS.put("disco", "迪斯科舞池：必须持续移动，停下每秒掉 0.5 心");
         DESCRIPTIONS.put("stampede", "预报区域会出现兽群横穿场地，撞飞玩家并撞碎沿途方块");
     }
