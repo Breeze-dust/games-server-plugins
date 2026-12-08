@@ -19,6 +19,7 @@ public class ExplosiveSheepDisaster implements Disaster {
 
     private final List<UUID> sheepIds = new ArrayList<>();
     private int timer;
+    private static final int MAX_SHEEP = 10;
 
     @Override
     public DisasterDef def() {
@@ -29,14 +30,17 @@ public class ExplosiveSheepDisaster implements Disaster {
     public void start(DisasterContext ctx) {
         timer = 0;
         ctx.broadcast("&f&l爆炸羊 &7混进了场地，别靠太近！");
-        spawnSheep(ctx, ctx.scaled(90));
+        spawnSheep(ctx, MAX_SHEEP);
     }
 
     @Override
     public void pulse(DisasterContext ctx) {
         timer++;
         if (timer % 3 == 0) {
-            spawnSheep(ctx, ctx.scaled(30));
+            int missing = MAX_SHEEP - sheepIds.size();
+            if (missing > 0) {
+                spawnSheep(ctx, missing);
+            }
         }
         Iterator<UUID> it = sheepIds.iterator();
         while (it.hasNext()) {
@@ -78,11 +82,8 @@ public class ExplosiveSheepDisaster implements Disaster {
             return;
         }
         for (int i = 0; i < count; i++) {
-            Player target = ctx.randomAlive();
-            Location ground = target != null ? ctx.blindSpawn(target, 6.0, 14.0) : null;
-            if (ground == null) {
-                ground = ctx.randomGround(2.0);
-            }
+            // 全场上随机生成，不扎堆在玩家脚下
+            Location ground = ctx.randomGround(3.0);
             if (ground == null) {
                 return;
             }

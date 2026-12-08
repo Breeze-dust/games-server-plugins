@@ -1058,9 +1058,9 @@ public final class DisasterManager {
             }
         }
 
-        arena.broadcast(ChatFrame.title("&b&l末日降临"));
+        List<String> frameLines = new ArrayList<>();
         if (timeUp) {
-            arena.broadcast(ChatFrame.line("&7时间到！按存活状态与血量排名。"));
+            frameLines.add("&7时间到！按存活状态与血量排名。");
         }
         if (!firsts.isEmpty()) {
             StringBuilder names = new StringBuilder();
@@ -1069,15 +1069,28 @@ public final class DisasterManager {
                 names.append(player != null ? player.getName() : "?").append(" ");
                 addStat("wins", id);
             }
-            arena.broadcast(ChatFrame.line("&6&l获胜：&f" + names.toString().trim()));
+            frameLines.add("&6&l获胜：&f" + names.toString().trim());
             ArcadeBridge.report("disaster", firsts, seconds, thirds);
         } else {
-            arena.broadcast(ChatFrame.line("&7本局没有产生获胜者。"));
+            frameLines.add("&7本局没有产生获胜者。");
         }
         for (UUID id : arena.getPlayers()) {
             addStat("games", id);
         }
         saveData();
+
+        // 结算框固定 10 行：1 行顶边 + 8 行内容/空行 + 1 行底边，把之前的内容顶上去
+        arena.broadcast(ChatFrame.title("&b&l末日降临"));
+        int slots = 8;
+        int offset = Math.max(0, (slots - frameLines.size()) / 2);
+        for (int i = 0; i < slots; i++) {
+            int index = i - offset;
+            if (index >= 0 && index < frameLines.size()) {
+                arena.broadcast(ChatFrame.line(frameLines.get(index)));
+            } else {
+                arena.broadcast(" ");
+            }
+        }
         arena.broadcast(ChatFrame.border("&b"));
 
         sidebar.hide("disaster:" + arena.getName());

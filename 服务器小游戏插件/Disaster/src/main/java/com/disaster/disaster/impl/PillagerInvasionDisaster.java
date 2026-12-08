@@ -26,44 +26,44 @@ public class PillagerInvasionDisaster implements Disaster {
     public void start(DisasterContext ctx) {
         timer = 0;
         ctx.broadcast("&4&l掠夺者 &7入侵了场地！");
-        spawnWave(ctx, ctx.scaled(90));
+        spawnWave(ctx);
     }
 
     @Override
     public void pulse(DisasterContext ctx) {
         timer++;
         if (timer % 4 == 0) {
-            spawnWave(ctx, ctx.scaled(60));
+            spawnWave(ctx);
         }
     }
 
-    private void spawnWave(DisasterContext ctx, int count) {
-        if (ctx.spawnedCount() >= ctx.entityCap()) {
-            return;
-        }
-        for (int i = 0; i < count; i++) {
-            Player target = ctx.randomAlive();
-            Location ground = target != null ? ctx.blindSpawn(target, 8.0, 16.0) : null;
-            if (ground == null) {
-                ground = ctx.randomGround(3.0);
-            }
-            if (ground == null) {
-                return;
-            }
-            int roll = ctx.random().nextInt(10);
-            org.bukkit.entity.Mob mob;
-            if (roll == 0) {
-                mob = ground.getWorld().spawn(ground, Ravager.class);
-            } else if (roll < 4) {
-                mob = ground.getWorld().spawn(ground, Vindicator.class);
-            } else {
-                mob = ground.getWorld().spawn(ground, Pillager.class);
-            }
-            if (target != null) {
+    /** 每波给每名存活玩家身边刷 5 个。 */
+    private void spawnWave(DisasterContext ctx) {
+        for (Player target : ctx.alive()) {
+            for (int i = 0; i < 5; i++) {
+                if (ctx.spawnedCount() >= ctx.entityCap()) {
+                    return;
+                }
+                Location ground = ctx.blindSpawn(target, 8.0, 16.0);
+                if (ground == null) {
+                    ground = ctx.randomGround(3.0);
+                }
+                if (ground == null) {
+                    return;
+                }
+                int roll = ctx.random().nextInt(10);
+                org.bukkit.entity.Mob mob;
+                if (roll == 0) {
+                    mob = ground.getWorld().spawn(ground, Ravager.class);
+                } else if (roll < 4) {
+                    mob = ground.getWorld().spawn(ground, Vindicator.class);
+                } else {
+                    mob = ground.getWorld().spawn(ground, Pillager.class);
+                }
                 mob.setTarget(target);
+                mob.setRemoveWhenFarAway(true);
+                ctx.track(mob);
             }
-            mob.setRemoveWhenFarAway(true);
-            ctx.track(mob);
         }
     }
 }
