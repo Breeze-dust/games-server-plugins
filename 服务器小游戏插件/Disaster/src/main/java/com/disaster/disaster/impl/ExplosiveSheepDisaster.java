@@ -19,7 +19,7 @@ public class ExplosiveSheepDisaster implements Disaster {
 
     private final List<UUID> sheepIds = new ArrayList<>();
     private int timer;
-    private static final int MAX_SHEEP = 10;
+
 
     @Override
     public DisasterDef def() {
@@ -30,14 +30,14 @@ public class ExplosiveSheepDisaster implements Disaster {
     public void start(DisasterContext ctx) {
         timer = 0;
         ctx.announce("&f&l爆炸羊 &7混进了场地，别靠太近！");
-        spawnSheep(ctx, MAX_SHEEP);
+        spawnSheep(ctx, Math.max(1, ctx.extraInt("count", 10)));
     }
 
     @Override
     public void pulse(DisasterContext ctx) {
         timer++;
         if (timer % 3 == 0) {
-            int missing = MAX_SHEEP - sheepIds.size();
+            int missing = Math.max(1, ctx.extraInt("count", 10)) - sheepIds.size();
             if (missing > 0) {
                 spawnSheep(ctx, missing);
             }

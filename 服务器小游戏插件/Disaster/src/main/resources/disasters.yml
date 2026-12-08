@@ -5,17 +5,17 @@
 #   duration-seconds: 持续秒数
 #   max-triggers: 整场最多出现几次（0 = 不限）
 #   persistent: true = 持续到对局结束（洪水/岩浆/缩圈/空袭类）
-#   multiplier: 数量倍率（1 = 当前密度；0 = 不刷新）；damage-multiplier: 伤害倍率（1.0 = 默认）；power-multiplier: 爆炸破坏倍率（1.0 = 默认）
+#   count: 每次刷新的确切数量（每秒刷新的灾难就是每秒数量）；damage-multiplier: 伤害倍率（1.0 = 默认）；power-multiplier: 爆炸破坏倍率（1.0 = 默认）
 # 改完执行 /disaster reload。
 
 # ---- 每种灾难的参数 ----
-# enabled: 是否进入抽取池；weight: 抽取权重；duration-seconds: 持续秒数；max-triggers: 整场最多出现几次（0 = 不限）；multiplier: 数量倍率（1 = 当前密度；0 = 不刷新）
+# enabled: 是否进入抽取池；weight: 抽取权重；duration-seconds: 持续秒数；max-triggers: 整场最多出现几次（0 = 不限）；count: 每次刷新的确切数量
 disasters:
   # TNT 雨
   tnt-rain:
     enabled: true
     weight: 10
-    multiplier: 1
+    count: 30              # 每秒生成数量
     damage-multiplier: 1.0
     power-multiplier: 4.0
     duration-seconds: 12
@@ -26,7 +26,7 @@ disasters:
   anvil-rain:
     enabled: true
     weight: 8
-    multiplier: 1
+    count: 195             # 每秒生成数量
     damage-multiplier: 1.0
     power-multiplier: 1.0
     duration-seconds: 10
@@ -36,7 +36,7 @@ disasters:
   arrow-rain:
     enabled: true
     weight: 8
-    multiplier: 1
+    count: 315             # 每秒生成数量
     damage-multiplier: 1.0
     power-multiplier: 1.0
     duration-seconds: 10
@@ -46,7 +46,7 @@ disasters:
   meteor-shower:
     enabled: true
     weight: 6
-    multiplier: 1
+    count: 45              # 每秒生成数量
     damage-multiplier: 1.0
     power-multiplier: 1.0
     duration-seconds: 14
@@ -58,7 +58,7 @@ disasters:
   lightning-storm:
     enabled: true
     weight: 7
-    multiplier: 1
+    count: 90              # 每秒生成数量
     damage-multiplier: 1.0
     power-multiplier: 1.0
     duration-seconds: 10
@@ -67,7 +67,6 @@ disasters:
   acid-rain:
     enabled: true
     weight: 6
-    multiplier: 1
     damage-multiplier: 1.0
     power-multiplier: 1.0
     duration-seconds: 15
@@ -76,7 +75,6 @@ disasters:
   rising-flood:
     enabled: true
     weight: 7
-    multiplier: 1
     damage-multiplier: 1.0
     power-multiplier: 1.0
     duration-seconds: 20
@@ -89,7 +87,6 @@ disasters:
   rising-lava:
     enabled: true
     weight: 6
-    multiplier: 1
     damage-multiplier: 1.0
     power-multiplier: 1.0
     duration-seconds: 20
@@ -101,7 +98,6 @@ disasters:
   floor-is-lava:
     enabled: true
     weight: 6
-    multiplier: 1
     damage-multiplier: 1.0
     power-multiplier: 1.0
     duration-seconds: 12
@@ -111,7 +107,6 @@ disasters:
   disappearing-blocks:
     enabled: true
     weight: 8
-    multiplier: 1
     damage-multiplier: 1.0
     power-multiplier: 1.0
     duration-seconds: 15
@@ -120,7 +115,6 @@ disasters:
   sinkhole:
     enabled: true
     weight: 6
-    multiplier: 1
     damage-multiplier: 1.0
     power-multiplier: 1.0
     duration-seconds: 12
@@ -135,7 +129,6 @@ disasters:
   tornado:
     enabled: true
     weight: 7
-    multiplier: 1
     damage-multiplier: 1.0
     power-multiplier: 1.0
     duration-seconds: 15
@@ -151,7 +144,6 @@ disasters:
   blizzard:
     enabled: true
     weight: 7
-    multiplier: 1
     damage-multiplier: 1.0
     power-multiplier: 1.0
     duration-seconds: 15
@@ -160,7 +152,6 @@ disasters:
   heatwave:
     enabled: true
     weight: 6
-    multiplier: 1
     damage-multiplier: 1.0
     power-multiplier: 1.0
     duration-seconds: 15
@@ -169,7 +160,6 @@ disasters:
   shrinking-border:
     enabled: true
     weight: 7
-    multiplier: 1
     damage-multiplier: 1.0
     power-multiplier: 1.0
     duration-seconds: 20
@@ -180,7 +170,7 @@ disasters:
   landmines:
     enabled: true
     weight: 7
-    multiplier: 1
+    count: 45              # 每秒生成数量
     damage-multiplier: 1.0
     power-multiplier: 5.0
     duration-seconds: 15
@@ -189,7 +179,6 @@ disasters:
   cobwebs:
     enabled: true
     weight: 6
-    multiplier: 1
     damage-multiplier: 1.0
     power-multiplier: 1.0
     duration-seconds: 12
@@ -198,7 +187,7 @@ disasters:
   earthquake:
     enabled: true
     weight: 7
-    multiplier: 1
+    count: 135             # 每秒生成数量
     damage-multiplier: 1.0
     power-multiplier: 1.0
     duration-seconds: 12
@@ -207,7 +196,7 @@ disasters:
   zombie-horde:
     enabled: true
     weight: 7
-    multiplier: 1
+    count: 5               # 每名玩家身边数量
     damage-multiplier: 1.0
     power-multiplier: 1.0
     duration-seconds: 18
@@ -216,7 +205,6 @@ disasters:
   wither:
     enabled: true
     weight: 4
-    multiplier: 1.0  # 凋灵数量按存活人数/2，不受倍率影响
     damage-multiplier: 1.0
     power-multiplier: 1.0
     duration-seconds: 15
@@ -225,7 +213,7 @@ disasters:
   pillager-invasion:
     enabled: true
     weight: 6
-    multiplier: 1
+    count: 5               # 每名玩家身边数量
     damage-multiplier: 1.0
     power-multiplier: 1.0
     duration-seconds: 18
@@ -234,7 +222,7 @@ disasters:
   explosive-sheep:
     enabled: true
     weight: 6
-    multiplier: 1
+    count: 10              # 同时在场数量
     damage-multiplier: 1.0
     power-multiplier: 4.0
     duration-seconds: 15
@@ -243,7 +231,6 @@ disasters:
   zero-gravity:
     enabled: true
     weight: 6
-    multiplier: 1
     damage-multiplier: 1.0
     power-multiplier: 1.0
     duration-seconds: 15
@@ -252,7 +239,6 @@ disasters:
   mirror-controls:
     enabled: true
     weight: 4
-    multiplier: 1
     damage-multiplier: 1.0
     power-multiplier: 1.0
     duration-seconds: 15
@@ -261,7 +247,6 @@ disasters:
   simon-says:
     enabled: true
     weight: 4
-    multiplier: 1
     damage-multiplier: 1.0
     power-multiplier: 1.0
     duration-seconds: 15
@@ -270,7 +255,6 @@ disasters:
   red-light-green-light:
     enabled: true
     weight: 5
-    multiplier: 1
     damage-multiplier: 1.0
     power-multiplier: 1.0
     duration-seconds: 18
@@ -279,7 +263,6 @@ disasters:
   size-change:
     enabled: true
     weight: 4
-    multiplier: 1
     damage-multiplier: 1.0
     power-multiplier: 1.0
     duration-seconds: 15
@@ -288,7 +271,6 @@ disasters:
   nuke:
     enabled: true
     weight: 2
-    multiplier: 1
     damage-multiplier: 1.0
     power-multiplier: 3.0
     duration-seconds: 30
@@ -301,7 +283,6 @@ disasters:
   disco:
     enabled: true
     weight: 5
-    multiplier: 1
     damage-multiplier: 1.0
     power-multiplier: 1.0
     duration-seconds: 15
@@ -311,7 +292,6 @@ disasters:
   stampede:
     enabled: true
     weight: 6
-    multiplier: 1
     damage-multiplier: 1.0
     power-multiplier: 1.0
     duration-seconds: 25
@@ -327,7 +307,6 @@ disasters:
   no-jump:
     enabled: true
     weight: 6
-    multiplier: 1
     damage-multiplier: 1.0
     power-multiplier: 1.0
     duration-seconds: 15

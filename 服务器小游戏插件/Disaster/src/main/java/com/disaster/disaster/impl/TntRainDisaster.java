@@ -37,7 +37,7 @@ public class TntRainDisaster implements Disaster {
     public void pulse(DisasterContext ctx) {
         igniteLanded(ctx);
 
-        int count = ctx.scaled(Math.max(1, ctx.alive().size()) * 15.0);
+        int count = Math.max(1, ctx.extraInt("count", 30));
         ctx.stagger(count, 20, amount -> {
             for (int i = 0; i < amount; i++) {
                 if (ctx.spawnedCount() >= ctx.entityCap()) {

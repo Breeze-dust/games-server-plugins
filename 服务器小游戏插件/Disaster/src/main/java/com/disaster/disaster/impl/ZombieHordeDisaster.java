@@ -37,7 +37,8 @@ public class ZombieHordeDisaster implements Disaster {
     /** 每波给每名存活玩家身边刷 5 只。 */
     private void spawnWave(DisasterContext ctx) {
         for (Player target : ctx.alive()) {
-            for (int i = 0; i < 5; i++) {
+            int perPlayer = Math.max(1, ctx.extraInt("count", 5));
+            for (int i = 0; i < perPlayer; i++) {
                 if (ctx.spawnedCount() >= ctx.entityCap()) {
                     return;
                 }

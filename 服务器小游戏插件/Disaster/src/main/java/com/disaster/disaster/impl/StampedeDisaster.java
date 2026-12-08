@@ -154,7 +154,7 @@ public class StampedeDisaster implements Disaster {
             ctx.plugin().getLogger().warning("[stampede] 场地世界为空，兽群取消");
             return;
         }
-        int count = Math.max(4, ctx.scaled(ctx.extraInt("animal-count", 30)));
+        int count = Math.max(4, ctx.extraInt("animal-count", 30));
         EntityType[] types = {EntityType.COW, EntityType.PIG, EntityType.SHEEP, EntityType.CHICKEN};
         int minX = ctx.arena().getMinX() + 1;
         int maxX = ctx.arena().getMaxX() - 1;
