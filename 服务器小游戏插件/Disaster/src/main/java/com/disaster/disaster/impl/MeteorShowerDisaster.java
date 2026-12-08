@@ -141,7 +141,7 @@ public class MeteorShowerDisaster implements Disaster {
             }
         }
         if (tick % 5 == 0) {
-            maintainFires(world);
+            maintainFires(ctx, world);
         }
     }
 
@@ -167,7 +167,7 @@ public class MeteorShowerDisaster implements Disaster {
         }
     }
 
-    private void maintainFires(World world) {
+    private void maintainFires(DisasterContext ctx, World world) {
         Iterator<String> iterator = fires.iterator();
         while (iterator.hasNext()) {
             String key = iterator.next();
@@ -185,6 +185,20 @@ public class MeteorShowerDisaster implements Disaster {
                 continue;
             }
             if (!fire.getType().isAir()) {
+                // 被水/方块盖住了，不再补
+                iterator.remove();
+                continue;
+            }
+            // 玩家在附近说明是被打灭的，尊重玩家操作；没人靠近才当成自然熄灭补回来
+            boolean playerNear = false;
+            for (Player player : ctx.alive()) {
+                if (player.getWorld() == world
+                        && player.getLocation().distanceSquared(fire.getLocation()) <= 64.0) {
+                    playerNear = true;
+                    break;
+                }
+            }
+            if (playerNear) {
                 iterator.remove();
                 continue;
             }

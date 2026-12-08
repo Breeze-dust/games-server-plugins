@@ -6,14 +6,12 @@ import com.disaster.disaster.DisasterDef;
 import com.hub.util.Chat;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
-import org.bukkit.potion.PotionEffect;
-import org.bukkit.potion.PotionEffectType;
 import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.util.Vector;
 
 /**
- * 禁止跳跃：跳跃事件被取消，同时给负等级跳跃提升让客户端自己也跳不起来，
- * 再兜底清掉落地时残留的向上速度。开始时 title 提示，剩余时间显示在经验条上方。
+ * 禁止跳跃：跳跃事件被取消，并且每 tick 把向上速度清零，
+ * 客户端就算先预测出起跳也会立刻被按回地面。开始时 title 提示，剩余时间显示在经验条上方。
  */
 public class NoJumpDisaster implements Disaster {
 
@@ -35,20 +33,17 @@ public class NoJumpDisaster implements Disaster {
                 .getDurationSeconds(ctx.id(), DEF.defaultDurationSeconds()));
         for (Player player : ctx.alive()) {
             Chat.title(player, "&9&l禁止跳跃", "&7跳跃键已失效", 1);
-            applyNegativeJump(player);
         }
         task = Bukkit.getScheduler().runTaskTimer(ctx.plugin(), () -> {
             if (!ctx.arena().isLive()) {
                 cancelTask();
                 return;
             }
-            // 客户端已经起跳的那一 tick 把向上的速度清掉
+            // 每 tick 把向上速度清零：客户端哪怕已经起跳也会立刻被按回地面
             for (Player player : ctx.alive()) {
-                if (player.isOnGround()) {
-                    Vector velocity = player.getVelocity();
-                    if (velocity.getY() > 0) {
-                        player.setVelocity(new Vector(velocity.getX(), 0.0, velocity.getZ()));
-                    }
+                Vector velocity = player.getVelocity();
+                if (velocity.getY() > 0.0) {
+                    player.setVelocity(new Vector(velocity.getX(), 0.0, velocity.getZ()));
                 }
             }
         }, 1L, 1L);
@@ -65,18 +60,7 @@ public class NoJumpDisaster implements Disaster {
         ctx.setNoJump(false);
         cancelTask();
         for (Player player : ctx.alive()) {
-            player.removePotionEffect(PotionEffectType.JUMP_BOOST);
             Chat.title(player, "&a&l跳跃恢复", "&7可以起跳了", 1);
-        }
-    }
-
-    /** 负等级跳跃提升：客户端预测的跳跃高度也会被压到 0。 */
-    private void applyNegativeJump(Player player) {
-        try {
-            player.addPotionEffect(new PotionEffect(PotionEffectType.JUMP_BOOST,
-                    (remaining + 3) * 20, -11, false, false, false));
-        } catch (RuntimeException ignored) {
-            // 该版本不接受负等级时，靠取消跳跃事件 + 清速度兜底
         }
     }
 

@@ -17,6 +17,7 @@ import com.hub.api.HubAPI;
 import com.hub.data.PlayerStats;
 import com.hub.util.Chat;
 import com.hub.util.LiveSidebar;
+import com.hub.util.StartCountdown;
 import com.hub.util.WaitCountdown;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
@@ -55,6 +56,7 @@ public final class DisasterManager {
     private final Map<String, BukkitTask> liveTasks = new LinkedHashMap<>();
     private final Map<String, LootService> loots = new LinkedHashMap<>();
     private final Map<String, BukkitTask> startTasks = new LinkedHashMap<>();
+    private final StartCountdown startCountdown;
 
     private final LiveSidebar sidebar;
     private final RoomManager rooms;
@@ -67,6 +69,7 @@ public final class DisasterManager {
 
     public DisasterManager(DisasterPlugin plugin) {
         this.plugin = plugin;
+        this.startCountdown = new StartCountdown(plugin);
         this.sidebar = new LiveSidebar(plugin);
         this.rooms = new RoomManager(plugin, this);
         this.arenaStore = new ArenaStore(plugin);
@@ -532,6 +535,7 @@ public final class DisasterManager {
         if (arena.getState() == DisasterArena.State.COUNTDOWN) {
             if (arena.getPlayers().size() < 2) {
                 cancelStartTask("disaster:" + arena.getName());
+                startCountdown.cancel("disaster:" + arena.getName());
                 arena.setState(DisasterArena.State.WAITING);
                 arena.broadcast("&c人数不足，开局取消。");
             }
@@ -686,10 +690,27 @@ public final class DisasterManager {
         if (startTasks.containsKey(key)) {
             return true;
         }
-        // 自己起倒计时：不锁移动，准备阶段玩家可以自由走动
+        // MiniGameLib 配置里 freeze: true 时走它自己的倒计时（按配置时间/文案并锁移动）
+        if (countdownFreeze()) {
+            if (startCountdown.begin(key, new ArrayList<>(arena.getPlayers()),
+                    () -> start(opener, arenaName))) {
+                wait(arena).cancel();
+                arena.broadcast("&e对局即将开始…");
+                return true;
+            }
+            beginLive(arena);
+            return true;
+        }
+        // freeze: false 时自己起倒计时，准备阶段玩家可以自由走动
+        FileConfiguration libCfg = libConfig();
+        int total = libCfg == null ? 3 : Math.max(1, libCfg.getInt("countdown.seconds", 3));
+        String titleTemplate = libCfg == null ? "&e游戏即将开始：{time}"
+                : libCfg.getString("countdown.title", "&e游戏即将开始：{time}");
+        String subtitle = libCfg == null ? "&7准备好"
+                : libCfg.getString("countdown.subtitle", "&7准备好");
         wait(arena).cancel();
         arena.broadcast("&e对局即将开始…");
-        final int[] left = {3};
+        final int[] left = {total};
         BukkitTask task = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             if (arena.getState() != DisasterArena.State.COUNTDOWN
                     || !startTasks.containsKey(key)) {
@@ -712,7 +733,9 @@ public final class DisasterManager {
             for (UUID id : arena.getPlayers()) {
                 Player player = Bukkit.getPlayer(id);
                 if (player != null) {
-                    Chat.title(player, "&e&l" + left[0], "&7游戏即将开始", 1);
+                    Chat.title(player,
+                            titleTemplate.replace("{time}", String.valueOf(left[0])),
+                            subtitle, 1);
                     // 每秒一声"叮"，音高固定不变
                     player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING,
                             1.0f, 1.0f);
@@ -722,6 +745,16 @@ public final class DisasterManager {
         }, 0L, 20L);
         startTasks.put(key, task);
         return true;
+    }
+
+    private FileConfiguration libConfig() {
+        org.bukkit.plugin.Plugin lib = Bukkit.getPluginManager().getPlugin("MiniGameLib");
+        return lib == null ? null : lib.getConfig();
+    }
+
+    private boolean countdownFreeze() {
+        FileConfiguration cfg = libConfig();
+        return cfg == null || cfg.getBoolean("countdown.freeze", true);
     }
 
     private void cancelStartTask(String key) {
@@ -749,6 +782,7 @@ public final class DisasterManager {
         }
         wait(arena).cancel();
         cancelStartTask("disaster:" + arena.getName());
+        startCountdown.cancel("disaster:" + arena.getName());
 
         List<String> selected = List.of();
         String voteText = null;
