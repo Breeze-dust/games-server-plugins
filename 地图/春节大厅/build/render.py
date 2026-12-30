@@ -79,11 +79,13 @@ COLORS = {
     "minecraft:white_concrete": (207, 213, 214),
     "minecraft:white_wool": (234, 236, 236),
     "minecraft:yellow_stained_glass": (242, 220, 90),
+    "minecraft:orange_stained_glass": (236, 150, 62),
 }
 
 TRANSPARENT = {
     "minecraft:red_stained_glass": 0.42,
     "minecraft:yellow_stained_glass": 0.42,
+    "minecraft:orange_stained_glass": 0.42,
     "minecraft:water": 0.30,
     "minecraft:chain": 0.0,
 }
@@ -164,7 +166,7 @@ def render(blocks, out_path, target_long=2560, margin=60, bg_top=(196, 222, 244)
         if not e:
             return False
         n = e[0]
-        if n in ("minecraft:red_stained_glass", "minecraft:yellow_stained_glass", "minecraft:water",
+        if n in ("minecraft:red_stained_glass", "minecraft:yellow_stained_glass", "minecraft:orange_stained_glass", "minecraft:water",
                  "minecraft:chain", "minecraft:pink_petals", "minecraft:red_carpet", "minecraft:lily_pad",
                  "minecraft:short_grass", "minecraft:pink_tulip", "minecraft:wheat", "minecraft:lantern",
                  "minecraft:end_rod"):
@@ -196,8 +198,10 @@ def render(blocks, out_path, target_long=2560, margin=60, bg_top=(196, 222, 244)
 
     def draw_cube_block(x, y, z, name, props, rgb):
         alpha = TRANSPARENT.get(name)
-        if name in ("minecraft:red_stained_glass", "minecraft:yellow_stained_glass"):
-            alpha = 0.55
+        glow = None
+        if name in ("minecraft:red_stained_glass", "minecraft:yellow_stained_glass", "minecraft:orange_stained_glass"):
+            alpha = 0.62
+            glow = ((255, 214, 110), (244, 180, 78))
         elif name == "minecraft:water":
             alpha = 0.78
         # 顶面可见？
@@ -216,7 +220,10 @@ def render(blocks, out_path, target_long=2560, margin=60, bg_top=(196, 222, 244)
         for m, kind in shades:
             c = shade(rgb, m)
             if alpha is not None:
-                bgc = (214, 222, 232) if kind == "top" else (190, 196, 206)
+                if glow is not None:
+                    bgc = glow[0] if kind == "top" else glow[1]
+                else:
+                    bgc = (214, 222, 232) if kind == "top" else (190, 196, 206)
                 c = blend(c, bgc, alpha)
             if kind == "top":
                 pts = [P(x, y + 1, z), P(x + 1, y + 1, z), P(x + 1, y + 1, z + 1), P(x, y + 1, z + 1)]

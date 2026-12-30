@@ -1069,6 +1069,70 @@ def scatter_flora():
 
 
 # ----------------------------------------------------------------------------
+# 天上的花灯：孔明灯与高空灯串
+# ----------------------------------------------------------------------------
+BIG_SKY_LANTERNS = [
+    (10, 98, -8, "minecraft:yellow_stained_glass"),
+    (-12, 102, -14, "minecraft:orange_stained_glass"),
+    (14, 106, 6, "minecraft:red_stained_glass"),
+    (-10, 112, -2, "minecraft:yellow_stained_glass"),
+    (2, 116, -20, "minecraft:orange_stained_glass"),
+    (-16, 99, 14, "minecraft:yellow_stained_glass"),
+    (20, 102, 22, "minecraft:orange_stained_glass"),
+    (0, 110, 18, "minecraft:yellow_stained_glass"),
+    (28, 104, -12, "minecraft:red_stained_glass"),
+    (-28, 105, 10, "minecraft:orange_stained_glass"),
+    (-6, 120, 8, "minecraft:yellow_stained_glass"),
+    (34, 100, 30, "minecraft:orange_stained_glass"),
+]
+SKY_TINY_LANTERNS = [
+    (-4, 96, 10), (8, 95, -4), (-8, 97, -18), (12, 99, 14), (-14, 104, 6),
+    (4, 108, -10), (20, 97, 2), (-20, 98, -6), (16, 101, -20), (-22, 103, 20),
+    (6, 114, 24), (-2, 118, -4), (30, 96, 4), (-30, 96, -30), (24, 112, -30),
+    (-24, 100, 36), (38, 108, 10), (-38, 110, -6),
+]
+
+
+def build_sky_lantern(cx, y0, cz, mat):
+    """孔明灯：底圈红金 + 灯芯，3x3 玻璃罩两层，上层十字收口，顶金钮。"""
+    for dx in (-1, 0, 1):
+        for dz in (-1, 0, 1):
+            if dx == 0 and dz == 0:
+                put(cx, y0, cz, "minecraft:shroomlight")
+            elif abs(dx) == 1 and abs(dz) == 1:
+                put(cx + dx, y0, cz + dz, "minecraft:gold_block")
+            else:
+                put(cx + dx, y0, cz + dz, "minecraft:red_concrete")
+    for y in (y0 + 1, y0 + 2):
+        for dx in (-1, 0, 1):
+            for dz in (-1, 0, 1):
+                if dx == 0 and dz == 0:
+                    put(cx, y, cz, "minecraft:shroomlight")
+                else:
+                    put(cx + dx, y, cz + dz, mat)
+    for dx in (-1, 0, 1):
+        for dz in (-1, 0, 1):
+            if dx == 0 and dz == 0:
+                put(cx, y0 + 3, cz, "minecraft:shroomlight")
+            elif dx == 0 or dz == 0:
+                put(cx + dx, y0 + 3, cz + dz, mat)
+    put(cx, y0 + 4, cz, "minecraft:gold_block")
+
+
+def build_sky_lanterns():
+    for (x, y0, z, mat) in BIG_SKY_LANTERNS:
+        build_sky_lantern(x, y0, z, mat)
+    for (x, y, z) in SKY_TINY_LANTERNS:
+        if (x, y, z) not in B:
+            lantern(x, y, z, hanging=False)
+    # 高空灯串：塔顶连前角楼，正脊两端连后角楼
+    chain_line(PCX, 90, PCZ, 45, 78, 45, sag=3.0, lantern_every=5)
+    chain_line(PCX, 90, PCZ, -45, 78, 45, sag=3.0, lantern_every=5)
+    chain_line(13, 92, -35, 45, 78, -45, sag=2.0, lantern_every=4)
+    chain_line(-13, 92, -35, -45, 78, -45, sag=2.0, lantern_every=4)
+
+
+# ----------------------------------------------------------------------------
 # 组装
 # ----------------------------------------------------------------------------
 def build_all():
@@ -1078,6 +1142,7 @@ def build_all():
     build_perimeter()
     build_hall()
     build_tower()
+    build_sky_lanterns()
     build_stalls()
     build_gate("x", -36, 4, "方块躲猫猫", "躲好别出声", "minecraft:emerald_block", "green", "green", +1)
     build_gate("x", 36, 4, "小型肉鸽", "勇者请进", "minecraft:amethyst_block", "light_purple", "light_purple", -1)

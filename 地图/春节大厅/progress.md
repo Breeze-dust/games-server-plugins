@@ -32,4 +32,10 @@
 
 ## 未完/未测
 - 未做 1.21.1 客户端实机加载截图。
-- 交付目录 `delivery/` 已按使用者确认完成 `provenance.py stamp` 来源登记（作品编号 zj-391f46df4c854c13b253fb7a27fdac53，verify 通过）。
+- 交付目录 `delivery/` 已按使用者确认完成 `provenance.py stamp` 来源登记（作品编号 zj-391f46df4c854c13b253fb7a27fdac53（已被 12-30 更新版替代）。
+
+## 更新（2026-12-30）：天空花灯 + 单人存档
+- 新增 build_sky_lanterns()：12 盏孔明灯（BIG_SKY_LANTERNS，y 98..120 起）、18 盏浮动小灯笼（SKY_TINY_LANTERNS）、
+  4 条高空灯串（塔顶 (0,90,4) 连前角楼 (±45,78,45)；正脊两端 (±13,92,-35) 连后角楼 (±45,78,-45)）。
+- 方块总数 64,159，唯一方块 70 种；回读一致、BFS 17 个检查点全 OK。
+- 重新 stamp 交付（作品编号 zj-6dc05cf378714e5cb5150f013ff9de55，verify 通过）；另在 单人存档/ 输出解压文件夹 SpringFestivalLobby/ 与 SpringFestivalLobby-单人存档.zip（与交付 ZIP 逐字节一致）。
