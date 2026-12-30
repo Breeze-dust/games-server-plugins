@@ -12,8 +12,8 @@
         "edition": "offline-community-2"
       },
       "schema": "zaojing-origin-v1",
-      "id": "zj-6dc05cf378714e5cb5150f013ff9de55",
-      "created_utc": "2026-12-30T04:40:04+00:00",
+      "id": "zj-e264e55b47d6458db9c657e01355c7fd",
+      "created_utc": "2026-12-30T05:04:28+00:00",
       "tool": "造境工坊 1.3「声望」提示词版 / world-construction-prompt",
       "tool_revision_sha256": "57dc680bf4ae6c0116a96a2920bdf494483e8ffb2ff6afa4fe188e17aa49f005",
       "author": "渣屁屁",
@@ -21,7 +21,7 @@
       "group": "759289447",
       "use": "community",
       "notice": "本社区版仅限免费非商业使用，禁止用于网易《我的世界》中国版，免费用途也不例外。",
-      "content_sha256": "59d18cd1db65d642e8affae3dc142a73d2f7c4df74cad46a41311722f09c9cdd"
+      "content_sha256": "efb6f1f955c19a7ee317689eb70dbc73abf7a98d8d368b0ccacd05b46494933d"
     },
     "index_sha256": "531052124176519efde970e359bcc972678ca1429b3acaf60a411cb1f1ad9dcd",
     "artifacts": {
@@ -30,13 +30,13 @@
         "sha512": "74034c8a059025da5fdc6235df7ac2d42a061bfb1f082d2b8d8c3ac3294f005b92ad43b2c8bec9a9f6aad318c3a17507f2363a84ed6786d65ee23db5ec1259d8"
       },
       "README.md": {
-        "sha256": "d18e8b0659d6d3ca9cce9226e6685cd9a43e7695e2fb6d8c2012d522c5e78292",
-        "sha512": "079b06d950a729ad8bb92860b735f9d132bbe7cfe4c019fd483fd4907984e985e8e9b7394a928435b57f7aa93b942e4568428aacee9c7f9d0d4f5c5533c99ea6"
+        "sha256": "428dc66f79fb126b42e6b95c17b30519bc3eeb7fa79d51883126ce0f96d335d7",
+        "sha512": "ef05a01e7ad8a9b310096048ef17292a4fcbfe43d4d095ae6105a30def2e6708554a5c3dd6fc5c130add8da609898e6c0649fe2c606142047660a346f8c983e1"
       }
     },
     "world": {
-      "sha256": "e77e0639021510cbae8c29712a150425f5aca523795cf3180a26d100e852a24a",
-      "sha512": "d59a98bc69537c2f76f57104992cfd9ba8b8b66394284eb96e0680f33269c77376e91a2f0358e633cb2d55978bb3f490e18aa7818a284d14be6bdf4a69badfe5"
+      "sha256": "3a2cf64c377458f47afbaf182312559aeb5b35d05525c51ad4a3341d3e86dd74",
+      "sha512": "67a2e81bbc6b330d02b81367cf094866acc62c258696e0505de49a75a7b71edef861cb7dad7966503bb9507ad5ddfb48d188f095542f3967e780e965f15cc3c5"
     }
   }
 }

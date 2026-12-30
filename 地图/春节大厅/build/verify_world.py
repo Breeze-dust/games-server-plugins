@@ -24,7 +24,7 @@ NON_SOLID = WALK_THROUGH | {
     "minecraft:mangrove_wall_sign", "minecraft:crimson_wall_sign", "minecraft:crimson_fence",
     "minecraft:dark_oak_fence", "minecraft:potted_cherry_sapling", "minecraft:potted_red_tulip",
     "minecraft:cherry_leaves", "minecraft:flowering_azalea_leaves", "minecraft:azalea_leaves",
-    "minecraft:campfire",
+    "minecraft:campfire", "minecraft:purple_stained_glass",
 }
 
 
@@ -106,9 +106,9 @@ def walk_graph(blocks):
         return e is None or e[0] in WALK_THROUGH
 
     nodes = set()
-    for x in range(-48, 48):
-        for z in range(-48, 48):
-            for y in range(63, 100):
+    for x in range(-72, 72):
+        for z in range(-72, 72):
+            for y in range(63, 140):
                 if (x, y - 1, z) in blocks and floor_ok((x, y - 1, z))                         and passable((x, y, z)) and passable((x, y + 1, z)):
                     nodes.add((x, y, z))
     return nodes
@@ -183,23 +183,30 @@ def main():
     reach_xz = {(x, z) for (x, y, z) in reach}
     print("reachable cells:", len(reach_xz))
     targets = {
-        "广场中轴": (0, 12),
-        "主殿入口前": (0, -22),
-        "主殿室内(福字前)": (0, -41),
-        "主殿侧廊": (15, -28),
-        "西牌坊(躲猫猫)内侧": (-33, 4),
-        "躲猫猫展示区": (-43, 3),
-        "东牌坊(肉鸽)内侧": (33, 4),
-        "肉鸽展示区": (42, 4),
-        "南牌坊(模拟经营)内侧": (22, 35),
-        "模拟经营展示区": (22, 43),
-        "主入口牌坊内侧": (0, 35),
-        "西南亭": (-36, 26),
-        "水池边": (37, 22),
-        "西侧摊位前": (-19, -14),
-        "东侧摊位前": (19, 22),
-        "西北花园": (-30, -30),
-        "东北花园": (30, -30),
+        "出生点": (0, 52),
+        "主入口牌坊内侧": (0, 45),
+        "广场南轴": (0, 20),
+        "擂台北台阶": (0, -5),
+        "擂台台面": (0, 18),
+        "主殿台阶前": (0, -30),
+        "主殿室内福字前": (0, -50),
+        "主殿侧廊": (20, -36),
+        "西牌坊(躲猫猫)内侧": (-43, 6),
+        "躲猫猫展示区": (-54, 6),
+        "东牌坊(肉鸽)内侧": (43, 6),
+        "肉鸽展示区": (53, 6),
+        "西牌坊(模拟经营)内侧": (-43, 30),
+        "模拟经营展示区": (-54, 32),
+        "西南亭": (-45, 42),
+        "水池边": (45, 15),
+        "西侧摊位前": (-27, -10),
+        "东侧摊位前": (27, 32),
+        "北侧花园": (-40, -44),
+        "南侧花园": (22, 48),
+        "东侧花园": (42, 40),
+        "环廊道南": (0, 60),
+        "环廊道东": (60, 0),
+        "环廊道角": (59, 59),
     }
     failed = []
     for k, t in targets.items():

@@ -76,6 +76,25 @@ COLORS = {
     "minecraft:waxed_oxidized_cut_copper_stairs": (88, 160, 142),
     "minecraft:wheat": (200, 178, 74),
     "minecraft:white_candle": (232, 230, 224),
+    "minecraft:calcite": (223, 224, 220),
+    "minecraft:cobbled_deepslate": (84, 84, 86),
+    "minecraft:cobbled_deepslate_stairs": (86, 86, 88),
+    "minecraft:deepslate_brick_slab": (72, 74, 78),
+    "minecraft:deepslate_brick_stairs": (72, 74, 78),
+    "minecraft:deepslate_bricks": (72, 74, 78),
+    "minecraft:deepslate_tile_stairs": (58, 60, 64),
+    "minecraft:deepslate_tiles": (56, 58, 62),
+    "minecraft:diorite": (188, 188, 188),
+    "minecraft:dark_oak_log": (60, 40, 20),
+    "minecraft:stripped_dark_oak_log": (80, 58, 32),
+    "minecraft:light_gray_concrete": (125, 125, 115),
+    "minecraft:mossy_stone_brick_stairs": (110, 120, 96),
+    "minecraft:polished_deepslate": (75, 77, 80),
+    "minecraft:prismarine_bricks": (100, 160, 140),
+    "minecraft:purple_stained_glass": (150, 70, 200),
+    "minecraft:waxed_weathered_cut_copper": (108, 150, 110),
+    "minecraft:waxed_weathered_cut_copper_stairs": (112, 154, 114),
+    "minecraft:white_terracotta": (209, 178, 161),
     "minecraft:white_concrete": (207, 213, 214),
     "minecraft:white_wool": (234, 236, 236),
     "minecraft:yellow_stained_glass": (242, 220, 90),
@@ -86,6 +105,7 @@ TRANSPARENT = {
     "minecraft:red_stained_glass": 0.42,
     "minecraft:yellow_stained_glass": 0.42,
     "minecraft:orange_stained_glass": 0.42,
+    "minecraft:purple_stained_glass": 0.42,
     "minecraft:water": 0.30,
     "minecraft:chain": 0.0,
 }
@@ -166,7 +186,7 @@ def render(blocks, out_path, target_long=2560, margin=60, bg_top=(196, 222, 244)
         if not e:
             return False
         n = e[0]
-        if n in ("minecraft:red_stained_glass", "minecraft:yellow_stained_glass", "minecraft:orange_stained_glass", "minecraft:water",
+        if n in ("minecraft:red_stained_glass", "minecraft:yellow_stained_glass", "minecraft:orange_stained_glass", "minecraft:purple_stained_glass", "minecraft:water",
                  "minecraft:chain", "minecraft:pink_petals", "minecraft:red_carpet", "minecraft:lily_pad",
                  "minecraft:short_grass", "minecraft:pink_tulip", "minecraft:wheat", "minecraft:lantern",
                  "minecraft:end_rod"):
@@ -199,7 +219,7 @@ def render(blocks, out_path, target_long=2560, margin=60, bg_top=(196, 222, 244)
     def draw_cube_block(x, y, z, name, props, rgb):
         alpha = TRANSPARENT.get(name)
         glow = None
-        if name in ("minecraft:red_stained_glass", "minecraft:yellow_stained_glass", "minecraft:orange_stained_glass"):
+        if name in ("minecraft:red_stained_glass", "minecraft:yellow_stained_glass", "minecraft:orange_stained_glass", "minecraft:purple_stained_glass"):
             alpha = 0.62
             glow = ((255, 214, 110), (244, 180, 78))
         elif name == "minecraft:water":
@@ -251,8 +271,8 @@ def render(blocks, out_path, target_long=2560, margin=60, bg_top=(196, 222, 244)
                        P(x + bx, y + 0.8, z + bz), P(x + ax, y + 0.8, z + az)]
                 dr.polygon(pts, fill=shade(rgb, 0.95))
             continue
-        if name in POSTS:
-            w = POSTS[name]
+        if name in POSTS or name.endswith("_fence"):
+            w = POSTS.get(name, 0.28)
             c = 0.5 - w / 2
             draw_box(x + c, x + 1 - c, y, y + 1, z + c, z + 1 - c, rgb, y, name, False)
             continue
@@ -266,7 +286,7 @@ def render(blocks, out_path, target_long=2560, margin=60, bg_top=(196, 222, 244)
             c = 0.5 - w / 2
             draw_box(x + c, x + 1 - c, y0, y1, z + c, z + 1 - c, rgb, y, name, False)
             continue
-        if name in STAIRS:
+        if name.endswith("_stairs"):
             pd = props_dict(props)
             facing = pd.get("facing", "north")
             # 下半整块
@@ -283,7 +303,7 @@ def render(blocks, out_path, target_long=2560, margin=60, bg_top=(196, 222, 244)
                 x0 = x + 0.5
             draw_box(x0, x1, y + 0.5, y + 1, z0, z1, rgb, y, name, False)
             continue
-        if name in SLABS:
+        if name.endswith("_slab"):
             pd = props_dict(props)
             if pd.get("type") == "top":
                 draw_box(x, x + 1, y + 0.5, y + 1, z, z + 1, rgb, y, name, False)
@@ -308,7 +328,7 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     render(blocks, out / "cover.png", target_long=2560, margin=70)
     render(blocks, out / "detail.png", target_long=2560, margin=70,
-           crop_filter=lambda x, y, z: -32 <= x <= 32 and -52 <= z <= -14 and y >= 60)
+           crop_filter=lambda x, y, z: -38 <= x <= 38 and -64 <= z <= -24 and y >= 60)
 
 
 if __name__ == "__main__":
