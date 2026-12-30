@@ -1,0 +1,12 @@
+{
+  "world": "SpringFestivalLobby.zip",
+  "artifacts": [
+    "LICENSE.md",
+    "README.md"
+  ],
+  "usage": {
+    "platform": "international",
+    "commercial": false,
+    "accepted": true
+  }
+}
