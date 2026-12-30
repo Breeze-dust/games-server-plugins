@@ -2,7 +2,8 @@
   "world": "SpringFestivalLobby.zip",
   "artifacts": [
     "LICENSE.md",
-    "README.md"
+    "README.md",
+    "zaojing-source.json"
   ],
   "usage": {
     "platform": "international",

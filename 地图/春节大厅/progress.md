@@ -32,4 +32,4 @@
 
 ## 未完/未测
 - 未做 1.21.1 客户端实机加载截图。
-- 交付目录 `delivery/` 已就绪，等待使用者确认许可后执行 `provenance.py stamp` 登记来源。
+- 交付目录 `delivery/` 已按使用者确认完成 `provenance.py stamp` 来源登记（作品编号 zj-391f46df4c854c13b253fb7a27fdac53，verify 通过）。
